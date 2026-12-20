@@ -1,0 +1,165 @@
+{"id": "error.throw-type", "expr": "throw false", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "error.throw-abort", "expr": "throw (abort \"e\")", "expect": {"exit": 1, "error": "abort"}, "vm": true}
+{"id": "error.throw-thrown", "expr": "throw (throw \"nested\")", "expect": {"exit": 1, "error": "throw"}, "vm": true}
+{"id": "error.throw-division", "expr": "throw (1 / 0)", "expect": {"exit": 1, "error": "division"}, "vm": true}
+{"id": "error.abort-throw", "expr": "abort (throw \"inner\")", "expect": {"exit": 1, "error": "throw"}, "vm": true}
+{"id": "error.throw-spoof", "expr": "throw \"division by zero\"", "expect": {"exit": 1, "error": "throw"}, "vm": true}
+{"id": "error.abort-type", "expr": "abort true", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "error.assert-structural", "expr": "assert 1 == 2; 3", "expect": {"exit": 1, "error": "assertion"}, "vm": true}
+{"id": "error.assert-bad-condition", "expr": "assert 1 + true == 2; 3", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "error.add-context-lazy", "expr": "builtins.addErrorContext (throw \"unused\") 42", "expect": {"exit": 0, "value": 42}}
+{"id": "error.add-context-throw", "expr": "builtins.addErrorContext \"context\" (throw \"bad\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "error.add-context-type", "expr": "builtins.addErrorContext \"context\" (1 + true)", "expect": {"exit": 1, "error": "type"}}
+{"id": "error.tryEval-cycle", "expr": "builtins.tryEval (let x = x; in x)", "expect": {"exit": 1, "error": "recursion"}}
+{"id": "error.tryEval-missing", "expr": "builtins.tryEval {}.x", "expect": {"exit": 1, "error": "missing"}}
+{"id": "error.tryEval-division", "expr": "builtins.tryEval (1 / 0)", "expect": {"exit": 1, "error": "division"}}
+{"id": "error.tryEval-deep", "expr": "(builtins.tryEval (builtins.deepSeq [ (throw \"bad\") ] 1)).success", "expect": {"exit": 0, "value": false}}
+{"id": "error.deep-cycle", "expr": "let x = { next = x; }; in builtins.deepSeq x 42", "expect": {"exit": 0, "value": 42}}
+{"id": "error.deep-cycle-bad", "expr": "let x = { again = x; z = throw \"bad\"; }; in builtins.deepSeq x 42", "expect": {"exit": 1, "error": "throw"}}
+{"id": "file.base-string", "expr": "baseNameOf \"/tmp/archive.tar.gz\"", "expect": {"exit": 0, "value": "archive.tar.gz"}, "impure": true}
+{"id": "file.base-trailing", "expr": "baseNameOf \"/tmp/x/\"", "expect": {"exit": 0, "value": "x"}, "impure": true}
+{"id": "file.base-root", "expr": "baseNameOf \"/\"", "expect": {"exit": 0, "value": ""}, "impure": true}
+{"id": "file.base-relative", "expr": "baseNameOf ./lib/add.nix", "expect": {"exit": 0, "value": "add.nix"}, "impure": true}
+{"id": "file.dirname-string", "expr": "dirOf \"test/sub/file\"", "expect": {"exit": 0, "value": "test/sub"}, "impure": true}
+{"id": "file.dirname-single", "expr": "dirOf \"one\"", "expect": {"exit": 0, "value": "."}, "impure": true}
+{"id": "file.dirname-root", "expr": "dirOf \"/\"", "expect": {"exit": 0, "value": "/"}, "impure": true}
+{"id": "file.dirname-type", "expr": "builtins.typeOf (dirOf ./lib/add.nix)", "expect": {"exit": 0, "value": "path"}, "impure": true}
+{"id": "file.dirname-relative", "expr": "toString (dirOf ./lib/add.nix) == toString ./lib", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.import-file", "expr": "builtins.import ./lib/default.nix { n = 10; }", "expect": {"exit": 0, "value": 12}, "impure": true}
+{"id": "file.import-nested", "expr": "let m = import ./lib; in [ (m {}) (m { n = 0; }) ]", "expect": {"exit": 0, "value": [42, 2]}, "impure": true}
+{"id": "file.import-missing", "expr": "import ./absent.nix", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.path-add", "expr": "toString (./lib + \"/add.nix\") == toString ./lib/add.nix", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.path-parent", "expr": "toString (./lib + \"/../text.txt\") == toString ./text.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.path-interpolated", "expr": "let name = \"add\"; in import ./lib/${name}.nix 2 40", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "file.path-exists-string", "expr": "builtins.pathExists (toString ./text.txt)", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.path-exists-file-child", "expr": "builtins.pathExists ./text.txt/nope", "expect": {"exit": 0, "value": false}, "impure": true}
+{"id": "file.read-via-string", "expr": "builtins.readFile (toString ./text.txt)", "expect": {"exit": 0, "value": "NixLean\nλ雪\n"}, "impure": true}
+{"id": "functions.function-args", "expr": "builtins.functionArgs ({ a, b ? 42, ... }: a + b)", "expect": {"exit": 0, "value": {"a": false, "b": true}}}
+{"id": "functions.function-args-alias", "expr": "builtins.functionArgs (args@{ a ? throw \"bad\", ... }: args)", "expect": {"exit": 0, "value": {"a": true}}}
+{"id": "functions.function-args-simple", "expr": "builtins.functionArgs (x: x)", "expect": {"exit": 0, "value": {}}}
+{"id": "functions.function-args-builtin", "expr": "builtins.functionArgs builtins.map", "expect": {"exit": 0, "value": {}}}
+{"id": "functions.function-args-type", "expr": "builtins.functionArgs 1", "expect": {"exit": 1, "error": "type"}}
+{"id": "functions.function-args-partial", "expr": "builtins.functionArgs (builtins.add 2)", "expect": {"exit": 0, "value": {}}}
+{"id": "functions.partial", "expr": "let add = builtins.add 2; in add 40", "expect": {"exit": 0, "value": 42}}
+{"id": "functions.functor", "expr": "{ __functor = self: x: x + self.n; n = 2; } 40", "expect": {"exit": 0, "value": 42}}
+{"id": "functions.partial-trace", "expr": "let x = builtins.add (builtins.trace \"once\" 20); in [ (x 22) (x 23) ]", "expect": {"exit": 0, "trace": ["once"], "value": [42, 43]}}
+{"id": "functions.alias-default-capture", "expr": "({ a ? args.x, ... }@args: a) { x = 42; }", "expect": {"exit": 0, "value": 42}}
+{"id": "lists.all", "expr": "builtins.all (x: x > 0) [ 1 2 3 ]", "expect": {"exit": 0, "value": true}}
+{"id": "lists.any", "expr": "builtins.any (x: x > 0) [ (-2) 0 42 ]", "expect": {"exit": 0, "value": true}}
+{"id": "lists.all-empty", "expr": "builtins.all (throw \"predicate\") []", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.any-empty", "expr": "builtins.any (throw \"predicate\") []", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.all-lazy", "expr": "builtins.all (x: x) [ false (throw \"bad\") ]", "expect": {"exit": 0, "value": false}}
+{"id": "lists.any-lazy", "expr": "builtins.any (x: x) [ true (throw \"bad\") ]", "expect": {"exit": 0, "value": true}}
+{"id": "lists.any-result-type", "expr": "builtins.any (x: x) [ 1 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "lists.map-empty", "expr": "map (throw \"bad\") []", "expect": {"exit": 0, "value": []}}
+{"id": "lists.map-length", "expr": "builtins.length (map (x: throw \"bad\") [ 1 2 3 ])", "expect": {"exit": 0, "value": 3}}
+{"id": "lists.map-bad-fn", "expr": "builtins.length (map 1 [ 1 2 3 ])", "expect": {"exit": 1, "error": "type"}}
+{"id": "lists.gen-empty", "expr": "builtins.genList (throw \"bad\") 0", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.gen-negative", "expr": "builtins.genList (x: x) (-1)", "expect": {"exit": 1, "error": "index"}}
+{"id": "lists.gen-lazy-fn", "expr": "builtins.length (builtins.genList (throw \"bad\") 3)", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.filter-empty", "expr": "builtins.filter (throw \"bad\") []", "expect": {"exit": 0, "value": []}}
+{"id": "lists.filter-type", "expr": "builtins.filter (x: x) [ 1 2 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "lists.fold-empty", "expr": "builtins.foldl' (throw \"bad\") 0 []", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.fold-initial", "expr": "builtins.foldl' (_: x: x) (throw \"unused\") [ 42 ]", "expect": {"exit": 0, "value": 42}}
+{"id": "lists.fold-singleton", "expr": "builtins.foldl' (_: x: x) 0 [ 42 ]", "expect": {"exit": 0, "value": 42}}
+{"id": "lists.concatMap", "expr": "builtins.concatMap (x: [ x (x + 1) ]) [ 1 2 3 ]", "expect": {"exit": 0, "value": [1, 2, 2, 3, 3, 4]}}
+{"id": "lists.concatMap-empty", "expr": "builtins.concatMap (throw \"bad\") []", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.concatMap-type", "expr": "builtins.concatMap (x: x) [ 42 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "lists.concatMap-elements", "expr": "builtins.length (builtins.concatMap (x: [ (throw \"bad\") ]) [ 1 2 ])", "expect": {"exit": 0, "value": 2}}
+{"id": "lists.elem-function", "expr": "let f = x: x; in builtins.elem f [ f ]", "expect": {"exit": 0, "value": true}}
+{"id": "lists.elem-empty", "expr": "builtins.elem (throw \"bad\") []", "expect": {"exit": 0, "value": false}}
+{"id": "lists.sort", "expr": "builtins.sort builtins.lessThan [ 3 2 4 1 2 ]", "expect": {"exit": 0, "value": [1, 2, 2, 3, 4]}}
+{"id": "lists.sort-desc", "expr": "builtins.sort (a: b: a > b) [ 3 2 4 1 2 ]", "expect": {"exit": 0, "value": [4, 3, 2, 2, 1]}}
+{"id": "lists.sort-stable", "expr": "map (x: x.v) (builtins.sort (a: b: a.k < b.k) [ { k = 1; v = \"a\"; } { k = 0; v = \"b\"; } { k = 1; v = \"c\"; } ])", "expect": {"exit": 0, "value": ["b", "a", "c"]}}
+{"id": "lists.sort-empty", "expr": "builtins.sort (throw \"bad\") []", "expect": {"exit": 0, "value": []}}
+{"id": "lists.sort-singleton", "expr": "builtins.length (builtins.sort (x: y: true) [ (throw \"bad\") ])", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.sort-type", "expr": "builtins.sort (a: b: a) [ 2 1 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "lists.partition", "expr": "builtins.partition (x: x < 3) [ 1 4 2 5 0 ]", "expect": {"exit": 0, "value": {"right": [1, 2, 0], "wrong": [4, 5]}}}
+{"id": "lists.partition-empty", "expr": "builtins.partition (throw \"bad\") []", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.partition-type", "expr": "builtins.partition (x: null) [ 1 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "lists.group-by", "expr": "builtins.groupBy (x: if x < 3 then \"early\" else \"late\") [ 1 5 3 2 4 ]", "expect": {"exit": 0, "value": {"early": [1, 2], "late": [5, 3, 4]}}}
+{"id": "lists.group-order", "expr": "builtins.groupBy (x: \"k\") [ 3 1 4 1 ]", "expect": {"exit": 0, "value": {"k": [3, 1, 4, 1]}}}
+{"id": "lists.group-empty", "expr": "builtins.groupBy (throw \"bad\") []", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.group-type", "expr": "builtins.groupBy (x: x) [ 1 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "lists.partition-force", "expr": "builtins.length (builtins.partition (x: true) [ (throw \"bad\") ]).right", "expect": {"exit": 1, "error": "throw"}}
+{"id": "lists.group-force", "expr": "builtins.length (builtins.groupBy (x: \"k\") [ (throw \"bad\") ]).k", "expect": {"exit": 0, "value": 1}}
+{"id": "lists.any-pred-constant", "expr": "builtins.any (x: true) [ (throw \"bad\") ]", "expect": {"exit": 0, "value": true}}
+{"id": "lists.filter-force", "expr": "builtins.length (builtins.filter (x: true) [ (throw \"bad\") ])", "expect": {"exit": 0, "value": 1}}
+{"id": "number.add", "expr": "builtins.add 20 22", "expect": {"exit": 0, "value": 42}}
+{"id": "number.add-overflow", "expr": "builtins.add 9223372036854775807 1", "expect": {"exit": 1, "error": "overflow"}}
+{"id": "number.sub", "expr": "builtins.sub 50 8", "expect": {"exit": 0, "value": 42}}
+{"id": "number.sub-float", "expr": "builtins.sub 1 0.125", "expect": {"exit": 0, "value": 0.875}}
+{"id": "number.mul", "expr": "builtins.mul 6 7", "expect": {"exit": 0, "value": 42}}
+{"id": "number.mul-overflow", "expr": "builtins.mul (-9223372036854775807 - 1) (-1)", "expect": {"exit": 1, "error": "overflow"}}
+{"id": "number.div", "expr": "builtins.div (-9) 4", "expect": {"exit": 0, "value": -2}}
+{"id": "number.div-zero", "expr": "builtins.div 0 0", "expect": {"exit": 1, "error": "division"}}
+{"id": "number.less-than", "expr": "builtins.lessThan 2.5 3", "expect": {"exit": 0, "value": true}}
+{"id": "number.less-than-list", "expr": "builtins.lessThan [ 1 2 ] [ 1 2 3 ]", "expect": {"exit": 0, "value": true}}
+{"id": "number.floor", "expr": "builtins.floor (-2.25)", "expect": {"exit": 0, "value": -3}}
+{"id": "number.ceil", "expr": "builtins.ceil (-2.25)", "expect": {"exit": 0, "value": -2}}
+{"id": "number.floor-int", "expr": "builtins.floor 42", "expect": {"exit": 0, "value": 42}}
+{"id": "number.ceil-int", "expr": "builtins.ceil 42", "expect": {"exit": 0, "value": 42}}
+{"id": "number.floor-type", "expr": "builtins.floor true", "expect": {"exit": 1, "error": "type"}}
+{"id": "number.ceil-type", "expr": "builtins.ceil null", "expect": {"exit": 1, "error": "type"}}
+{"id": "number.mixed-rounded", "expr": "9007199254740993 == 9007199254740992.0", "expect": {"exit": 0, "value": true}}
+{"id": "number.to-string-float", "expr": "toString 3.125", "expect": {"exit": 0, "value": "3.125000"}}
+{"id": "number.to-string-negative-zero", "expr": "toString (-0.0)", "expect": {"exit": 0, "value": "0.000000"}}
+{"id": "predicates.is-bool", "expr": "map builtins.isBool [ true false 0 null \"true\" ]", "expect": {"exit": 0, "value": [true, true, false, false, false]}}
+{"id": "predicates.is-float", "expr": "map builtins.isFloat [ 1 1.0 0.5 \"0\" ]", "expect": {"exit": 0, "value": [false, true, true, false]}}
+{"id": "predicates.is-null", "expr": "map builtins.isNull [ null false 0 \"\" [] {} ]", "expect": {"exit": 0, "value": [true, false, false, false, false, false]}}
+{"id": "predicates.is-path", "expr": "map builtins.isPath [ ./text.txt \"./text.txt\" null ]", "expect": {"exit": 0, "value": [true, false, false]}}
+{"id": "predicates.type-of-partial", "expr": "map builtins.typeOf [ builtins builtins.map (builtins.add 1) ]", "expect": {"exit": 0, "value": ["set", "lambda", "lambda"]}}
+{"id": "predicates.is-function-functor", "expr": "builtins.isFunction { __functor = self: x: x; }", "expect": {"exit": 0, "value": false}}
+{"id": "predicates.builtins-self", "expr": "builtins.builtins.builtins.true", "expect": {"exit": 0, "value": true}}
+{"id": "predicates.list-strict", "expr": "builtins.isList (throw \"bad\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "predicates.shadowed-boolean", "expr": "let true = false; in builtins.true", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "predicates.current-pos", "expr": "let p = __curPos; in [ p.line p.column ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "sets.cat-attrs", "expr": "builtins.catAttrs \"a\" [ { a = 1; } { b = 2; } { a = 3; } ]", "expect": {"exit": 0, "value": [1, 3]}}
+{"id": "sets.cat-empty", "expr": "builtins.catAttrs \"a\" []", "expect": {"exit": 0, "value": []}}
+{"id": "sets.cat-lazy", "expr": "builtins.length (builtins.catAttrs \"a\" [ { a = throw \"bad\"; } { a = 3; } ])", "expect": {"exit": 0, "value": 2}}
+{"id": "sets.cat-type", "expr": "builtins.catAttrs \"a\" [ 1 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "sets.list-to-attrs-lazy", "expr": "builtins.attrNames (builtins.listToAttrs [ { name = \"x\"; value = throw \"bad\"; } ])", "expect": {"exit": 0, "value": ["x"]}}
+{"id": "sets.list-to-attrs-missing", "expr": "builtins.listToAttrs [ { name = \"x\"; } ]", "expect": {"exit": 1, "error": "missing"}}
+{"id": "sets.list-to-attrs-duplicate", "expr": "builtins.listToAttrs [ { name = \"x\"; value = 42; } { name = \"x\"; } ]", "expect": {"exit": 0, "value": {"x": 42}}}
+{"id": "sets.map-empty", "expr": "builtins.mapAttrs (throw \"bad\") {}", "expect": {"exit": 0, "value": {}}}
+{"id": "sets.map-fn", "expr": "builtins.attrNames (builtins.mapAttrs (throw \"bad\") { x = 1; })", "expect": {"exit": 0, "value": ["x"]}}
+{"id": "sets.map-values-order", "expr": "builtins.attrValues (builtins.mapAttrs (n: v: n + toString v) { \"β\" = 2; \"a\" = 1; })", "expect": {"exit": 0, "value": ["a1", "β2"]}}
+{"id": "sets.remove-missing", "expr": "builtins.removeAttrs { x = 42; } [ \"x\" \"x\" \"z\" ]", "expect": {"exit": 0, "value": {}}}
+{"id": "sets.alias-builtin", "expr": "let x = 42; in builtins.getAttr \"x\" { inherit x; }", "expect": {"exit": 0, "value": 42}}
+{"id": "sets.name-order", "expr": "builtins.attrNames { \"a\" = 1; \"A\" = 2; \"_\" = 3; \"z\" = 4; \"ä\" = 5; }", "expect": {"exit": 0, "value": ["A", "_", "a", "z", "ä"]}}
+{"id": "sets.list-to-attrs-order", "expr": "builtins.attrNames (builtins.listToAttrs [ { name = \"b\"; value = 2; } { name = \"a\"; value = 1; } ])", "expect": {"exit": 0, "value": ["a", "b"]}}
+{"id": "sets.intersect-lazy", "expr": "builtins.attrNames (builtins.intersectAttrs {a=throw \"unused\";} {a=throw \"unused\";})", "expect": {"exit": 0, "value": ["a"]}}
+{"id": "text.string-length", "expr": "builtins.stringLength \"雪éa\"", "expect": {"exit": 0, "value": 6}}
+{"id": "text.substring", "expr": "builtins.substring 2 3 \"0123456\"", "expect": {"exit": 0, "value": "234"}}
+{"id": "text.substring-negative-length", "expr": "builtins.substring 2 (-1) \"abcdef\"", "expect": {"exit": 0, "value": "cdef"}}
+{"id": "text.substring-negative-start", "expr": "builtins.substring (-1) 3 \"abcdef\"", "expect": {"exit": 1, "error": "index"}}
+{"id": "text.substring-past", "expr": "builtins.substring 20 4 \"abc\"", "expect": {"exit": 0, "value": ""}}
+{"id": "text.substring-utf8", "expr": "builtins.substring 1 3 \"a雪b\"", "expect": {"exit": 0, "value": "雪"}}
+{"id": "text.concat-sep", "expr": "builtins.concatStringsSep \"|\" [ \"a\" \"\" \"c\" ]", "expect": {"exit": 0, "value": "a||c"}}
+{"id": "text.concat-empty", "expr": "builtins.concatStringsSep \".\" []", "expect": {"exit": 0, "value": ""}}
+{"id": "text.concat-type", "expr": "builtins.concatStringsSep \":\" [ 1 2 ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "text.replace", "expr": "builtins.replaceStrings [ \"a\" \"bc\" ] [ \"xy\" \"z\" ] \"abcabc\"", "expect": {"exit": 0, "value": "xyzxyz"}}
+{"id": "text.replace-overlap", "expr": "builtins.replaceStrings [ \"a\" \"ab\" ] [ \"x\" \"y\" ] \"aba\"", "expect": {"exit": 0, "value": "xbx"}}
+{"id": "text.replace-single-pass", "expr": "builtins.replaceStrings [ \"a\" \"b\" ] [ \"b\" \"c\" ] \"ab\"", "expect": {"exit": 0, "value": "bc"}}
+{"id": "text.replace-empty", "expr": "builtins.replaceStrings [ \"\" ] [ \"_\" ] \"ab\"", "expect": {"exit": 0, "value": "_a_b_"}}
+{"id": "text.replace-unused", "expr": "builtins.replaceStrings [ \"a\" \"b\" ] [ \"x\" (throw \"bad\") ] \"aaa\"", "expect": {"exit": 0, "value": "xxx"}}
+{"id": "text.replace-length", "expr": "builtins.replaceStrings [ \"a\" ] [ \"b\" \"c\" ] \"a\"", "expect": {"exit": 1, "error": "argument"}}
+{"id": "text.coerce-out-path", "expr": "toString { outPath = \"result\"; }", "expect": {"exit": 0, "value": "result"}}
+{"id": "text.coerce-function", "expr": "toString { __toString = self: self.value; value = \"custom\"; outPath = \"bad\"; }", "expect": {"exit": 0, "value": "custom"}}
+{"id": "text.coerce-nested", "expr": "toString [ 1 [ true false ] null 2 ]", "expect": {"exit": 0, "value": "1 1   2"}}
+{"id": "text.interpolate-set", "expr": "\"a${{ outPath = \"b\"; }}c\"", "expect": {"exit": 0, "value": "abc"}}
+{"id": "text.string-context", "expr": "builtins.getContext (builtins.unsafeDiscardStringContext \"plain\")", "expect": {"exit": 0, "value": {}}}
+{"id": "text.string-context-has", "expr": "builtins.hasContext (\"a\" + \"b\")", "expect": {"exit": 0, "value": false}}
+{"id": "text.to-json-float", "expr": "builtins.toJSON [ 1.0 3.125 1 ]", "expect": {"exit": 0, "value": "[1.0,3.125,1]"}}
+{"id": "text.from-json-float", "expr": "builtins.fromJSON \"1.25\"", "expect": {"exit": 0, "value": 1.25}}
+{"id": "text.from-json-escaped", "expr": "builtins.fromJSON \"[\\\"a\\\\nb\\\",\\\"\\\\u03bb\\\"]\"", "expect": {"exit": 0, "value": ["a\nb", "λ"]}}
+{"id": "text.from-json-duplicate", "expr": "builtins.fromJSON \"{\\\"x\\\":1,\\\"x\\\":2}\"", "expect": {"exit": 0, "value": {"x": 2}}}
+{"id": "text.to-json-function", "expr": "builtins.toJSON (x: x)", "expect": {"exit": 1, "error": "serialization"}}
+{"id": "text.to-json-outpath", "expr": "builtins.toJSON { outPath = \"hello\"; x = throw \"unused\"; }", "expect": {"exit": 0, "value": "\"hello\""}}
+{"id": "text.concat-sep-lazy", "expr": "builtins.concatStringsSep (throw \"bad\") []", "expect": {"exit": 1, "error": "throw"}}
+{"id": "text.substring-zero", "expr": "builtins.substring 0 0 (throw \"bad\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "text.append-empty", "expr": "builtins.appendContext \"hello\" {}", "expect": {"exit": 0, "value": "hello"}}
+{"id": "text.append-empty-get", "expr": "builtins.getContext (builtins.appendContext \"hello\" {})", "expect": {"exit": 0, "value": {}}}
+{"id": "text.append-empty-has", "expr": "builtins.hasContext (builtins.appendContext \"hello\" {})", "expect": {"exit": 0, "value": false}}
+{"id": "text.append-type-string", "expr": "builtins.appendContext 42 {}", "expect": {"exit": 1, "error": "type"}}
+{"id": "text.append-type-set", "expr": "builtins.appendContext \"x\" []", "expect": {"exit": 1, "error": "type"}}

@@ -1,0 +1,270 @@
+"""Constrained process runner and observable Nix outcomes for differential tests."""
+from contextlib import contextmanager
+import json
+import math
+import os
+from pathlib import Path
+import re
+import resource
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "Tests" / "fixtures"
+NIX_VERSION = "2.35.6"
+MAX_OUTPUT = 1024 * 1024
+MEMORY = 1024 * 1024 * 1024
+
+# The host supplies the loader rules. Lix forks during startup on macOS.
+DARWIN_PROFILE = """
+(version 1)
+(deny default)
+(import "system.sb")
+(allow file-read* file-map-executable (subpath "/nix/store") (literal (param "EXE")))
+(allow file-read* (subpath (param "INPUT")) (subpath (param "FIXTURES")))
+(allow file-read-metadata (path-ancestors (param "INPUT")) (path-ancestors (param "EXE")))
+(allow process-exec (literal (param "EXE")))
+(allow sysctl-read)
+(deny network*)
+"""
+
+
+def executable(name):
+    path = shutil.which(os.fspath(name))
+    if not path:
+        raise ValueError(f"executable not found: {name}")
+    return str(Path(path).resolve())
+
+
+@contextmanager
+def snapshot(binary):
+    """Keep the same native executable throughout a run, even as Lake relinks."""
+    with tempfile.TemporaryDirectory(prefix="nixlean-") as directory:
+        path = Path(directory) / "nixlean"
+        for attempt in range(11):
+            try:
+                shutil.copy2(binary, path)
+                break
+            except FileNotFoundError:
+                # A concurrent Lake build briefly removes the old executable.
+                if attempt == 10 or not Path(str(binary) + ".rsp").exists():
+                    raise
+                time.sleep(0.25)
+        yield path.resolve()
+
+
+def sandbox(binary, cwd, engine):
+    """No unconfined fallback. The generated grammar never emits IO builtins."""
+    if sys.platform == "darwin":
+        profile = DARWIN_PROFILE + ("(allow process-fork)" if engine == "lix" else "")
+        return [executable("sandbox-exec"), "-D", f"EXE={binary}", "-D", f"INPUT={cwd}", "-D", f"FIXTURES={FIXTURES}",
+                "-p", profile, binary]
+    if sys.platform.startswith("linux"):
+        # --unshare-all includes network, IPC, PID and user namespaces.
+        command = [executable("bwrap"), "--unshare-all", "--die-with-parent",
+                   "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
+        for directory in ("/nix/store", "/usr/lib", "/lib", "/lib64", "/usr/lib64"):
+            if Path(directory).is_dir():
+                command += ["--ro-bind", directory, directory]
+        for path in dict.fromkeys((str(cwd), str(FIXTURES), binary)):
+            if not path.startswith("/nix/store/"):
+                command += ["--ro-bind", path, path]
+        return command + ["--chdir", str(cwd), "--", binary]
+    raise ValueError("the differential suite requires macOS sandbox-exec or Linux bubblewrap")
+
+
+def limits(timeout):
+    """Only invoked by subprocess from this single-threaded test runner."""
+    def bound(kind, limit):
+        _, hard = resource.getrlimit(kind)
+        n = limit if hard == resource.RLIM_INFINITY else min(limit, hard)
+        resource.setrlimit(kind, (n, n))
+
+    bound(resource.RLIMIT_CORE, 0)
+    bound(resource.RLIMIT_CPU, math.ceil(timeout) + 1)
+    bound(resource.RLIMIT_FSIZE, MAX_OUTPUT)
+    bound(resource.RLIMIT_NOFILE, 256)
+    if sys.platform.startswith("linux"):
+        bound(resource.RLIMIT_DATA, MEMORY)
+        bound(resource.RLIMIT_AS, 2 * MEMORY)
+
+
+def wait(proc, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            failure = "timeout"
+            break
+        try:
+            return proc.wait(min(remaining, 0.1)), ""
+        except subprocess.TimeoutExpired:
+            # Darwin rejects RLIMIT_AS and RLIMIT_DATA. Sample RSS instead.
+            if sys.platform == "darwin" and remaining > 0.1:
+                result = subprocess.run(["/bin/ps", "-o", "rss=", "-p", str(proc.pid)],
+                                        capture_output=True, text=True)
+                if result.returncode == 0 and int(result.stdout) * 1024 > MEMORY:
+                    failure = "memory-limit"
+                    break
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    return proc.wait(), failure
+
+
+@dataclass
+class Process:
+    exit: int
+    out: str
+    err: str
+    failure: str = ""
+
+
+def run(command, cwd, timeout):
+    env = {
+        "HOME": str(FIXTURES), "TMPDIR": str(FIXTURES), "USER": "nixlean", "LOGNAME": "nixlean",
+        "NIX_STATE_DIR": str(FIXTURES), "NIX_CONF_DIR": str(FIXTURES), "NIX_USER_CONF_FILES": "/dev/null", "NIX_PATH": "",
+        "PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC", "NO_COLOR": "1",
+    }
+    # Parent-owned, unlinked files also bound the amount of output we buffer.
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        with subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                              stdout=out, stderr=err, start_new_session=True,
+                              preexec_fn=lambda: limits(timeout)) as proc:
+            code, failure = wait(proc, timeout)
+            if not failure:
+                if max(out.tell(), err.tell()) >= MAX_OUTPUT or code == -signal.SIGXFSZ:
+                    failure = "output-limit"
+                elif code < 0:
+                    failure = "signal"
+            out.seek(0)
+            err.seek(0)
+            return Process(code, out.read(MAX_OUTPUT).decode("utf-8", "replace"),
+                           err.read(MAX_OUTPUT).decode("utf-8", "replace"), failure)
+
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+CATEGORIES = [
+    ("unsupported", r"shadowing symbol .* used in internal expressions is not allowed"),
+    ("serialization", r"cannot convert .* to json|json\.exception|cannot seriali[sz]e"),
+    ("duplicate", r"already defined|duplicate formal|duplicate attribute"),
+    ("syntax", r"syntax error|invalid integer|invalid float|unexpected (?:end|character)"),
+    ("undefined", r"undefined variable"),
+    ("missing", r"attribute .* missing|attribute .* not found"),
+    ("recursion", r"infinite recursion|stack overflow"),
+    ("overflow", r"integer overflow"),
+    ("division", r"division by zero"),
+    ("assertion", r"assertion .*failed"),
+    ("abort", r"evaluation aborted"),
+    ("argument", r"called (?:without required|with unexpected) argument|have different lengths"),
+    ("index", r"called on an empty list|called with index|index .* out of bounds|"
+              r"negative start position|cannot create list of size"),
+    ("io", r"does not exist|no such file or directory|cannot read file"),
+    ("type", r"requires a function|expected |cannot (?:add|coerce|compare|concatenate|subtract|multiply|divide)|"
+             r"not a function|cannot update|not comparable|cannot convert"),
+]
+
+
+def nix_messages(stderr):
+    """Read pinned Nix's diagnostic stream without matching source excerpts."""
+    traces = []
+    error = "other"
+    for line in stderr.splitlines():
+        if not line.startswith("@nix "):
+            continue
+        entry = json.loads(line[5:])
+        message = ANSI.sub("", entry.get("msg", ""))
+        if message.startswith("trace: "):
+            traces.append(message[len("trace: "):])
+        elif "raw_msg" in entry and entry.get("level") == 0:
+            text = ANSI.sub("", entry["raw_msg"]).lower()
+            # Explicit throws are unlocated. Check the innermost structured
+            # trace frame for failure in the argument too. Ignore user
+            # message contents and outer frames for this decision.
+            frames = entry.get("trace", [])
+            frame = ANSI.sub("", frames[0]["raw_msg"]) if frames else ""
+            if entry.get("line") is None and frame in (
+                    "while calling the 'throw' builtin", "caused by explicit throw"):
+                error = "throw"
+            elif "is not equal to" in text and "condition of the assertion" in frame:
+                error = "assertion"
+            else:
+                error = next((name for name, regex in CATEGORIES if re.search(regex, text)), "other")
+    return traces, error
+
+
+def nixlean_messages(stderr):
+    traces = re.findall(r"^trace: (.*)$", stderr, re.MULTILINE)
+    found = re.findall(r"error\[([a-z-]+)\]:", stderr)
+    return traces, found[0] if found else "other"
+
+
+def unique_keys(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return result
+
+
+def normalized(outcome):
+    # Python equates True with 1 and 1 with 1.0, unlike typed observations.
+    return json.dumps(outcome, sort_keys=True, ensure_ascii=False, allow_nan=False)
+
+
+def observe(proc, upstream):
+    observation = {"exit": proc.exit}
+    if proc.failure:
+        return dict(observation, failure=proc.failure)
+    try:
+        traces, error = (nix_messages if upstream else nixlean_messages)(proc.err)
+        if traces:
+            observation["trace"] = traces
+        if proc.exit == 0:
+            observation["value"] = json.loads(proc.out, object_pairs_hook=unique_keys)
+            normalized(observation)  # Reject non-finite numbers.
+        elif proc.exit in (1, 2, 3) and error != "other":
+            observation["error"] = error
+        else:
+            observation["failure"] = "unclassified"
+    except (ValueError, RecursionError):
+        return {"exit": proc.exit, "failure": "invalid-json"}
+    return observation
+
+
+class Engine:
+    def __init__(self, name, path, timeout):
+        self.name = name
+        self.binary = executable(path)
+        self.timeout = timeout
+        self.upstream = name in ("nix", "lix")
+        self.version = ""
+        if self.upstream:
+            proc = run(sandbox(self.binary, FIXTURES, name) + ["--version"], FIXTURES, timeout)
+            if proc.exit or not proc.out.strip():
+                raise RuntimeError(f"{name} sandbox failed to start (exit {proc.exit}): {proc.err}")
+            self.version = proc.out.splitlines()[0]
+            if name == "nix" and self.version != f"nix (Nix) {NIX_VERSION}":
+                raise ValueError(f"expected upstream Nix {NIX_VERSION}, got {self.version}")
+            if name == "lix" and "Lix" not in self.version:
+                raise ValueError(f"expected Lix, got {self.version}")
+
+    def eval(self, expr, cwd=FIXTURES, impure=False):
+        command = sandbox(self.binary, cwd, self.name)
+        if self.upstream:
+            command += ["--extra-experimental-features", "nix-command flakes",
+                        "--store", "dummy://", "--offline", "--show-trace", "--log-format", "internal-json",
+                        "eval", "--no-eval-cache", "--json"]
+            if impure:
+                command += ["--impure"]
+        else:
+            command += ["eval", "--json", "--engine", self.name.split("-")[0]]
+            if self.name in ("vm-no-opt", "vm-no-fold", "vm-no-prune"):
+                command += ["--" + self.name[3:]]
+        proc = run(command + ["--expr", expr], cwd, self.timeout)
+        return observe(proc, self.upstream), proc

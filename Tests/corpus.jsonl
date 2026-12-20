@@ -1,0 +1,256 @@
+{"id": "arithmetic.precedence", "expr": "2 + 3 * 4", "expect": {"exit": 0, "value": 14}, "vm": true}
+{"id": "arithmetic.group", "expr": "(2 + 3) * 4", "expect": {"exit": 0, "value": 20}, "vm": true}
+{"id": "arithmetic.unary", "expr": "-(3 + 4)", "expect": {"exit": 0, "value": -7}, "vm": true}
+{"id": "arithmetic.left-sub", "expr": "17 - 8 - 3", "expect": {"exit": 0, "value": 6}, "vm": true}
+{"id": "arithmetic.left-div", "expr": "64 / 8 / 2", "expect": {"exit": 0, "value": 4}, "vm": true}
+{"id": "arithmetic.negative-quotient", "expr": "(-5) / 2", "expect": {"exit": 0, "value": -2}, "vm": true}
+{"id": "arithmetic.negative-divisor", "expr": "5 / (-2)", "expect": {"exit": 0, "value": -2}, "vm": true}
+{"id": "arithmetic.negative-both", "expr": "(-5) / (-2)", "expect": {"exit": 0, "value": 2}, "vm": true}
+{"id": "arithmetic.mixed", "expr": "[ (0.25 + 2) (4.0 / 2) (3 * 0.5) (7 - 0.5) ]", "expect": {"exit": 0, "value": [2.25, 2.0, 1.5, 6.5]}}
+{"id": "arithmetic.float-roundtrip", "expr": "[ (1.0 / 3.0) (0.1 + 0.2) ]", "expect": {"exit": 0, "value": [0.3333333333333333, 0.30000000000000004]}}
+{"id": "arithmetic.min", "expr": "-9223372036854775807 - 1", "expect": {"exit": 0, "value": -9223372036854775808}, "vm": true}
+{"id": "arithmetic.max", "expr": "9223372036854775807", "expect": {"exit": 0, "value": 9223372036854775807}, "vm": true}
+{"id": "arithmetic.overflow-add", "expr": "9223372036854775807 + 1", "expect": {"exit": 1, "error": "overflow"}, "vm": true}
+{"id": "arithmetic.overflow-sub", "expr": "(-9223372036854775807 - 1) - 1", "expect": {"exit": 1, "error": "overflow"}, "vm": true}
+{"id": "arithmetic.overflow-mul", "expr": "3037000500 * 3037000500", "expect": {"exit": 1, "error": "overflow"}, "vm": true}
+{"id": "arithmetic.overflow-neg", "expr": "-(-9223372036854775807 - 1)", "expect": {"exit": 1, "error": "overflow"}, "vm": true}
+{"id": "arithmetic.overflow-div", "expr": "(-9223372036854775807 - 1) / (-1)", "expect": {"exit": 1, "error": "overflow"}, "vm": true}
+{"id": "arithmetic.zero", "expr": "1 / 0", "expect": {"exit": 1, "error": "division"}, "vm": true}
+{"id": "arithmetic.float-zero", "expr": "1.0 / 0.0", "expect": {"exit": 1, "error": "division"}}
+{"id": "arithmetic.type", "expr": "1 + true", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "arithmetic.type-div", "expr": "42 / false", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "arithmetic.type-neg", "expr": "-\"bad\"", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "arithmetic.div-error-order", "expr": "false / 0", "expect": {"exit": 1, "error": "division"}, "vm": true}
+{"id": "arithmetic.type-null", "expr": "1 + null", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "attrs.rec", "expr": "rec { x = 20; y = x + 22; }", "expect": {"exit": 0, "value": {"x": 20, "y": 42}}}
+{"id": "attrs.rec-forward", "expr": "(rec { x = y; y = 42; }).x", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.nested", "expr": "let x = { a.b.c = 42; }; in x.a.b.c", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.dotted", "expr": "{ a.b = 1; a.c = 2; a.d.x = 3; a.d.y = 4; }", "expect": {"exit": 0, "value": {"a": {"b": 1, "c": 2, "d": {"x": 3, "y": 4}}}}}
+{"id": "attrs.merge-literals", "expr": "{ a = { b = 1; }; a.c = 2; }", "expect": {"exit": 0, "value": {"a": {"b": 1, "c": 2}}}}
+{"id": "attrs.inherit", "expr": "let a = 42; in { inherit a; }", "expect": {"exit": 0, "value": {"a": 42}}}
+{"id": "attrs.inherit-outer", "expr": "let x = 42; in let inherit x; in x", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.inherit-rec", "expr": "let x = 20; in rec { inherit x; y = x + 22; }", "expect": {"exit": 0, "value": {"x": 20, "y": 42}}}
+{"id": "attrs.inherit-from", "expr": "let a = { x = 40; y = 2; }; in { inherit (a) x y; }", "expect": {"exit": 0, "value": {"x": 40, "y": 2}}}
+{"id": "attrs.inherit-from-rec", "expr": "let inherit (s) x; s.x = 42; in x", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.inherit-source-sharing", "expr": "{ inherit (builtins.trace \"source\" { a = 1; b = 2; }) a b; }", "expect": {"exit": 0, "trace": ["source"], "value": {"a": 1, "b": 2}}}
+{"id": "attrs.inherit-lazy", "expr": "let inherit (throw \"bad\") x; in 42", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.has", "expr": "{ x = throw \"bad\"; } ? x", "expect": {"exit": 0, "value": true}}
+{"id": "attrs.has-nested", "expr": "{ a.b = 42; } ? a.b", "expect": {"exit": 0, "value": true}}
+{"id": "attrs.has-missing", "expr": "{ a = 42; } ? a.b", "expect": {"exit": 0, "value": false}}
+{"id": "attrs.missing", "expr": "{}.missing", "expect": {"exit": 1, "error": "missing"}}
+{"id": "attrs.type", "expr": "(1).a", "expect": {"exit": 1, "error": "type"}}
+{"id": "attrs.default", "expr": "{}.a.b or 42", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.default-nonset", "expr": "{ a = 1; }.a.b or 42", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.dynamic", "expr": "let key = \"x\"; in { ${key} = 42; }.${key}", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.dynamic-nested", "expr": "let key = \"x\"; in { a.${key}.b = 42; }.a.x.b", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.dynamic-rec", "expr": "rec { key = \"x\"; ${key} = key; }", "expect": {"exit": 0, "value": {"key": "x", "x": "x"}}}
+{"id": "attrs.quoted", "expr": "{ \"a.b\" = 42; }.\"a.b\"", "expect": {"exit": 0, "value": 42}}
+{"id": "attrs.dynamic-null", "expr": "{ ${null} = throw \"unused\"; answer = 42; }", "expect": {"exit": 0, "value": {"answer": 42}}}
+{"id": "attrs.dynamic-type", "expr": "{ ${1} = 42; }", "expect": {"exit": 1, "error": "type"}}
+{"id": "attrs.dynamic-duplicate", "expr": "{ ${\"x\"} = 1; x = 2; }", "expect": {"exit": 1, "error": "duplicate"}}
+{"id": "attrs.update", "expr": "{ a = 1; b = 2; } // { a = 42; }", "expect": {"exit": 0, "value": {"a": 42, "b": 2}}}
+{"id": "attrs.update-shallow", "expr": "{ a.x = 1; } // { a.y = 42; }", "expect": {"exit": 0, "value": {"a": {"y": 42}}}}
+{"id": "attrs.update-lazy", "expr": "{ a = throw \"bad\"; } // { a = 42; }", "expect": {"exit": 0, "value": {"a": 42}}}
+{"id": "attrs.update-type", "expr": "{} // []", "expect": {"exit": 1, "error": "type"}}
+{"id": "attrs.concat", "expr": "[ 1 2 ] ++ [ 3 4 ]", "expect": {"exit": 0, "value": [1, 2, 3, 4]}}
+{"id": "attrs.concat-type", "expr": "[] ++ {}", "expect": {"exit": 1, "error": "type"}}
+{"id": "builtin.map", "expr": "map (x: x * 2) [ 1 2 3 ]", "expect": {"exit": 0, "value": [2, 4, 6]}}
+{"id": "builtin.map-lazy", "expr": "builtins.head (map (x: x + 1) [ 41 (throw \"bad\") ])", "expect": {"exit": 0, "value": 42}}
+{"id": "builtin.filter", "expr": "builtins.filter (x: x > 1) [ 1 2 3 ]", "expect": {"exit": 0, "value": [2, 3]}}
+{"id": "builtin.fold", "expr": "builtins.foldl' (sum: x: sum + x) 0 [ 1 2 3 ]", "expect": {"exit": 0, "value": 6}}
+{"id": "builtin.fold-strict", "expr": "builtins.foldl' (_: x: x) 0 [ (throw \"first\") 42 ]", "expect": {"exit": 1, "error": "throw"}}
+{"id": "builtin.head", "expr": "builtins.head [ 42 (throw \"bad\") ]", "expect": {"exit": 0, "value": 42}}
+{"id": "builtin.head-empty", "expr": "builtins.head []", "expect": {"exit": 1, "error": "index"}}
+{"id": "builtin.tail", "expr": "builtins.tail [ (throw \"bad\") 42 ]", "expect": {"exit": 0, "value": [42]}}
+{"id": "builtin.tail-empty", "expr": "builtins.tail []", "expect": {"exit": 1, "error": "index"}}
+{"id": "builtin.length", "expr": "builtins.length [ (throw \"bad\") null 42 ]", "expect": {"exit": 0, "value": 3}}
+{"id": "builtin.elem", "expr": "builtins.elem 42 [ 1 42 (throw \"bad\") ]", "expect": {"exit": 0, "value": true}}
+{"id": "builtin.elem-at", "expr": "builtins.elemAt [ (throw \"bad\") 42 ] 1", "expect": {"exit": 0, "value": 42}}
+{"id": "builtin.elem-negative", "expr": "builtins.elemAt [ 1 ] (-1)", "expect": {"exit": 1, "error": "index"}}
+{"id": "builtin.elem-outside", "expr": "builtins.elemAt [ 1 ] 1", "expect": {"exit": 1, "error": "index"}}
+{"id": "builtin.concat-lists", "expr": "builtins.concatLists [ [ 1 ] [] [ 2 3 ] ]", "expect": {"exit": 0, "value": [1, 2, 3]}}
+{"id": "builtin.gen-list", "expr": "builtins.genList (n: n * n) 5", "expect": {"exit": 0, "value": [0, 1, 4, 9, 16]}}
+{"id": "builtin.gen-lazy", "expr": "builtins.length (builtins.genList (n: throw \"bad\") 7)", "expect": {"exit": 0, "value": 7}}
+{"id": "builtin.list-to-attrs", "expr": "builtins.listToAttrs [ { name = \"a\"; value = 42; } { name = \"a\"; value = throw \"bad\"; } ]", "expect": {"exit": 0, "value": {"a": 42}}}
+{"id": "builtin.attr-names", "expr": "builtins.attrNames { z = throw \"bad\"; a = 1; \"é\" = 2; }", "expect": {"exit": 0, "value": ["a", "z", "é"]}}
+{"id": "builtin.attr-values", "expr": "builtins.attrValues { z = 2; a = 1; }", "expect": {"exit": 0, "value": [1, 2]}}
+{"id": "builtin.has-attr", "expr": "builtins.hasAttr \"x\" { x = throw \"bad\"; }", "expect": {"exit": 0, "value": true}}
+{"id": "builtin.get-attr", "expr": "builtins.getAttr \"x\" { x = 42; }", "expect": {"exit": 0, "value": 42}}
+{"id": "builtin.get-missing", "expr": "builtins.getAttr \"x\" {}", "expect": {"exit": 1, "error": "missing"}}
+{"id": "builtin.remove-attrs", "expr": "builtins.removeAttrs { x = 42; y = throw \"bad\"; } [ \"y\" \"z\" ]", "expect": {"exit": 0, "value": {"x": 42}}}
+{"id": "builtin.map-attrs", "expr": "builtins.mapAttrs (name: value: name + toString value) { x = 1; y = 2; }", "expect": {"exit": 0, "value": {"x": "x1", "y": "y2"}}}
+{"id": "builtin.map-attrs-lazy", "expr": "(builtins.mapAttrs (n: v: v) { x = 42; y = throw \"bad\"; }).x", "expect": {"exit": 0, "value": 42}}
+{"id": "builtin.intersect-attrs", "expr": "builtins.intersectAttrs { a = throw \"bad\"; c = 1; } { a = 42; b = 2; }", "expect": {"exit": 0, "value": {"a": 42}}}
+{"id": "builtin.is-attrs", "expr": "builtins.isAttrs { a = throw \"bad\"; }", "expect": {"exit": 0, "value": true}}
+{"id": "builtin.is-list", "expr": "builtins.isList [ (throw \"bad\") ]", "expect": {"exit": 0, "value": true}}
+{"id": "builtin.is-string", "expr": "builtins.isString \"hello\"", "expect": {"exit": 0, "value": true}}
+{"id": "builtin.is-function", "expr": "builtins.isFunction (x: throw \"bad\")", "expect": {"exit": 0, "value": true}}
+{"id": "builtin.is-int", "expr": "[ (builtins.isInt 1) (builtins.isInt 1.0) ]", "expect": {"exit": 0, "value": [true, false]}}
+{"id": "builtin.type-of", "expr": "map builtins.typeOf [ 1 2.0 false null \"\" [] {} (x: x) builtins.map ]", "expect": {"exit": 0, "value": ["int", "float", "bool", "null", "string", "list", "set", "lambda", "lambda"]}}
+{"id": "builtin.to-string", "expr": "toString [ 1 true false null \"hello\" ]", "expect": {"exit": 0, "value": "1 1   hello"}}
+{"id": "builtin.to-json", "expr": "builtins.toJSON { b = 2; a = [ true null \"snow\" ]; }", "expect": {"exit": 0, "value": "{\"a\":[true,null,\"snow\"],\"b\":2}"}}
+{"id": "builtin.from-json", "expr": "builtins.fromJSON \"{\\\"a\\\":[true,null,\\\"λ\\\",42]}\"", "expect": {"exit": 0, "value": {"a": [true, null, "λ", 42]}}}
+{"id": "builtin.from-json-bad", "expr": "builtins.fromJSON \"{\"", "expect": {"exit": 1, "error": "serialization"}}
+{"id": "builtin.seq", "expr": "builtins.seq { x = throw \"unused\"; } 42", "expect": {"exit": 0, "value": 42}}
+{"id": "builtin.seq-strict", "expr": "builtins.seq (throw \"bad\") 42", "expect": {"exit": 1, "error": "throw"}}
+{"id": "builtin.deep-seq", "expr": "builtins.deepSeq { x = [ (throw \"bad\") ]; } 42", "expect": {"exit": 1, "error": "throw"}}
+{"id": "builtin.deep-seq-ok", "expr": "builtins.deepSeq [ 1 { a = 2; } ] 42", "expect": {"exit": 0, "value": 42}}
+{"id": "builtin.try-eval", "expr": "builtins.tryEval (throw \"bad\")", "expect": {"exit": 0, "value": {"success": false, "value": false}}}
+{"id": "builtin.try-eval-ok", "expr": "builtins.tryEval 42", "expect": {"exit": 0, "value": {"success": true, "value": 42}}}
+{"id": "builtin.try-eval-shallow", "expr": "(builtins.tryEval { x = throw \"bad\"; }).success", "expect": {"exit": 0, "value": true}}
+{"id": "builtin.try-eval-assert", "expr": "builtins.tryEval (assert false; 0)", "expect": {"exit": 0, "value": {"success": false, "value": false}}}
+{"id": "builtin.try-eval-type", "expr": "builtins.tryEval (1 + true)", "expect": {"exit": 1, "error": "type"}}
+{"id": "builtin.try-eval-abort", "expr": "builtins.tryEval (abort \"stop\")", "expect": {"exit": 1, "error": "abort"}}
+{"id": "builtin.throw", "expr": "throw \"bad\"", "expect": {"exit": 1, "error": "throw"}, "vm": true}
+{"id": "builtin.abort", "expr": "abort \"stop\"", "expect": {"exit": 1, "error": "abort"}, "vm": true}
+{"id": "builtin.trace", "expr": "builtins.trace \"first\" (builtins.trace \"second\" 42)", "expect": {"exit": 0, "trace": ["first", "second"], "value": 42}}
+{"id": "builtin.throw-bad-arg", "expr": "throw (1 + true)", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "builtin.explicit-throw", "expr": "builtins.throw \"bad\"", "expect": {"exit": 1, "error": "throw"}, "vm": true}
+{"id": "builtin.explicit-abort", "expr": "builtins.abort \"bad\"", "expect": {"exit": 1, "error": "abort"}, "vm": true}
+{"id": "builtin.boolean-field", "expr": "builtins.true", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "builtin.null-field", "expr": "builtins.null", "expect": {"exit": 0, "value": null}, "vm": true}
+{"id": "closure.app", "expr": "(x: x * 2) 21", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "closure.double", "expr": "let double = x: x * 2; in double 21", "expect": {"exit": 0, "value": 42}}
+{"id": "closure.curry", "expr": "let makeAdder = x: y: x + y; in makeAdder 20 22", "expect": {"exit": 0, "value": 42}}
+{"id": "closure.shadow", "expr": "(x: (x: x + 2) 40) 100", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "closure.lazy-arg", "expr": "(x: 42) (throw \"unused\")", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "closure.rec", "expr": "let fac = n: if n == 0 then 1 else n * fac (n - 1); in fac 6", "expect": {"exit": 0, "value": 720}}
+{"id": "closure.mutual", "expr": "let even = n: n == 0 || odd (n - 1); odd = n: n != 0 && even (n - 1); in even 14", "expect": {"exit": 0, "value": true}}
+{"id": "closure.type", "expr": "true 42", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.serialize", "expr": "x: x", "expect": {"exit": 1, "error": "serialization"}}
+{"id": "closure.immediate-lexical", "expr": "let n = 20; in (x: n + x) 22", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "closure.immediate-dead", "expr": "(x: 42) (1 / 0)", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "comparison.lt", "expr": "3 < 4", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "comparison.le", "expr": "3 <= 3", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "comparison.gt", "expr": "7 > 10", "expect": {"exit": 0, "value": false}, "vm": true}
+{"id": "comparison.ge", "expr": "3 >= 4", "expect": {"exit": 0, "value": false}, "vm": true}
+{"id": "comparison.equal", "expr": "7 == 7", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "comparison.ne", "expr": "7 != 7", "expect": {"exit": 0, "value": false}, "vm": true}
+{"id": "comparison.cross-numeric", "expr": "[ (1 == 1.0) (2.5 > 2) (2 < 2.5) ]", "expect": {"exit": 0, "value": [true, true, true]}}
+{"id": "comparison.diff-type", "expr": "[ (null == false) (1 == \"1\") (true != 1) ]", "expect": {"exit": 0, "value": [false, false, true]}}
+{"id": "comparison.strings", "expr": "[ (\"a\" < \"z\") (\"ä\" > \"z\") (\"a\" == \"a\") ]", "expect": {"exit": 0, "value": [true, true, true]}}
+{"id": "comparison.lists", "expr": "[ ([ 1 2 ] < [ 1 3 ]) ([ 1 ] < [ 1 0 ]) ([] == []) ]", "expect": {"exit": 0, "value": [true, true, true]}}
+{"id": "comparison.attrs", "expr": "{ a = 42; b = [ 1 2 ]; } == { b = [ 1 2 ]; a = 42; }", "expect": {"exit": 0, "value": true}}
+{"id": "comparison.mismatch", "expr": "false < true", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "comparison.function-identity", "expr": "let f = x: x; g = x: x; in [ (f == f) ({ a = f; } == { a = f; }) ({ a = f; } == { a = g; }) ]", "expect": {"exit": 0, "value": [false, true, false]}}
+{"id": "comparison.list-identity", "expr": "let f = x: x; in [ ([ f ] == [ f ]) ([ (x: x) ] == [ (x: x) ]) ]", "expect": {"exit": 0, "value": [true, false]}}
+{"id": "comparison.lazy-tail", "expr": "[ 1 (throw \"bad\") ] == [ 2 3 ]", "expect": {"exit": 0, "value": false}}
+{"id": "comparison.lazy-size", "expr": "[ (throw \"bad\") ] == []", "expect": {"exit": 0, "value": false}}
+{"id": "comparison.bool-equality", "expr": "false != true", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "comparison.null-equality", "expr": "null == null", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "comparison.string-equality", "expr": "(\"α\" + \"β\") == \"αβ\"", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "comparison.string-order", "expr": "\"a\" < \"b\"", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "comparison.different-types", "expr": "false != 0", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "file.path-type", "expr": "builtins.typeOf ./text.txt", "expect": {"exit": 0, "value": "path"}, "impure": true}
+{"id": "file.normalize", "expr": "toString ./lib/../text.txt == toString ./text.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.interpolate", "expr": "let name = \"text.txt\"; in toString ./${name} == toString ./text.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.absolute", "expr": "toString /tmp/example/../nixlean", "expect": {"exit": 0, "value": "/tmp/nixlean"}, "impure": true}
+{"id": "file.read", "expr": "builtins.readFile ./text.txt", "expect": {"exit": 0, "value": "NixLean\nλ雪\n"}, "impure": true}
+{"id": "file.exists", "expr": "[ (builtins.pathExists ./text.txt) (builtins.pathExists ./missing.txt) ]", "expect": {"exit": 0, "value": [true, false]}, "impure": true}
+{"id": "file.import", "expr": "import ./lib/add.nix 20 22", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "file.import-directory", "expr": "import ./lib {}", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "file.import-scope", "expr": "let outer = 42; in import ./captured.nix", "expect": {"exit": 1, "error": "undefined"}, "impure": true}
+{"id": "file.missing", "expr": "builtins.readFile ./missing.txt", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.context-to-string", "expr": "builtins.getContext (toString ./text.txt)", "expect": {"exit": 0, "value": {}}, "impure": true}
+{"id": "lazy.let", "expr": "let x = throw \"must never execute\"; in 42", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "lazy.recursive-force", "expr": "let x = x; in x", "expect": {"exit": 1, "error": "recursion"}}
+{"id": "lazy.mutual", "expr": "let x = y; y = x; in x", "expect": {"exit": 1, "error": "recursion"}}
+{"id": "lazy.ones", "expr": "let ones = [ 1 ] ++ ones; in ones", "expect": {"exit": 1, "error": "recursion"}}
+{"id": "lazy.productive-set", "expr": "let x = { next = x; n = 42; }; in x.next.next.n", "expect": {"exit": 0, "value": 42}}
+{"id": "lazy.productive-list", "expr": "let xs = [ 42 xs ]; in builtins.head (builtins.elemAt xs 1)", "expect": {"exit": 0, "value": 42}}
+{"id": "lazy.let-sharing", "expr": "let x = builtins.trace \"once\" 21; in x + x", "expect": {"exit": 0, "trace": ["once"], "value": 42}}
+{"id": "lazy.arg-sharing", "expr": "(x: x + x) (builtins.trace \"once\" 21)", "expect": {"exit": 0, "trace": ["once"], "value": 42}}
+{"id": "lazy.attr-sharing", "expr": "let a = { x = builtins.trace \"once\" 21; }; in a.x + a.x", "expect": {"exit": 0, "trace": ["once"], "value": 42}}
+{"id": "lazy.failed-force", "expr": "let x = builtins.trace \"retry\" (throw \"bad\"); in [ (builtins.tryEval x).success (builtins.tryEval x).success ]", "expect": {"exit": 0, "trace": ["retry"], "value": [false, false]}}
+{"id": "lazy.unused-branch", "expr": "if false then builtins.trace \"bad\" 0 else 42", "expect": {"exit": 0, "value": 42}}
+{"id": "lazy.select-default", "expr": "{ a = 42; }.a or (throw \"bad\")", "expect": {"exit": 0, "value": 42}}
+{"id": "literal.integer", "expr": "42", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "literal.negative", "expr": "-42", "expect": {"exit": 0, "value": -42}, "vm": true}
+{"id": "literal.zeroes", "expr": "00042", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "literal.float", "expr": "3.14", "expect": {"exit": 0, "value": 3.14}}
+{"id": "literal.scientific", "expr": "1.25e2", "expect": {"exit": 0, "value": 125.0}}
+{"id": "literal.boolean", "expr": "true", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "literal.null", "expr": "null", "expect": {"exit": 0, "value": null}, "vm": true}
+{"id": "literal.string", "expr": "\"hello\"", "expect": {"exit": 0, "value": "hello"}, "vm": true}
+{"id": "literal.list", "expr": "[ 1 2 3 ]", "expect": {"exit": 0, "value": [1, 2, 3]}}
+{"id": "literal.attrs", "expr": "{ a = 1; b = 2; }", "expect": {"exit": 0, "value": {"a": 1, "b": 2}}}
+{"id": "literal.compound", "expr": "{ a = [ null 2 true \"x\" 3.5 ]; b = {}; c = []; }", "expect": {"exit": 0, "value": {"a": [null, 2, true, "x", 3.5], "b": {}, "c": []}}}
+{"id": "literal.comments", "expr": "# line comment\n /* ignored */ 42", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "literal.identifiers", "expr": "let foo-bar = 20; x' = 22; in foo-bar + x'", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "literal.utf8", "expr": "{ \"clé\" = \"雪🌿\"; }", "expect": {"exit": 0, "value": {"clé": "雪🌿"}}}
+{"id": "logic.not", "expr": "!false", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "logic.and", "expr": "true && false", "expect": {"exit": 0, "value": false}, "vm": true}
+{"id": "logic.or", "expr": "false || true", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "logic.implication", "expr": "true -> false", "expect": {"exit": 0, "value": false}, "vm": true}
+{"id": "logic.implication-assoc", "expr": "false -> true -> false", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "logic.precedence", "expr": "false && true || 1 + 1 == 2", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "logic.short-and", "expr": "false && (1 / 0 == 1)", "expect": {"exit": 0, "value": false}, "vm": true}
+{"id": "logic.short-or", "expr": "true || (1 / 0 == 1)", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "logic.short-implies", "expr": "false -> (1 / 0 == 1)", "expect": {"exit": 0, "value": true}, "vm": true}
+{"id": "logic.type-not", "expr": "!1", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "logic.type-and", "expr": "true && 1", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "logic.type-condition", "expr": "if 0 then 1 else 2", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "logic.branch", "expr": "if true then 42 else 1 / 0", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "logic.branch-type", "expr": "if false then 1 + true else 42", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "logic.branch-nested", "expr": "if false then 0 else if 1 < 2 then 42 else 1", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "logic.branch-throw", "expr": "if true then 42 else throw \"failure\"", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "logic.assert", "expr": "assert 1 + 1 == 2; 42", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "logic.assert-failure", "expr": "assert false; throw \"bad\"", "expect": {"exit": 1, "error": "assertion"}, "vm": true}
+{"id": "logic.assert-type", "expr": "assert 0; 1", "expect": {"exit": 1, "error": "type"}, "vm": true}
+{"id": "pattern.default", "expr": "({ a, b ? 10, ... }: a + b) { a = 32; other = 1; }", "expect": {"exit": 0, "value": 42}}
+{"id": "pattern.default-present", "expr": "({ a ? throw \"bad\" }: a) { a = 42; }", "expect": {"exit": 0, "value": 42}}
+{"id": "pattern.default-forward", "expr": "({ a ? b, b ? 42 }: a) {}", "expect": {"exit": 0, "value": 42}}
+{"id": "pattern.default-recursion", "expr": "({ a ? a }: a) {}", "expect": {"exit": 1, "error": "recursion"}}
+{"id": "pattern.default-lazy", "expr": "({ a ? throw \"bad\" }: 42) {}", "expect": {"exit": 0, "value": 42}}
+{"id": "pattern.alias-left", "expr": "(args@{ a, b ? 2, ... }: [ (a + b) (args ? b) args.z ]) { a = 40; z = 3; }", "expect": {"exit": 0, "value": [42, false, 3]}}
+{"id": "pattern.alias-right", "expr": "({ a, ... }@args: a + args.b) { a = 20; b = 22; }", "expect": {"exit": 0, "value": 42}}
+{"id": "pattern.missing", "expr": "({ a }: a) {}", "expect": {"exit": 1, "error": "argument"}}
+{"id": "pattern.extra", "expr": "({ a }: a) { a = 42; b = 1; }", "expect": {"exit": 1, "error": "argument"}}
+{"id": "pattern.type", "expr": "({ a }: a) false", "expect": {"exit": 1, "error": "type"}}
+{"id": "pattern.lazy-field", "expr": "({ a }: 42) { a = throw \"bad\"; }", "expect": {"exit": 0, "value": 42}}
+{"id": "scope.shadow", "expr": "let x = 1; in let x = 42; in x", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "scope.forward", "expr": "let x = y + 1; y = 41; in x", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "scope.unused", "expr": "let x = 1 / 0; in 42", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "scope.shadow-constants", "expr": "let true = 1; false = 2; null = 3; in [ true false null ]", "expect": {"exit": 0, "value": [1, 2, 3]}}
+{"id": "scope.lexical", "expr": "let x = 1; f = y: x + y; in let x = 100; in f 41", "expect": {"exit": 0, "value": 42}}
+{"id": "scope.nested", "expr": "let x = 40; in let y = x + 1; in x + y", "expect": {"exit": 0, "value": 81}, "vm": true}
+{"id": "scope.nonrecursive", "expr": "let a = 1; in { a = 2; b = a; }.b", "expect": {"exit": 0, "value": 1}}
+{"id": "scope.with", "expr": "with { x = 40; }; x + 2", "expect": {"exit": 0, "value": 42}}
+{"id": "scope.with-priority", "expr": "let x = 42; in with { x = 0; }; x", "expect": {"exit": 0, "value": 42}}
+{"id": "scope.with-nested", "expr": "with { a = 1; b = 2; }; with { a = 40; }; a + b", "expect": {"exit": 0, "value": 42}}
+{"id": "scope.with-unused", "expr": "with (throw \"unused\"); 42", "expect": {"exit": 0, "value": 42}}
+{"id": "scope.with-captured", "expr": "let f = with { n = 20; }; x: x + n; in with { n = 100; }; f 22", "expect": {"exit": 0, "value": 42}}
+{"id": "scope.missing-with", "expr": "with {}; missing", "expect": {"exit": 1, "error": "undefined"}}
+{"id": "scope.unbound", "expr": "missing", "expect": {"exit": 1, "error": "undefined"}, "vm": true}
+{"id": "scope.static-dead", "expr": "if true then 42 else missing", "expect": {"exit": 1, "error": "undefined"}, "vm": true}
+{"id": "scope.static-let", "expr": "let x = missing; in 42", "expect": {"exit": 1, "error": "undefined"}, "vm": true}
+{"id": "scope.static-lambda", "expr": "builtins.isFunction (x: missing)", "expect": {"exit": 1, "error": "undefined"}}
+{"id": "scope.static-select", "expr": "{ x = 42; }.x or missing", "expect": {"exit": 1, "error": "undefined"}}
+{"id": "scope.forward-lazy", "expr": "let x = y / 0; y = 41; in y + 1", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "scope.shadow-descendant", "expr": "let x = 20; y = x + 2; in let x = 20; in x + y", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "scope.self-shadow-default", "expr": "let true = false; in if true then 0 else 42", "expect": {"exit": 0, "value": 42}, "vm": true}
+{"id": "string.escape", "expr": "\"a\\tb\\nc\\\"d\\\\e\\r\"", "expect": {"exit": 0, "value": "a\tb\nc\"d\\e\r"}, "vm": true}
+{"id": "string.escaped-interpolation", "expr": "\"\\${x}\"", "expect": {"exit": 0, "value": "${x}"}, "vm": true}
+{"id": "string.interpolate", "expr": "let who = \"world\"; in \"hello ${who}!\"", "expect": {"exit": 0, "value": "hello world!"}}
+{"id": "string.nested", "expr": "let x = \"雪\"; in \"a${\"b${x}\"}c\"", "expect": {"exit": 0, "value": "ab雪c"}}
+{"id": "string.interpolate-int", "expr": "\"${42}\"", "expect": {"exit": 1, "error": "type"}}
+{"id": "string.coerce", "expr": "\"${toString (20 + 22)}\"", "expect": {"exit": 0, "value": "42"}}
+{"id": "string.plus", "expr": "\"a\" + \"b\" + \"c\"", "expect": {"exit": 0, "value": "abc"}, "vm": true}
+{"id": "string.indented", "expr": "''\n  one\n    two\n  three\n''", "expect": {"exit": 0, "value": "one\n  two\nthree\n"}}
+{"id": "string.indented-interpolation", "expr": "let s = \"hello\"; in ''\n  ${s}\n''", "expect": {"exit": 0, "value": "hello\n"}}
+{"id": "string.context-empty", "expr": "[ (builtins.hasContext \"plain\") (builtins.getContext \"plain\") ]", "expect": {"exit": 0, "value": [false, {}]}}
+{"id": "string.context-to-json", "expr": "builtins.getContext (builtins.toJSON { a = 1; })", "expect": {"exit": 0, "value": {}}}
+{"id": "syntax.invalid-int", "expr": "9223372036854775808", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.min-literal", "expr": "-9223372036854775808", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.trailing", "expr": "1 +", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.parenthesis", "expr": "(1 + 2", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.let", "expr": "let x = ; in x", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.list", "expr": "[ 1 2", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.set", "expr": "{ a = 1 }", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.quoted", "expr": "\"unterminated", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.unterminated-comment", "expr": "42 /* bad", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.comparison", "expr": "1 < 2 < 3", "expect": {"exit": 1, "error": "syntax"}}
+{"id": "syntax.duplicate-attr", "expr": "{ a = 1; a = 2; }", "expect": {"exit": 1, "error": "duplicate"}}
+{"id": "syntax.duplicate-let", "expr": "let x = 1; x = 2; in x", "expect": {"exit": 1, "error": "duplicate"}}
+{"id": "syntax.duplicate-arg", "expr": "({ a, a }: a) { a = 42; }", "expect": {"exit": 1, "error": "duplicate"}}
+{"id": "syntax.list-application", "expr": "[ (x: x) 42 ]", "expect": {"exit": 1, "error": "serialization"}}

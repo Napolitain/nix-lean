@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+expected=$(sed 's/leanprover\/lean4:v//' lean-toolchain)
+lean --version | grep -F "version $expected,"
+lake build nixlean checkpoint
+python3 scripts/audit.py
+for suite in Tests/Parser.lean Tests/Compiler.lean; do
+  lake env lean -DwarningAsError=true --run "$suite"
+done
+.lake/build/bin/checkpoint 5
+test "$(.lake/build/bin/nixlean eval --json --expr 'let f = x: x + 1; in f 41')" = 42
+test "$(.lake/build/bin/nixlean eval --engine vm --expr 'let x = 20; in x + 22')" = 42

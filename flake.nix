@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575";
 
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       eachSystem = nixpkgs.lib.genAttrs [
         "aarch64-darwin"
@@ -14,6 +14,63 @@
       ];
     in
     {
+      packages = eachSystem (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./lean-toolchain
+              ./lake-manifest.json
+              ./lakefile.toml
+              ./NixLean
+              ./NixLean.lean
+              ./Main.lean
+              ./Benchmarks/Checkpoint.lean
+              ./Tests
+              ./scripts
+            ];
+          };
+        in
+        {
+          default = pkgs.stdenv.mkDerivation {
+            pname = "nixlean";
+            version = "0.1.0";
+            inherit src;
+            nativeBuildInputs = [
+              pkgs.lean4
+              pkgs.python3
+            ];
+            buildPhase = ''
+              runHook preBuild
+              export HOME="$TMPDIR/home"
+              mkdir -p "$HOME"
+              export LEAN_NUM_THREADS="$NIX_BUILD_CORES"
+              lake build nixlean
+              runHook postBuild
+            '';
+            doCheck = true;
+            checkPhase = ''
+              runHook preCheck
+              bash scripts/check.sh
+              runHook postCheck
+            '';
+            installPhase = ''
+              runHook preInstall
+              install -Dm755 .lake/build/bin/nixlean "$out/bin/nixlean"
+              runHook postInstall
+            '';
+            meta.mainProgram = "nixlean";
+          };
+          nix-source = pkgs.nix.src;
+          lix-source = pkgs.lix.src;
+        }
+      );
+      checks = eachSystem (system: {
+        inherit (self.packages.${system}) default;
+      });
+      formatter = eachSystem (system: nixpkgs.legacyPackages.${system}.nixfmt);
       devShells = eachSystem (
         system:
         let
@@ -27,7 +84,7 @@
               pkgs.python3
               pkgs.nixfmt
             ]
-            ++ pkgs.lib.optional pkgs.stdenv.isLinux pkgs.bubblewrap;
+            ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.bubblewrap;
             LIX = "${pkgs.lix}/bin/nix";
             NIXLEAN_NIXPKGS = "${nixpkgs}";
           };

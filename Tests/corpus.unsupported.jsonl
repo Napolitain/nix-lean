@@ -1,0 +1,8 @@
+{"id":"store.derivation","expr":"builtins.typeOf builtins.derivation","reason":"derivation registration"}
+{"id":"store.path","expr":"builtins.typeOf builtins.storePath","reason":"store lookup"}
+{"id":"store.copy","expr":"builtins.toJSON ./text.txt","reason":"path copied into the store"}
+{"id":"store.context","expr":"builtins.appendContext \"s\" { \"/nix/store/00000000000000000000000000000000-test\" = { path = true; }; }","reason":"store path validation"}
+{"id":"store.write","expr":"builtins.typeOf builtins.toFile","reason":"store write"}
+{"id":"flake.lookup","expr":"builtins.typeOf builtins.getFlake","reason":"flake resolution"}
+{"id":"bytes.substring","expr":"builtins.substring 0 1 \"é\"","reason":"substring splits UTF-8 code point"}
+{"id":"bytes.replacement","expr":"builtins.replaceStrings [ \"\" ] [ \"_\" ] \"é\"","reason":"empty replacement pattern on multibyte string"}

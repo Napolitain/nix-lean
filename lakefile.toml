@@ -1,6 +1,7 @@
 name = "nixlean"
 version = "0.1.0"
 defaultTargets = ["nixlean"]
+leanOptions = { warningAsError = true }
 
 [[lean_lib]]
 name = "NixLean"

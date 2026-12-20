@@ -1,0 +1,12 @@
+{"id": "nixpkgs.id", "expr": "(import ./lib).id 42", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "nixpkgs.const", "expr": "(import ./lib).const 42 (throw \"unforced\")", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "nixpkgs.pipe", "expr": "(import ./lib).pipe 20 [ (x: x * 2) (x: x + 2) ]", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "nixpkgs.fix", "expr": "(import ./lib).fix (self: { x = 40; y = self.x + 2; })", "expect": {"exit": 0, "value": {"x": 40, "y": 42}}, "impure": true}
+{"id": "nixpkgs.range", "expr": "(import ./lib).range 2 6", "expect": {"exit": 0, "value": [2, 3, 4, 5, 6]}, "impure": true}
+{"id": "nixpkgs.foldr", "expr": "(import ./lib).foldr (x: acc: x - acc) 0 [ 3 5 7 ]", "expect": {"exit": 0, "value": 5}, "impure": true}
+{"id": "nixpkgs.unique", "expr": "(import ./lib).unique [ 3 1 2 3 2 1 ]", "expect": {"exit": 0, "value": [3, 1, 2]}, "impure": true}
+{"id": "nixpkgs.attrByPath", "expr": "(import ./lib).attrByPath [ \"a\" \"b\" ] 0 { a.b = 42; }", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "nixpkgs.filterAttrs", "expr": "(import ./lib).filterAttrs (name: _: name != \"bad\") { x = 42; bad = throw \"bad\"; }", "expect": {"exit": 0, "value": {"x": 42}}, "impure": true}
+{"id": "nixpkgs.mapAttrsToList", "expr": "(import ./lib).mapAttrsToList (n: v: n + toString v) { b = 1; a = 2; }", "expect": {"exit": 0, "value": ["a2", "b1"]}, "impure": true}
+{"id": "nixpkgs.optionalString", "expr": "(import ./lib).optionalString false (throw \"bad\")", "expect": {"exit": 0, "value": ""}, "impure": true}
+{"id": "nixpkgs.optionals", "expr": "(import ./lib).optionals true [ 1 2 3 ]", "expect": {"exit": 0, "value": [1, 2, 3]}, "impure": true}
