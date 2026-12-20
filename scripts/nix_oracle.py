@@ -316,6 +316,8 @@ class Engine:
                 command += ["--impure"]
         else:
             command += ["eval", "--json", "--engine", self.name.split("-")[0]]
+            if impure:
+                command.append("--impure")
             if self.name in ("vm-no-opt", "vm-no-fold", "vm-no-prune"):
                 command += ["--" + self.name[3:]]
             if from_file:

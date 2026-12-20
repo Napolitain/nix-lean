@@ -10,6 +10,7 @@ open NixLean
 #print axioms NixString.append_dependencies
 #print axioms NixString.join_dependencies
 #print axioms Runtime.globalsFor_eq
+#print axioms Runtime.profileGlobals_eq
 #print axioms Runtime.update_lookup
 #print axioms Runtime.lookup_extended
 #print axioms Runtime.lookup_shadowed

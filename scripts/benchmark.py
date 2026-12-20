@@ -175,6 +175,8 @@ def command(engine, binary, case, phase, runs):
         cmd = [binary, "parse", "--stats", "--quiet"]
     else:
         cmd = [binary, "eval", "--json", "--engine", engine.split("-")[0], *VM_FLAGS.get(engine, INTERPRETER_FLAGS.get(engine, []))]
+        if case.lib or case.seed is not None:
+            cmd += ["--impure"]
         if phase in ("stages", "batch"):
             cmd += ["--stats", "--repeat", str(runs)]
     return cmd + ["--expr", case.expr]

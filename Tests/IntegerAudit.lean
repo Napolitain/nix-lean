@@ -10,4 +10,5 @@ import NixLean.Proofs.Integer
 #print axioms NixLean.Parser.Symbols.valid_intern
 #print axioms NixLean.Parser.Symbols.valid_fold
 #print axioms NixLean.Parser.Symbols.initial_valid
+#print axioms NixLean.Parser.Symbols.impure_valid
 #print axioms NixLean.Parser.Symbols.fresh_after

@@ -82,12 +82,13 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
   let dir := ((System.FilePath.mk file).parent.getD "/").toString
   let env : Env := { frames := [(← get).globals], dir }
   bump fun s => { s with imports := s.imports + 1 }
+  let names := if (← get).config.host.isSome then hostNames else []
   if let some frame := extra then
     -- A scoped import can observe caller-provided bindings. Reuse by file
     -- name alone would confuse distinct callers, even with an empty scope.
-    ofExcept (validateScoped expr frame.keys)
+    ofExcept (validateScoped expr (names ++ frame.keys))
     return ← ops.eval (env.extend frame) expr
-  ofExcept (validate expr)
+  ofExcept (validateScoped expr names)
   let addr ← alloc (.suspended (.expr env expr)) p
   modify fun s => { s with imported := s.imported.insert file addr }
   ops.force p addr

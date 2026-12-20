@@ -15,7 +15,7 @@ def catalogue : List Entry := [
   ⟨"false", "false", some 0⟩,
   ⟨"null", "null", some 0⟩,
   ⟨"nixVersion", "__nixVersion", none⟩,
-  ⟨"storeDir", "__storeDir", none⟩,
+  ⟨"storeDir", "__storeDir", some 0⟩,
   ⟨"langVersion", "__langVersion", none⟩,
   ⟨"traceVerbose", "__traceVerbose", none⟩,
   ⟨"nixPath", "__nixPath", some 0⟩,
@@ -127,5 +127,11 @@ def catalogue : List Entry := [
   ⟨"flakeRefToString", "__flakeRefToString", none⟩,
   ⟨"derivation", "derivation", some 1⟩
 ]
+
+/-- The modeled Unix store path namespace is fixed, including in the
+    syntax-only mode for string contexts. This grants no read access. -/
+def storeDir := "/nix/store"
+
+def hostNames := ["__currentTime", "__currentSystem"]
 
 end NixLean.Runtime

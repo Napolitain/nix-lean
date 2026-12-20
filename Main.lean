@@ -29,11 +29,13 @@ private def execute (o : Options) : IO UInt32 := do
   let root ← IO.FS.realPath (o.root.getD dir)
   unless ← root.isDir do return ← report ⟨"io", "read root must be a directory", {source}⟩
   let start ← IO.monoNanosNow
-  let (expr, symbols) ← match parseWithSymbols input source Parser.initialSymbols with
+  let startIds := if o.impure then Parser.impureSymbols else Parser.initialSymbols
+  let (expr, symbols) ← match parseWithSymbols input source startIds with
     | .error d => return ← report d
     | .ok e => pure e
   let parsed ← IO.monoNanosNow
-  if let .error d := validate expr then return ← report d
+  let names := if o.impure then hostNames else []
+  if let .error d := validateScoped expr names then return ← report d
   let checked ← IO.monoNanosNow
   let mut result := ""
   let mut counters := []
@@ -66,7 +68,14 @@ private def execute (o : Options) : IO UInt32 := do
             if o.output == .nix then result := result.replace "${" "\\${"
     counters := [("fold", Lean.toJson o.fold), ("prune", Lean.toJson o.prune)]
   else
+    let mut host := none
+    if o.impure then
+      let some system := nixSystem System.Platform.target
+        | return ← report ⟨"unsupported", "unknown platform for currentSystem", expr.pos⟩
+      let seconds := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val
+      host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)
     let config : Config := {
+      host := host
       files := hostFiles root.toString
       cwd := cwd
       lookupPath := o.entries.reverse

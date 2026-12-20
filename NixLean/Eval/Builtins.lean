@@ -41,9 +41,9 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "genericClosure", [a] => genericClosure ops p a
   | "zipAttrsWith", [a,b] => zipAttrsWith ops p a b
   | "getEnv", [a] =>
-    -- The pure evaluation profile has no ambient environment variables.
-    discard <| asName p (← ops.force p a)
-    return .string ""
+    let key ← asName p (← ops.force p a)
+    let some host := (← get).config.host | return .string ""
+    return .string ((← host.getEnv key).getD "")
   | "toPath", [a] =>
     let s ← ops.coerce p false false (← ops.force p a)
     unless s.text.startsWith "/" do failAt p "io" "expected an absolute path"

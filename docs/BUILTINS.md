@@ -7,7 +7,7 @@ registrations. `__curPos` is a lexical name outside the builtin attribute set.
 
 | Population | Implemented | Limited | Unavailable |
 | --- | ---: | ---: | ---: |
-| Pure inventory | 62 | 29 | 25 |
+| Pure inventory | 62 | 30 | 24 |
 | [Initial priorities](../PROJECT.md#phase-e--builtins) | 29 | 7 | 0 |
 
 An **implemented** operation has working behavior and checked examples in
@@ -19,6 +19,20 @@ in the namespace. Forcing one produces exit 2 with a located
 These classifications describe the reference interpreter. They provide
 empirical evidence only. They do not establish full compatibility or
 extend the subset accepted by the bytecode compiler.
+
+The matrix covers the default namespace. The interpreter's `--impure` flag
+adds `currentTime` and `currentSystem`, exposed as `__currentTime` and
+`__currentSystem` in lexical scope. All 118 entries appear in that mode.
+Time is sampled once per invocation. The system string describes the
+executable target on the four flake platforms. Nix settings that override
+the host system are outside this model. The same opt-in allows `getEnv`
+to read the process environment, which can include secrets. Use a sanitized
+environment for untrusted input. The differential harness supplies only
+its [controlled variables](../scripts/nix_oracle.py).
+
+`storeDir` identifies the fixed `/nix/store` namespace used by the
+[context validator](../NixLean/Eval/Builtins/Context.lean). This value
+grants no filesystem or daemon privileges. The read root still applies.
 
 ## Reading the matrix
 

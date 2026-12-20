@@ -74,6 +74,8 @@ class Integrity(unittest.TestCase):
                     self.assertNotEqual(group[0].expected, group[1].expected)
                 argv = command(engine, "bin", case, phase, 1)
                 self.assertEqual(argv[-2:], ["--expr", case.expr])
+                if engine != "snix":
+                    self.assertEqual("--impure" in argv, case.lib or case.seed is not None)
             expected = {"nix", "lix", "interpreter", "snix"}
             if case.vm:
                 expected.update(VM_FLAGS)

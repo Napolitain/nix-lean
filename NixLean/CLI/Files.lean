@@ -5,6 +5,13 @@ namespace NixLean.CLI
 
 open NixLean.Runtime
 
+def nixSystem (target : String) : Option String := do
+  let arch ← if target.startsWith "arm64-" || target.startsWith "aarch64-" then some "aarch64"
+    else if target.startsWith "x86_64-" then some "x86_64" else none
+  let os ← if target.contains "-darwin" then some "darwin"
+    else if target.contains "-linux" then some "linux" else none
+  return arch ++ "-" ++ os
+
 private def inside (root path : String) : Bool :=
   root == "/" || path == root || path.startsWith (root ++ "/")
 

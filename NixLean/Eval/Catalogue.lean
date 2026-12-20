@@ -11,9 +11,11 @@ def globals : Std.HashSet String :=
 structure GlobalsImage where
   heap : Array Cell
   frame : Attrs
+  fields : Attrs
 
 private def entryCell (e : Entry) : Cell :=
   match e.name, e.arity with
+  | "storeDir", _ => .evaluated (.ok (.string storeDir))
   | "nixPath", _ => .suspended .lookupPath
   | "true", _ => .evaluated (.ok (.bool true))
   | "false", _ => .evaluated (.ok (.bool false))
@@ -30,7 +32,7 @@ def makeGlobals (entries : List Entry) : GlobalsImage := Id.run do
     if a != 0 then heap := heap.push (entryCell e)
     attrs := attrs.insert e.name a
     frame := frame.insert e.globalName a
-  return ⟨Heap.write heap 0 (.evaluated (.ok (.attrs attrs))), frame⟩
+  return ⟨Heap.write heap 0 (.evaluated (.ok (.attrs attrs))), frame, attrs⟩
 
 private def initialGlobals := makeGlobals catalogue
 
@@ -43,9 +45,32 @@ def globalsFor (reuse : Bool) : GlobalsImage := chooseGlobals reuse catalogue
 theorem globalsFor_eq (reuse : Bool) : globalsFor reuse = makeGlobals catalogue := by
   cases reuse <;> rfl
 
+/-- Extend a private copy of the immutable image with this command's
+    observations. No host value enters the shared cache. -/
+private def addHost (image : GlobalsImage) (host : HostInputs) : GlobalsImage := Id.run do
+  let ns := image.fields
+  let t := image.heap.size
+  let s := t + 1
+  let heap := image.heap.push (.evaluated (.ok (.int host.time.toInt)))
+  let heap := heap.push (.evaluated (.ok (.string host.system)))
+  let ns := (ns.insert "currentTime" t).insert "currentSystem" s
+  let frame := (image.frame.insert "__currentTime" t).insert "__currentSystem" s
+  return ⟨Heap.write heap 0 (.evaluated (.ok (.attrs ns))), frame, ns⟩
+
+def profileGlobals (config : Config) : GlobalsImage :=
+  let image := globalsFor config.cacheGlobals
+  match config.host with
+  | none => image
+  | some host => addHost image host
+
+theorem profileGlobals_eq (config : Config) :
+    profileGlobals {config with cacheGlobals := true} =
+    profileGlobals {config with cacheGlobals := false} := by
+  simp [profileGlobals, globalsFor_eq]
+
 def installGlobals : EvalM Attrs := do
   unless (← get).heap.isEmpty do failAt {} "internal" "globals require a fresh heap"
-  let image := globalsFor (← get).config.cacheGlobals
+  let image := profileGlobals (← get).config
   if image.heap.size > (← get).config.maxCells then failAt {} "resource" "heap cell limit exceeded"
   modify fun s => { s with heap := image.heap, globals := image.frame }
   return image.frame

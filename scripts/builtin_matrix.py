@@ -121,6 +121,8 @@ class Native:
 
     def eval(self, expr, impure=False, *, read_only=False):
         command = [self.binary, "eval", "--engine", "interpreter", "--json", "--expr", expr]
+        if impure:
+            command.insert(2, "--impure")
         if read_only:
             command.insert(2, "--read-only")
         # The offline package check runs fixed repository inputs inside

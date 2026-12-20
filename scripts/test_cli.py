@@ -2,6 +2,8 @@
 """Exercise the installed command boundary with private, disposable fixtures."""
 
 import json
+import platform
+import time
 from pathlib import Path
 import subprocess
 import tempfile
@@ -30,6 +32,33 @@ class CLI(unittest.TestCase):
 
     def expr(self, source, *args, **kwargs):
         return self.cli("eval", "--expr", source, *args, **kwargs)
+
+    def test_profiles(self):
+        # Supply only an explicit sentinel. Never print the caller's environment.
+        environ = {"NIXLEAN_SENTINEL": "seen"}
+        query = '[ (builtins.getEnv "NIXLEAN_SENTINEL") (builtins ? currentSystem) ' \
+                '(builtins ? currentTime) builtins.storeDir ]'
+        for flags, value in [([], ["", False, False, "/nix/store"]),
+                             (["--impure"], ["seen", True, True, "/nix/store"])]:
+            proc = subprocess.run([str(BINARY), "eval", "--json", *flags, "--expr", query],
+                                  cwd=self.root, env=environ, capture_output=True, timeout=10)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(json.loads(proc.stdout), value)
+        arch = {"arm64": "aarch64"}.get(platform.machine(), platform.machine())
+        expected = arch + "-" + platform.system().lower()
+        body = '[ builtins.currentSystem __currentSystem builtins.currentTime __currentTime ]'
+        (self.root / "host.nix").write_text(body)
+        for flags in ([], ["--no-globals-cache"]):
+            before = int(time.time())
+            observed = json.loads(self.expr('import ./host.nix', '--impure', '--json', *flags).stdout)
+            self.assertEqual(observed[:2], [expected, expected])
+            self.assertEqual(observed[2], observed[3])
+            self.assertTrue(before <= observed[2] <= int(time.time()))
+        self.expr('__currentTime', status=1, category='undefined')
+        self.expr('builtins.currentSystem', status=1, category='missing')
+        self.expr('42', '--engine', 'vm', '--impure', status=2)
+        self.expr('42', '--engine', 'vm', '--read-only', status=2)
+        self.expr('builtins.readFile ../outside', '--impure', status=1, category='io')
 
     def test_examples(self):
         self.assertEqual(self.cli("--version").stdout.strip(), "nixlean 0.1.0")

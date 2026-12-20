@@ -67,6 +67,9 @@ theorem valid_fold (ids : Symbols) (h : Valid ids) (names : List String) :
 theorem initial_valid : Valid initialSymbols :=
   valid_fold {} empty initialNames
 
+theorem impure_valid : Valid impureSymbols :=
+  valid_fold {} empty (profileNames true)
+
 theorem fresh_after {ids : Symbols} (h : Valid ids) (name : String) (fresh : name ∉ ids)
     {k : String} {v : Nat} (old : ids[k]? = some v) :
     (ids.intern name)[k]? = some v ∧ v < (ids.intern name).rank name := by

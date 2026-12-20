@@ -7,8 +7,8 @@ namespace NixLean.Runtime
 def storeKey (raw : String) : Option String := do
   guard (raw.startsWith "/")
   let key := normalize "/" raw
-  guard (key.startsWith "/nix/store/")
-  let rest := key.drop 11
+  guard (key.startsWith (storeDir ++ "/"))
+  let rest := key.drop (storeDir.length + 1)
   let hash := (rest.take 32).toString
   guard (hash.length == 32 && hash.all (fun c =>
     "0123456789abcdfghijklmnpqrsvwxyz".toList.contains c))

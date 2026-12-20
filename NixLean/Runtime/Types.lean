@@ -85,8 +85,16 @@ structure Files where
   parseWithSymbols : String → String → Parser.Symbols → Except Diagnostic (Expr × Parser.Symbols) :=
     fun text source ids => (parse text source).map (fun e => (e, ids))
 
+/-- Host observations are supplied only in the explicitly selected impure
+    profile. Time and system are sampled once per command invocation. -/
+structure HostInputs where
+  system : String
+  time : Int64
+  getEnv : String → IO (Option String)
+
 structure Config where
   files : Files
+  host : Option HostInputs := none
   maxSteps : Nat := 2000000
   maxCells : Nat := 1000000
   cacheGlobals : Bool := true

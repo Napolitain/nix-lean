@@ -27,13 +27,20 @@ private def staticNames : List String := [
     lexical names before their builtins attributes. The internal fetch
     primop reserves an ID without adding a user-accessible builtin.
     Parsing primops/derivation.nix then introduces six more identifiers. -/
-def initialNames : List String :=
+def profileNames (impure : Bool) : List String :=
   let registered := Runtime.catalogue.flatMap fun entry =>
-    [entry.globalName, entry.name] ++ if entry.name == "fetchTree" then ["fetchFinalTree"] else []
+    let host := if impure && entry.name == "nixVersion" then
+        ["__currentTime", "currentTime", "__currentSystem", "currentSystem"]
+      else []
+    host ++ [entry.globalName, entry.name] ++ if entry.name == "fetchTree" then ["fetchFinalTree"] else []
   staticNames ++ registered ++
     ["strict", "drvAttrs", "commonAttrs", "outputsList", "x", "outputToAttrListElement"]
 
+def initialNames := profileNames false
+
 def initialSymbols : Symbols := initialNames.foldl Symbols.intern {}
+
+def impureSymbols : Symbols := (profileNames true).foldl Symbols.intern {}
 
 def Symbols.rank (ids : Symbols) (name : String) : Nat := ids.getD name ids.size
 

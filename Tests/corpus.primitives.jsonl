@@ -197,3 +197,10 @@
 {"id": "override.unbound", "expr": "let extra=1; in (rec { y=extra; __overrides.extra=2; }).y", "expect": {"exit": 0, "value": 1}}
 {"id": "override.select", "expr": "let a=rec { x = {y=4;}; inherit (x) y; __overrides.x.y=20; }; in [ a.y a.x.y ]", "expect": {"exit": 0, "value": [20, 20]}}
 {"id": "override.alias", "expr": "let f=x: x; a=rec { inherit f; g=f; __overrides={}; }; in [ ([a.f] == [f]) ([a.g] == [f]) ]", "expect": {"exit": 0, "value": [false, false]}}
+{"id": "profile.store-dir", "expr": "builtins.storeDir", "expect": {"exit": 0, "value": "/nix/store"}}
+{"id": "profile.pure", "expr": "[ (builtins ? currentTime) (builtins ? currentSystem) ]", "expect": {"exit": 0, "value": [false, false]}}
+{"id": "profile.impure", "expr": "[ (builtins ? currentTime) (builtins ? currentSystem) (builtins ? __currentSystem) ]", "expect": {"exit": 0, "value": [true, true, false]}, "impure": true}
+{"id": "profile.host", "expr": "[ (builtins.isString builtins.currentSystem) (__currentSystem == builtins.currentSystem) (builtins.isInt __currentTime) (builtins.currentTime == __currentTime) ]", "expect": {"exit": 0, "value": [true, true, true, true]}, "impure": true}
+{"id": "profile.environment", "expr": "[ (builtins.getEnv \"USER\") (__getEnv \"NIXLEAN_UNSET\") ]", "expect": {"exit": 0, "value": ["nixlean", ""]}, "impure": true}
+{"id": "profile.shadow", "expr": "let __currentSystem = \"test\"; in [__currentSystem (__currentSystem == builtins.currentSystem)]", "expect": {"exit": 0, "value": ["test", false]}, "impure": true}
+{"id": "profile.inventory", "expr": "builtins.length (builtins.attrNames builtins)", "expect": {"exit": 0, "value": 118}, "impure": true}

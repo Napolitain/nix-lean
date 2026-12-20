@@ -8,7 +8,7 @@ namespace NixLean.Interpreter
 open NixLean.Runtime
 
 def initial (config : Config) : Machine :=
-  let image := globalsFor config.cacheGlobals
+  let image := profileGlobals config
   {config, heap := image.heap, globals := image.frame}
 
 theorem init_globals (config : Config) (capacity : (initial config).heap.size ≤ config.maxCells) :
@@ -16,7 +16,7 @@ theorem init_globals (config : Config) (capacity : (initial config).heap.size �
   have g : (get : EvalM Machine).run.run {config} = pure (.ok {config}, {config}) := rfl
   have fresh : ({config} : Machine).heap.isEmpty = true := rfl
   rw [installGlobals, bind_ok g, ite_eq_left fresh, bind_ok g, bind_ok g,
-      ite_eq_right (show ¬ (globalsFor config.cacheGlobals).heap.size > config.maxCells from
+      ite_eq_right (show ¬ (profileGlobals config).heap.size > config.maxCells from
         Nat.not_lt.mpr capacity)]
   rfl
 
@@ -98,7 +98,7 @@ theorem globals_exhausted (config : Config) (capacity : config.maxCells < (initi
   have g : (get : EvalM Machine).run.run {config} = pure (.ok {config}, {config}) := rfl
   have fresh : ({config} : Machine).heap.isEmpty = true := rfl
   rw [installGlobals, bind_ok g, ite_eq_left fresh, bind_ok g, bind_ok g,
-      ite_eq_left (show (globalsFor config.cacheGlobals).heap.size > config.maxCells from capacity)]
+      ite_eq_left (show (profileGlobals config).heap.size > config.maxCells from capacity)]
   rfl
 
 end NixLean.Interpreter
