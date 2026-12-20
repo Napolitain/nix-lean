@@ -165,7 +165,8 @@ CATEGORIES = [
                 r"^`adddrvoutputdependencies` can only act on derivations"),
     ("type", r"^the string (?s:.*) is not allowed to refer to a store path|"
              r"^a string that refers to a store path cannot be appended to a path"),
-    ("unsupported", r"shadowing symbol .* used in internal expressions is not allowed"),
+    ("unsupported", r"shadowing symbol .* used in internal expressions is not allowed|"
+                    r"^__overrides attributes are deprecated .*rec-set-overrides"),
     ("serialization", r"cannot convert .* to json|json\.exception|cannot seriali[sz]e|"
                       r"unsigned json number .* outside of nix integer range|"
                       r"cannot be represented as nix string because it contains null bytes"),

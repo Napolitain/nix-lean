@@ -220,6 +220,7 @@ def evaluate(args):
         actual, proc = engine.eval("1 + 2")
         if normalized(actual) != normalized({"exit": 0, "value": 3}):
             raise RuntimeError(f"{engine.name} preflight failed: {proc}")
+    selected = 0
     for suite, case in cases(args):
         if not re.fullmatch(r"[a-zA-Z0-9._-]+", case["id"]):
             raise ValueError("invalid test identifier")
@@ -227,6 +228,9 @@ def evaluate(args):
             continue
         if args.vm_only and not case.get("vm"):
             continue
+        selected += 1
+        if selected == 1 or selected % 100 == 0:
+            print(f"Case {selected} ({suite}, {case['id']})", flush=True)
         cwd = args.nixpkgs if suite == "nixpkgs" else FIXTURES
         params = case["expr"], cwd, case.get("impure", False)
         reference, ref_proc = oracle.eval(*params)

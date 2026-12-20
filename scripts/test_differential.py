@@ -33,6 +33,17 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(observe(Process(1, "", diagnostic), False),
                          {"exit": 1, "error": "type", "trace": ["x:1:1: error[abort]: fake"]})
 
+    def test_disabled_lix_feature(self):
+        message = "__overrides attributes are deprecated and will be removed in the future. " \
+                  "Use --extra-deprecated-features rec-set-overrides to silence this warning."
+        def result(text, frames):
+            entry = {"raw_msg": text, "level": 0, "trace": frames}
+            return observe(Process(1, "", "@nix " + json.dumps(entry)), True)
+        self.assertEqual(result(message, []), {"exit": 1, "error": "unsupported"})
+        self.assertEqual(result(message, [{"raw_msg": "caused by explicit throw"}]),
+                         {"exit": 1, "error": "throw"})
+        self.assertEqual(result("__overrides unknown diagnostic", [])["failure"], "unclassified")
+
     def test_non_semantic_failures(self):
         self.assertEqual(observe(Process(-9, "", "", "timeout"), False)["failure"], "timeout")
         self.assertEqual(observe(Process(1, "", "error: unknown"), True)["failure"], "unclassified")
