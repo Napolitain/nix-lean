@@ -1,0 +1,140 @@
+# The verified scalar compiler
+
+The VM is a second evaluator for a terminating, first-order fragment. It
+runs its own bytecode. It never falls back to the wider interpreter.
+
+```sh
+nix develop
+lake build nixlean NixLean.Proofs.Compiler
+lake env lean Tests/CompilerAudit.lean
+lake env lean --run Tests/Compiler.lean
+.lake/build/bin/nixlean eval --engine vm --json \
+  --expr 'let x = y + 1; y = 41; in if x > 0 then x else throw "bad"'
+.lake/build/bin/nixlean compile --dump-bytecode --no-opt \
+  --expr 'let x = 20; in (y: x + y) 22'
+```
+
+Both expressions evaluate to 42. The second command prints instructions
+without running them. The default compiler folds successful literal operations
+and removes branches whose conditions have become Boolean literals. Use
+`--no-fold` and `--no-prune` independently or `--no-opt` for both. The
+tests run every accepted example under all four settings.
+
+## Accepted source
+
+[Lowering](../NixLean/Compiler/Lowering.lean) accepts signed 64-bit integers,
+Booleans, null, context-free plain strings, integer arithmetic, string addition,
+scalar equality, integer and string ordering, Boolean operations, conditionals,
+assertions, `throw`, `abort`, simple immediate lambda applications and acyclic
+groups of named assignments. It recognizes the corresponding scalar constants
+and error functions selected from unshadowed `builtins`.
+
+* `(x: (y: x + y) 22) 20` binds each argument lazily in the lexical scope
+  of the call. General function values and indirect calls are outside the VM.
+* `let x = y + 1; y = 41; in x` uses a forward reference. The compiler tests
+  each right-hand side for free occurrences of pending names. A definition
+  can leave the simultaneous group once it is independent of every pending
+  name. A shrinking hash set tracks these names. Nested binders can shadow them.
+* `let x = x; in 42` is outside the subset even though the interpreter can
+  return 42. The dependency check counts references inside unused branches.
+  The VM rejects all cycles before execution.
+* `true`, `false` and `null` follow lexical shadowing. `__curPos` has special
+  syntax upstream and is rejected, including when a binder has that spelling.
+  Rebinding a primitive such as `__sub` used by an operator is unsupported.
+* The [upstream grammar](https://github.com/NixOS/nix/blob/2.35.6/src/libexpr/parser.y)
+  implements `x <= y` as `!(y < x)`. This forces the right operand first.
+  Addition validates the left addend before forcing the right. Integer
+  division truncates toward zero and detects overflow even at `minInt / -1`.
+* Floats, collections, attribute selection outside the specified globals,
+  string and path interpolation, file operations and other builtins are
+  outside the subset. Unsupported constructs are rejected even in unused
+  arms. The CLI runs scope validation on the entire source before lowering.
+
+## Machine and specification
+
+The independent [scalar denotation](../NixLean/Semantics/Scalar.lean) maps a
+term and a name-based environment to a scalar or a diagnostic. A binding
+maps its name to a delayed outcome in the environment where the expression
+was defined. Evaluation is structurally recursive on this finite language.
+Its [simultaneous binding specification](../NixLean/Semantics/Bindings.lean)
+states equations for every defined name in the final environment and
+preserves the meaning of all inherited names.
+
+[Emission](../NixLean/Compiler/Compiler.lean) resolves names to zero-based
+slots, starting at the outermost binder. The nearest binding of a name wins.
+The [machine](../NixLean/VM/Execute.lean) uses a value stack and an array of
+delayed outcomes. A `BIND_THUNK` keeps the slots at the definition site,
+appends a slot for its body and restores the original environment when that
+body returns. A producer runs with an empty value stack. `BRANCH` runs one
+block and rejoins an explicit continuation. `HALT` returns the current block's
+stack. Malformed code such as stack underflow or an invalid slot is diagnosed.
+
+Structured instructions keep the machine total and support a direct induction
+over terms with arbitrary continuation code. The bytecode is a Lean inductive
+type in memory. Compact binary encoding, a register allocator, arbitrary jumps
+and persistent bytecode caches remain open design choices. Array loads are
+constant time. Retaining slots in a thunk can cause a copy when extending an
+array, so nested binds can allocate quadratically. Native memoization relies
+on Lean's `Thunk` runtime. The semantics and proofs constrain observations
+without asserting allocation counts, instruction timing or at-most-once
+physical execution.
+
+## Proof boundary
+
+The central theorem is [`NixLean.Compiler.compile_correct`](../NixLean/Proofs/Compiler.lean).
+
+```lean
+theorem compile_correct (t : Term) (opts : Optimizations) :
+    VM.execute (compile t opts) = eval t []
+```
+
+It covers all core terms and options, including ill-typed terms, unbound
+variables and failures. Equality here is equality of scalar outcomes, including
+the diagnostic category, location and message. The stack and environment
+representations differ. The stronger `emit_correct` theorem states that for
+any name-based environment, initial value stack and continuation, compiled
+code either returns the same error or passes exactly one semantic result on
+top of that stack to the continuation.
+
+| Checked property | Evidence |
+| --- | --- |
+| Representable integers retain their exact signed value, all others overflow, and successful division gives the truncating quotient | [`checked_exact`, `checked_overflow`, `div_exact`](../NixLean/Proofs/Scalar.lean) |
+| Agreement on all free names suffices for equal observations, including under shadowing | [`eval_congr`, `unused_let`](../NixLean/Proofs/Scalar.lean) |
+| The hash-set dependency test agrees with the free-variable definition | [`independent_iff`](../NixLean/Proofs/Bindings.lean) |
+| Every successful schedule constructs a solution to the simultaneous equations, and its body agrees with every solution | [`schedule_correct`](../NixLean/Proofs/Bindings.lean), [`compile_group_correct`](../NixLean/Proofs/Compiler.lean) |
+| Both optimization passes preserve observations for every combination of switches | [`optimize_correct`](../NixLean/Proofs/Optimization.lean) |
+| Lexical slots, stack execution and compiled results agree with the scalar specification | [`resolve_correct`, `emit_correct`, `compile_correct`](../NixLean/Proofs/Compiler.lean) |
+| Static resource checks accept exactly the programs within the declared limits | [`check_exact`](../NixLean/Proofs/Limits.lean) |
+| The guarded API returns the serialized semantic outcome for code within its default limits | [`checked_compile_correct`](../NixLean/Proofs/Compiler.lean) |
+
+The shared parser, static validation and general conversion from its surface
+tree into scalar terms remain outside the compiler preservation theorem.
+The scheduling theorem starts with already lowered right-hand sides. The
+serialized-result theorem uses the same JSON printer on both sides. Correct
+JSON escaping and compatibility with upstream Nix need separate tests.
+The unrestricted interpreter, recursive heap, closures, string contexts,
+filesystem and store operations are outside these theorems.
+
+## Resource behavior
+
+The VM defaults to 2,000,000 instructions and 1,024 nested blocks. The CLI
+sets them with `--fuel` and `--max-depth`. [The guard](../NixLean/VM/Limits.lean)
+counts the entire emitted program, including unchosen branches, suspended
+producers and all halt instructions. Optimization can therefore change
+whether a program fits a budget. A failure reports `resource` before execution.
+This check describes program structure. Elapsed time, process memory and
+native stack use require independent limits.
+
+Lowering also caps active lexical names at 1,024 to bound simultaneous group
+expansion. A single scalar string concatenation can produce at most 16 MiB
+of UTF-8 bytes. The arithmetic on byte lengths precedes allocation.
+[`append_exact`](../NixLean/Proofs/Scalar.lean) states exactly when the
+operation succeeds. This explicit host limit is part of the executable
+scalar specification. It is separate from Nix language errors.
+
+[Tests](../Tests/Compiler.lean) include operand failure order, shadowing,
+unsupported forms, integer boundaries, all optimization settings, malformed
+bytecode, exact resource boundaries and a chain of 40 duplicated references.
+[The dependency audit](../Tests/CompilerAudit.lean) prints the axioms of
+the results above. The proofs use kernel-checked terms and only Lean's
+standard `propext`, `Quot.sound` and `Classical.choice` axioms.
