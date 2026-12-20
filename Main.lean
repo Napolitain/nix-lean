@@ -2,6 +2,7 @@ import NixLean.Compiler.Pipeline
 import NixLean.CLI.Options
 import NixLean.CLI.Files
 import NixLean.Eval.Builtins
+import Std.Async.System
 
 open NixLean NixLean.CLI NixLean.Runtime
 
@@ -70,7 +71,8 @@ private def execute (o : Options) : IO UInt32 := do
   else
     let mut host := none
     if o.impure then
-      let some system := nixSystem System.Platform.target
+      let os ← Std.Async.System.getSystemInfo
+      let some system := nixSystem os.machine os.name
         | return ← report ⟨"unsupported", "unknown platform for currentSystem", expr.pos⟩
       let seconds := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val
       host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)

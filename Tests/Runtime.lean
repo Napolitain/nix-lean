@@ -1,9 +1,16 @@
 import NixLean.Eval.Builtins
+import NixLean.CLI.Files
 
 /-! Inspect the actual interpreter state across success, failure and retry.
     The CLI normally discards a heap after an uncaught diagnostic. -/
 
 open NixLean NixLean.Runtime
+
+#guard CLI.nixSystem "arm64" "Darwin" == some "aarch64-darwin"
+#guard CLI.nixSystem "aarch64" "Linux" == some "aarch64-linux"
+#guard CLI.nixSystem "x86_64" "Linux" == some "x86_64-linux"
+#guard CLI.nixSystem "unknown" "Linux" == none
+#guard CLI.nixSystem "arm64" "unknown" == none
 
 private def files : Files where
   resolve := fun _ _ => pure (.error "unexpected resolution")

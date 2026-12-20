@@ -23,8 +23,8 @@ extend the subset accepted by the bytecode compiler.
 The matrix covers the default namespace. The interpreter's `--impure` flag
 adds `currentTime` and `currentSystem`, exposed as `__currentTime` and
 `__currentSystem` in lexical scope. All 118 entries appear in that mode.
-Time is sampled once per invocation. The system string describes the
-executable target on the three flake platforms. Nix settings that override
+Time is sampled once per invocation. The system string comes from Lean's
+OS query on the three flake platforms. Nix settings that override
 the host system are outside this model. The same opt-in allows `getEnv`
 to read the process environment, which can include secrets. Use a sanitized
 environment for untrusted input. The differential harness supplies only

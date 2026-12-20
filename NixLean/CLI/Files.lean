@@ -5,12 +5,14 @@ namespace NixLean.CLI
 
 open NixLean.Runtime
 
-def nixSystem (target : String) : Option String := do
-  let arch ← if target.startsWith "arm64-" || target.startsWith "aarch64-" then some "aarch64"
-    else if target.startsWith "x86_64-" then some "x86_64" else none
-  let os ← if target.contains "-darwin" then some "darwin"
-    else if target.contains "-linux" then some "linux" else none
-  return arch ++ "-" ++ os
+/-- The pinned Linux Lean package omits its optional LLVM target triple.
+    Normalize the OS-reported process architecture on every supported host. -/
+def nixSystem (machine name : String) : Option String :=
+  match machine, name with
+  | "arm64", "Darwin" | "aarch64", "Darwin" => some "aarch64-darwin"
+  | "aarch64", "Linux" | "arm64", "Linux" => some "aarch64-linux"
+  | "x86_64", "Linux" => some "x86_64-linux"
+  | _, _ => none
 
 private def inside (root path : String) : Bool :=
   root == "/" || path == root || path.startsWith (root ++ "/")
