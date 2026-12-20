@@ -102,8 +102,9 @@ and decoding it yields that integer exactly when it fits this range.
 `Parser.sumProduct_roundtrip` then feeds three rendered in-range naturals
 through the decoder and actual token parser. For arbitrary locations,
 `a + b * c` yields the located tree for `a + (b * c)`. The theorem supplies
-operator tokens and numeral boundaries. General source-to-tree correctness
-remains open.
+operator tokens and numeral boundaries. A separate [source-level proof](ROUNDTRIP.md) handles all canonical
+nonnegative decimal literals and two-factor products. General
+source-to-tree correctness remains open.
 
 ## Reproduce the syntax checks
 

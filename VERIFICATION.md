@@ -19,7 +19,7 @@ bash scripts/check.sh
 The [audit script](scripts/audit.py) builds every module in
 [NixLean/Proofs](NixLean/Proofs), checks Lean sources for forbidden proof
 mechanisms, and runs each `Tests/*Audit.lean` file with warnings as errors.
-The current nine files request **170 dependency reports** via
+The current ten files request **181 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
 witnesses and helper lemmas. It measures audit coverage, never the number
@@ -54,6 +54,18 @@ rejects it. The theorem concerns mathematical VM execution. The guarded
 API also needs the [static limits](NixLean/Proofs/Limits.lean). Resource
 results can differ across optimizer settings when code sizes differ.
 
+## From text to an exact result
+
+The [decimal round-trip proof](docs/ROUNDTRIP.md) starts one stage earlier.
+For a canonical nonnegative decimal or a product of two independently
+in-range decimals, `parse_pretty` proves recognition and the exact positions.
+`execute_pretty` and `run_pretty` prove the expected decimal JSON result
+or a located overflow diagnostic on both engines. The bounds for this
+family are proved, including the VM guard. Standalone printed naturals
+at least 2⁶³ have a separate exact rejection theorem. Local macros
+reference private lexer definitions for these proofs. The Lean kernel
+checks every resulting proof term.
+
 ## Coverage by property
 
 **Proved** means a Lean kernel-checked statement under the listed
@@ -73,7 +85,7 @@ identifies work with no such proof, including unsupported features.
 | String contexts | [Append and join](NixLean/Proofs/Context.lean) preserve exactly the union of dependency memberships. [Dependency conversions](NixLean/Proofs/Dependencies.lean) characterize discarding and adding outputs | [Read-only transformations](docs/CONTEXTS.md) are tested. Store existence, realization and copy semantics are open |
 | Attributes | Right-biased [lookup and source positions](NixLean/Proofs/Context.lean) and [fast vs scanning intersection](NixLean/Proofs/Intersection.lean) for every key | Demanding fields, dynamic names, `__overrides`, order and pointer-sensitive equality are tested |
 | Arithmetic | [Checked bounds](NixLean/Proofs/Scalar.lean), [interpreter arithmetic and division](NixLean/Proofs/InterpreterArithmetic.lean), [bitwise operations](Tests/VersionsAudit.lean) | Mixed and floating-point arithmetic, decimal conversion and JSON rendering are tested |
-| Parsing and lexing | [Integer scan, literal round trip and token-level `a + b * c` precedence](NixLean/Proofs/Integer.lean), [symbol table validity and projection](NixLean/Proofs/Symbols.lean). `parsed_correct` composes successful parsing and lowering | General syntax recognition and pretty-print round trip remain open. The [parser sweep](docs/PARSER.md) measures acceptance only |
+| Parsing and lexing | [Integer scan, literal round trip and token-level `a + b * c` precedence](NixLean/Proofs/Integer.lean), [symbol table validity and projection](NixLean/Proofs/Symbols.lean). `parsed_correct` composes successful parsing and lowering | The source round trip above is limited to numerals and products. General syntax recognition and pretty-print round trip remain open. The [parser sweep](docs/PARSER.md) measures acceptance only |
 | Incremental reuse | [Cache](docs/CACHE.md) validity and refresh agree with fresh scalar evaluation including absent inputs and errors. The key fixes the exact term, and callers supply current materialized inputs | Experimental in-memory API. No persistence or reuse of filesystem, configuration or derivation observations |
 | Host effects and diagnostics | Modeled scalar diagnostics are preserved by compilation | Trace order, locations, error categories, exit codes, imports and file restrictions are tested. OS behavior and stable reads are assumed. Exact upstream formatting is open |
 
