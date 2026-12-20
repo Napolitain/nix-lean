@@ -111,13 +111,13 @@ private def orderingTests : IO Unit := do
     | .letIn [.assign (.named "z") _, .assign (.named "f") _] _ => true
     | _ => false
   expectTree "{ b ? a, a }: b" fun e => match e with
-    | .lambda (.pattern [("a", _), ("b", _)] _ _) _ => true
+    | .lambda (.pattern [("a", _), ("b", _)] _ _ _) _ => true
     | _ => false
   expectTree "let b = null; in { a, b ? a }: b" fun e => match e with
-    | .letIn _ (.loc _ (.lambda (.pattern [("b", _), ("a", _)] _ _) _)) => true
+    | .letIn _ (.loc _ (.lambda (.pattern [("b", _), ("a", _)] _ _ _) _)) => true
     | _ => false
   expectTree "b: { b ? a, a }: b" fun e => match e with
-    | .lambda _ (.loc _ (.lambda (.pattern [("a", _), ("b", _)] _ _) _)) => true
+    | .lambda _ (.loc _ (.lambda (.pattern [("a", _), ("b", _)] _ _ _) _)) => true
     | _ => false
   expectTree "let aa = x; bb = aa; cc = z; inherit (src) x z; in aa" fun e => match e with
     | .letIn [.assign (.named "cc") _, .inheritFrom _ ["x", "z"],

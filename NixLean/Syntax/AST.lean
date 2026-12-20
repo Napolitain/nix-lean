@@ -41,12 +41,13 @@ inductive Binding (α : Type) where
   | inheritFrom (source : α) (names : List String)
   deriving Repr, Inhabited
 
+abbrev Positions := Std.TreeMap String Pos
+
 inductive Param (α : Type) where
   | simple (name : String)
   | pattern (fields : List (String × Option α)) (ellipsis : Bool) (aliasName : Option String)
+      (positions : Positions := {})
   deriving Repr, Inhabited
-
-abbrev Positions := Std.TreeMap String Pos
 
 /-- Positions belong to definitions. Two fields can name the same delayed
     value but differ in where each definition appears. -/

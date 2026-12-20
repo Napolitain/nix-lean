@@ -9,7 +9,7 @@ def bindingNames : Binding Expr → List String
 
 def paramNames : Param Expr → List String
   | .simple n => [n]
-  | .pattern fs _ aliasName => aliasName.toList ++ fs.map Prod.fst
+  | .pattern fs _ aliasName _ => aliasName.toList ++ fs.map Prod.fst
 
 private structure Scope where
   names : Std.HashSet String := globals
@@ -55,7 +55,7 @@ private def check : Nat → Scope → Expr → Except Diagnostic Unit
       check depth extended body
     | .lambda param body =>
       let extended := s.add (paramNames param)
-      if let .pattern fields _ _ := param then
+      if let .pattern fields _ _ _ := param then
         for (_, alt) in fields do
           if let some value := alt then check depth extended value
       check depth extended body

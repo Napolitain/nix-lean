@@ -49,8 +49,9 @@ def functionArgs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   let f ← ops.force p a
   let mut m : Attrs := {}
   match f with
-  | .closure (.pattern fields _ _) _ _ =>
+  | .closure (.pattern fields _ _ sites) _ _ =>
     for (name, alt) in fields do m := m.insert name (← ready (.bool alt.isSome))
+    return .attrs m sites
   | .prim "derivation" _ [] => m := m.insert "outputs" (← ready (.bool true))
   | .closure .. | .prim .. => pure ()
   | _ => typeError p "function" f

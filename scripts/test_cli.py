@@ -126,6 +126,21 @@ in
             observed = self.cli("eval", "--file", str(path), "--json", *flags)
             self.assertEqual(json.loads(observed.stdout), want)
 
+    def test_formal_sites(self):
+        path = self.root / "formal.nix"
+        source = """let
+  f = args@{ zeta ? throw "not forced",
+    apple, ... }: args;
+  pos = key: builtins.unsafeGetAttrPos key (builtins.functionArgs f);
+in [ (pos "zeta") (pos "apple") (pos "args") ]
+"""
+        path.write_text(source)
+        expected = [dict(column=14, file=str(path), line=2),
+                    dict(column=5, file=str(path), line=3), None]
+        self.assertEqual(json.loads(self.cli("eval", "--file", str(path), "--json").stdout),
+                         expected)
+        self.assertEqual(json.loads(self.expr(source, "--json").stdout), [None, None, None])
+
     def test_intersection(self):
         src = """let
           f = x: x;

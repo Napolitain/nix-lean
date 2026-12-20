@@ -152,6 +152,7 @@ private def bindings (sub : P Expr) (closing : String) (recursive : Bool) :
 private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr) := do
   expect "{"
   let mut fields := #[]
+  let mut positions : Positions := {}
   let mut seen : Std.HashSet String := {}
   let mut ellipsis := false
   for _ in [:(← remaining)] do
@@ -163,6 +164,7 @@ private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr
     let x ← identifier
     if seen.contains x then throw ⟨"duplicate", s!"duplicate formal argument '{x}'", p⟩
     seen := seen.insert x
+    if p.source != "<expr>" then positions := positions.insert x p
     let val ← if ← eat "?" then do pure (some (← sub)) else pure none
     -- parser.y reduces a formal only after its default expression.
     intern x
@@ -177,7 +179,7 @@ private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr
     if seen.contains id then throw ⟨"duplicate", s!"duplicate formal argument '{id}'", aliasPos⟩
   let ids := (← get).symbols
   let ordered := fields.toList.mergeSort fun a b => ids.rank a.1 ≤ ids.rank b.1
-  return .pattern ordered ellipsis aliasName
+  return .pattern ordered ellipsis aliasName positions
 
 /-- Two tokens after the opening brace distinguish a pattern from a set
     without speculative parsing of default expressions. -/
@@ -315,7 +317,7 @@ private def operators (sub : P Expr) : Nat → Nat → P Expr
 private def lambda (p : Pos) (param : Param Expr) (sub : P Expr) : P Expr := do
   let body ← sub
   match param with
-  | .simple name | .pattern _ _ (some name) => intern name
+  | .simple name | .pattern _ _ (some name) _ => intern name
   | _ => pure ()
   return .loc p (.lambda param body)
 

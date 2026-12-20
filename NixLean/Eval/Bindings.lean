@@ -100,7 +100,7 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
     EvalM Env := do
   match param with
   | .simple name => return env.extend (({} : Attrs).insert name arg)
-  | .pattern fields ellipsis aliasName =>
+  | .pattern fields ellipsis aliasName _ =>
     let attrs ← asAttrs p (← ops.force p arg)
     let mut frame : Attrs := {}
     if let some name := aliasName then frame := frame.insert name arg
