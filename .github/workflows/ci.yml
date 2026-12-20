@@ -1,0 +1,48 @@
+name: NixLean
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nixlean-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Check formatting
+        run: nix fmt -- --check flake.nix
+      - name: Build, run Lean tests and audit theorem dependencies in the Nix sandbox
+        run: nix flake check --print-build-logs
+      - name: Smoke test installed native executable
+        run: |
+          test "$(nix run . -- eval --expr 'let f = x: x * 2; in f 21')" = 42
+          test "$(nix run . -- eval --engine vm --expr 'let x = 20; in x + 22')" = 42
+
+  differential:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Build the reference interpreter and VM
+        run: nix develop --command lake build
+      - name: Check sandbox, observations and unsupported diagnostics
+        run: nix develop --command python3 scripts/test_differential.py -v
+      - name: Compare both engines with the pinned Nix oracle
+        run: |
+          nix develop --command bash -c '
+            python3 scripts/differential.py --vm --passes --extended \
+              --nixpkgs "$NIXLEAN_NIXPKGS" --fuzz 96 --seed 42
+          '
