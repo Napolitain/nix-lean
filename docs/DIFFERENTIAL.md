@@ -10,7 +10,7 @@ nix develop
 lake build nixlean
 python3 scripts/test_differential.py -v
 python3 scripts/differential.py
-python3 scripts/differential.py --vm --passes --extended --regressions \
+python3 scripts/differential.py --vm --passes --extended --regressions --primitives \
   --nixpkgs "$NIXLEAN_NIXPKGS" --lix "$LIX" --fuzz 192 --seed 42 \
   --report .work/compatibility.json
 ```
@@ -30,6 +30,7 @@ seed, timeout, per-suite counts and observed discrepancies.
 | [Core](../Tests/corpus.jsonl) | 256 | Frozen before the first NixLean comparison. Includes 184 JSON results and 72 classified errors. |
 | [Extended](../Tests/corpus.extended.jsonl) | 165 | Builtin coverage, strictness, error propagation, context-free strings, Unicode and file operations. Includes 113 JSON results and 52 classified errors. |
 | [Regressions](../Tests/corpus.regressions.jsonl) | 46 | Nested function identity, symbol ordering, trace effects, demand order, JSON escaping and numeric boundaries. |
+| [Primitives](../Tests/corpus.primitives.jsonl) | 150 | Version parsing and comparison, signed bitwise operations, genericClosure, zipAttrsWith, pure getEnv, file metadata, scoped imports and lookup paths. Includes 96 values and 54 errors. |
 | [nixpkgs](../Tests/corpus.nixpkgs.jsonl) | 12 | Calls through the unmodified `import ./lib` entry point of the locked source. |
 | [Unsupported](../Tests/corpus.unsupported.jsonl) | 8 | Separate NixLean-only checks for exit 2 with a located unsupported diagnostic. Excluded from all compatibility counts. |
 
@@ -68,7 +69,9 @@ package sets or generating derivations.
   with `--show-trace`. The classifier uses raw diagnostics and structured
   trace frames. For instance, `throw "division by zero"` must be a throw,
   while `throw (1 / 0)` must be a division error. The diagnostic wording and
-  traces are version-sensitive. Unknown diagnostics fail closed.
+  traces are version-sensitive. A missing lookup-path entry has category
+  `search`, which is catchable by `tryEval`. An ordinary missing-file read
+  has category `io` and escapes `tryEval`. Unknown diagnostics fail closed.
 * Contextual probes apply closures, compare shared functions in lists and
   sets, select finite portions of recursive values, inspect `tryEval`, and
   count traces during successful and failed forcing. Empty string contexts
@@ -94,7 +97,7 @@ It uses the original expression inside `builtins.toJSON (…)`. The
 adapter decodes that outer string before parsing the inner JSON. It runs
 only successful, pure and trace-free reference values. The selection rule
 is independent of Snix results, yielding 169 eligible core records,
-95 extended records and 27 regressions. Skips are reported as impure, error
+95 extended records, 27 regressions and 61 primitives. Skips are reported as impure, error
 or trace in that order. Snix value differences are informational. The report records its
 CLI version and executable digest, and does not infer a Git revision from
 the binary. Never use these wrapped executions for timing comparisons.
@@ -125,14 +128,15 @@ git -C .work/snix checkout --detach a05e4a25ebd76e6995d4fe43f204157c63e114f4
       --no-default-features --features mimalloc
 )
 python3 scripts/differential.py --oracle-only \
-  --snix .work/snix-target/release/snix-eval --extended --regressions \
+  --snix .work/snix-target/release/snix-eval --extended --regressions --primitives \
   --fuzz 192 --seed 42 --report .work/snix-observations.json
 ```
 
 On macOS this build matched 169/169 eligible core, 85/95 extended,
-15/27 regression and 143/143 generated reference values. The differences
-included nested function identity, strictness on empty lists, numeric
-conversions and JSON decoding. These samples overlap in subject matter
+15/27 regression, 51/61 primitive and 143/143 generated reference values.
+The differences included nested function identity, strictness on empty
+lists, numeric conversions and JSON decoding. The Snix CLI also exposes
+the harness environment for `getEnv`, while pure Nix redacts it. These samples overlap in subject matter
 and are too selective to estimate compatibility with arbitrary programs.
 
 ## Optional upstream fixture sweep
@@ -167,7 +171,9 @@ files the runner compares acceptance by `nix-instantiate --parse` and
 `nixlean parse` independently of evaluation. This omits printed syntax,
 source positions, exact diagnostics and Snix's expression rendering.
 The optional `--details` flag prints local excerpts for triage. The JSON
-report contains filenames, categories and counts. By default the command
+report contains filenames, categories, counts and an `unsupported_features`
+breakdown. That breakdown includes the first unsupported diagnostic from
+each file, even when the reference observation could not be classified. By default the command
 is an exploratory report. Use `--strict` to fail on any attempted case
 outside a matching status.
 

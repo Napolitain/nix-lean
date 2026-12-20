@@ -5,6 +5,7 @@ from collections import Counter
 import hashlib
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -70,6 +71,22 @@ def observation_kind(obs):
     return "value"
 
 
+def unsupported_feature(stderr):
+    """Keep local paths and raw diagnostic text out of the public report."""
+    diagnostic = stderr.partition("error[unsupported]: ")[2].split("\n", 1)[0]
+    builtin = re.fullmatch(r"builtins\.([a-zA-Z0-9_']+) is not implemented", diagnostic)
+    if builtin:
+        return "builtins." + builtin[1]
+    known = {
+        "recursive __overrides": "__overrides",
+        "coercing a path here requires a Nix store copy": "store-copy",
+        "Nix search paths": "lookup-path",
+        "experimental pipe operators": "pipe-operator",
+        "home-relative paths": "home-path",
+    }
+    return known.get(diagnostic, "other")
+
+
 def eval_status(path, reference, actual):
     # A CLI serialization error on an eval-okay fixture does not establish
     # a matching language error. Some files return functions or cycles.
@@ -114,7 +131,10 @@ def measure(oracle, interpreter, root, path, details):
     if details and status not in ("matched-value", "matched-error", "parse-accept", "parse-reject"):
         print(f"{name} {status} {str(ref)[:300]} => {str(got)[:300]}", file=sys.stderr)
         print(ref_proc.err[-500:], proc.err[:300], file=sys.stderr, flush=True)
-    return {"file": name, "status": status, "nix": ref_kind, "interpreter": got_kind}
+    result = {"file": name, "status": status, "nix": ref_kind, "interpreter": got_kind}
+    if got_kind == "unsupported":
+        result["feature"] = unsupported_feature(proc.err)
+    return result
 
 
 def sweep(args, binary):
@@ -137,7 +157,9 @@ def sweep(args, binary):
         if not results:
             continue
         counts = Counter(entry["status"] for entry in results)
-        report["suites"][suite] = {"narHash": digest, "counts": counts, "files": results}
+        unsupported = Counter(entry["feature"] for entry in results if "feature" in entry)
+        report["suites"][suite] = {"narHash": digest, "counts": counts, "files": results,
+                                   "unsupported_features": dict(unsupported.most_common())}
         print(suite, f"files={len(results)}", " ".join(f"{k}={v}" for k, v in sorted(counts.items())),
               flush=True)
         if args.strict and any(not k.startswith(("skip-", "matched-", "parse-accept", "parse-reject"))

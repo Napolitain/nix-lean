@@ -60,7 +60,7 @@ nix flake check --print-build-logs
 nix develop
 bash scripts/check.sh
 python3 scripts/test_differential.py -v
-python3 scripts/differential.py --vm --passes --extended --regressions \
+python3 scripts/differential.py --vm --passes --extended --regressions --primitives \
   --nixpkgs "$NIXLEAN_NIXPKGS" --fuzz 96 --seed 42
 ```
 

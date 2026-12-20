@@ -45,6 +45,6 @@ jobs:
       - name: Compare both engines with the pinned Nix oracle
         run: |
           nix develop --command bash -c '
-            python3 scripts/differential.py --vm --passes --extended --regressions \
+            python3 scripts/differential.py --vm --passes --extended --regressions --primitives \
               --nixpkgs "$NIXLEAN_NIXPKGS" --fuzz 96 --seed 42
           '

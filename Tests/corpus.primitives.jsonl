@@ -1,0 +1,160 @@
+{"id": "version.split", "expr": "builtins.splitVersion \"gnu-2024.09pre12-rc3\"", "expect": {"exit": 0, "value": ["gnu", "2024", "09", "pre", "12", "rc", "3"]}}
+{"id": "version.separators", "expr": "builtins.splitVersion \"..--ab4.....1-.--\"", "expect": {"exit": 0, "value": ["ab", "4", "1"]}}
+{"id": "version.symbols", "expr": "builtins.splitVersion \"1+2_3-λ5!6\"", "expect": {"exit": 0, "value": ["1", "+", "2", "_", "3", "λ", "5", "!", "6"]}}
+{"id": "version.empty", "expr": "builtins.splitVersion \"\"", "expect": {"exit": 0, "value": []}}
+{"id": "version.no-components", "expr": "builtins.splitVersion \"---..\"", "expect": {"exit": 0, "value": []}}
+{"id": "version.leading-zeros", "expr": "builtins.splitVersion \"0042-000\"", "expect": {"exit": 0, "value": ["0042", "000"]}}
+{"id": "version.split-type", "expr": "builtins.splitVersion 12", "expect": {"exit": 1, "error": "type"}}
+{"id": "version.split-trace", "expr": "builtins.splitVersion (builtins.trace \"v\" \"2.3b\")", "expect": {"exit": 0, "trace": ["v"], "value": ["2", "3", "b"]}}
+{"id": "version.compare-empty", "expr": "builtins.compareVersions \"\" \"\"", "expect": {"exit": 0, "value": 0}}
+{"id": "version.compare-separators", "expr": "builtins.compareVersions \"1.2-3\" \"1--2.3-.\"", "expect": {"exit": 0, "value": 0}}
+{"id": "version.compare-pre", "expr": "builtins.compareVersions \"2.0pre9\" \"2.0\"", "expect": {"exit": 0, "value": -1}}
+{"id": "version.compare-alpha", "expr": "builtins.compareVersions \"2.0a\" \"2.0\"", "expect": {"exit": 0, "value": 1}}
+{"id": "version.compare-pre-alpha", "expr": "builtins.compareVersions \"2pre\" \"2a\"", "expect": {"exit": 0, "value": -1}}
+{"id": "version.compare-numeric", "expr": "builtins.compareVersions \"2.3\" \"2.10\"", "expect": {"exit": 0, "value": -1}}
+{"id": "version.compare-zeros", "expr": "builtins.compareVersions \"1.002\" \"1.2\"", "expect": {"exit": 0, "value": 0}}
+{"id": "version.compare-extra-zero", "expr": "builtins.compareVersions \"1\" \"1.0\"", "expect": {"exit": 0, "value": -1}}
+{"id": "version.compare-long", "expr": "builtins.compareVersions \"2147483648\" \"2147483647\"", "expect": {"exit": 0, "value": -1}}
+{"id": "version.compare-very-long", "expr": "builtins.compareVersions \"999999999999\" \"1000000000000\"", "expect": {"exit": 0, "value": 1}}
+{"id": "version.compare-case", "expr": "builtins.compareVersions \"1Pre\" \"1pre\"", "expect": {"exit": 0, "value": 1}}
+{"id": "version.compare-types", "expr": "builtins.compareVersions true \"0\"", "expect": {"exit": 1, "error": "type"}}
+{"id": "version.compare-force", "expr": "builtins.compareVersions (throw \"L\") (abort \"R\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "version.name", "expr": "builtins.parseDrvName \"core-utils-x-23pre1-src\"", "expect": {"exit": 0, "value": {"name": "core-utils-x", "version": "23pre1-src"}}}
+{"id": "version.name-empty", "expr": "builtins.parseDrvName \"\"", "expect": {"exit": 0, "value": {"name": "", "version": ""}}}
+{"id": "version.name-double", "expr": "builtins.parseDrvName \"tool--2.0\"", "expect": {"exit": 0, "value": {"name": "tool", "version": "-2.0"}}}
+{"id": "version.name-leading", "expr": "builtins.parseDrvName \"-2\"", "expect": {"exit": 0, "value": {"name": "", "version": "2"}}}
+{"id": "version.name-trailing", "expr": "builtins.parseDrvName \"bin-tools-\"", "expect": {"exit": 0, "value": {"name": "bin-tools-", "version": ""}}}
+{"id": "version.name-letter", "expr": "builtins.parseDrvName \"lib-abc2\"", "expect": {"exit": 0, "value": {"name": "lib-abc2", "version": ""}}}
+{"id": "version.name-underscore", "expr": "builtins.parseDrvName \"pkg-_suffix\"", "expect": {"exit": 0, "value": {"name": "pkg", "version": "_suffix"}}}
+{"id": "version.name-unicode", "expr": "builtins.parseDrvName \"pkg-λ2\"", "expect": {"exit": 0, "value": {"name": "pkg", "version": "λ2"}}}
+{"id": "version.name-type", "expr": "builtins.parseDrvName [ ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "bits.and", "expr": "builtins.bitAnd 57 42", "expect": {"exit": 0, "value": 40}}
+{"id": "bits.or", "expr": "builtins.bitOr 10 32", "expect": {"exit": 0, "value": 42}}
+{"id": "bits.xor", "expr": "builtins.bitXor 43 1", "expect": {"exit": 0, "value": 42}}
+{"id": "bits.sign-mask", "expr": "builtins.bitAnd (-1) 9223372036854775807", "expect": {"exit": 0, "value": 9223372036854775807}}
+{"id": "bits.or-negative", "expr": "builtins.bitOr (-9223372036854775807 - 1) 42", "expect": {"exit": 0, "value": -9223372036854775766}}
+{"id": "bits.xor-negative", "expr": "builtins.bitXor (-1) 9223372036854775807", "expect": {"exit": 0, "value": -9223372036854775808}}
+{"id": "bits.low-bit", "expr": "builtins.bitXor (-9223372036854775807 - 1) (-9223372036854775807)", "expect": {"exit": 0, "value": 1}}
+{"id": "bits.and-type", "expr": "builtins.bitAnd 42.0 0", "expect": {"exit": 1, "error": "type"}}
+{"id": "bits.or-type", "expr": "builtins.bitOr 42 null", "expect": {"exit": 1, "error": "type"}}
+{"id": "bits.xor-type", "expr": "builtins.bitXor \"1\" 2", "expect": {"exit": 1, "error": "type"}}
+{"id": "bits.and-force", "expr": "builtins.bitAnd 0 (throw \"strict\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "bits.or-order", "expr": "builtins.bitOr true (abort \"right\")", "expect": {"exit": 1, "error": "type"}}
+{"id": "bits.xor-global", "expr": "__bitXor 12 3", "expect": {"exit": 0, "value": 15}}
+{"id": "environment.redact", "expr": "builtins.getEnv \"USER\"", "expect": {"exit": 0, "value": ""}}
+{"id": "environment.path", "expr": "builtins.getEnv \"PATH\"", "expect": {"exit": 0, "value": ""}}
+{"id": "environment.missing", "expr": "builtins.getEnv \"NIXLEAN_UNSET\"", "expect": {"exit": 0, "value": ""}}
+{"id": "environment.type", "expr": "builtins.getEnv 1", "expect": {"exit": 1, "error": "type"}}
+{"id": "environment.strict", "expr": "builtins.getEnv (throw \"strict\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "environment.nixpath", "expr": "builtins.nixPath", "expect": {"exit": 0, "value": []}}
+{"id": "environment.global", "expr": "__nixPath", "expect": {"exit": 0, "value": []}}
+{"id": "file.metadata-regular", "expr": "builtins.readFileType ./text.txt", "expect": {"exit": 0, "value": "regular"}, "impure": true}
+{"id": "file.metadata-directory", "expr": "builtins.readFileType ./lib", "expect": {"exit": 0, "value": "directory"}, "impure": true}
+{"id": "file.metadata-string", "expr": "builtins.readFileType (toString ./text.txt)", "expect": {"exit": 0, "value": "regular"}, "impure": true}
+{"id": "file.metadata-missing", "expr": "builtins.readFileType ./missing", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.metadata-relative", "expr": "builtins.readFileType \"text.txt\"", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.metadata-object", "expr": "builtins.readFileType { outPath = toString ./text.txt; }", "expect": {"exit": 0, "value": "regular"}, "impure": true}
+{"id": "file.metadata-type", "expr": "builtins.readFileType 3", "expect": {"exit": 1, "error": "type"}, "impure": true}
+{"id": "file.list", "expr": "builtins.readDir ./lib", "expect": {"exit": 0, "value": {"add.nix": "regular", "default.nix": "regular"}}, "impure": true}
+{"id": "file.list-string", "expr": "(builtins.readDir (toString ./.)).lib", "expect": {"exit": 0, "value": "directory"}, "impure": true}
+{"id": "file.list-missing", "expr": "builtins.readDir ./missing", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.list-file", "expr": "builtins.readDir ./text.txt", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.list-relative", "expr": "builtins.readDir \"lib\"", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.list-type", "expr": "builtins.readDir true", "expect": {"exit": 1, "error": "type"}, "impure": true}
+{"id": "file.to-path-type", "expr": "builtins.typeOf (builtins.toPath ./text.txt)", "expect": {"exit": 0, "value": "string"}, "impure": true}
+{"id": "file.to-path-absolute", "expr": "builtins.toPath \"/foo/../bar//x\"", "expect": {"exit": 0, "value": "/bar/x"}, "impure": true}
+{"id": "file.to-path-relative", "expr": "builtins.toPath \"lib/add.nix\"", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.to-path-current", "expr": "builtins.toPath ./lib/../lib == toString ./lib", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.to-path-map", "expr": "builtins.toPath { outPath = \"/a/../b\"; }", "expect": {"exit": 0, "value": "/b"}, "impure": true}
+{"id": "file.to-path-stringifier", "expr": "builtins.toPath { __toString = _: \"/foo//bar\"; }", "expect": {"exit": 0, "value": "/foo/bar"}, "impure": true}
+{"id": "file.to-path-context", "expr": "builtins.getContext (builtins.toPath ./text.txt)", "expect": {"exit": 0, "value": {}}, "impure": true}
+{"id": "file.to-path-invalid", "expr": "builtins.toPath null", "expect": {"exit": 1, "error": "type"}, "impure": true}
+{"id": "file.search-empty", "expr": "builtins.findFile [] \"missing\"", "expect": {"exit": 1, "error": "search"}, "impure": true}
+{"id": "file.search-single", "expr": "(builtins.findFile [ { path = ./.; } ] \"text.txt\") == ./text.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-prefix", "expr": "(builtins.findFile [ { prefix = \"tools\"; path = ./lib; } ] \"tools/add.nix\") == ./lib/add.nix", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-prefix-only", "expr": "(builtins.findFile [ { prefix = \"tools\"; path = ./lib; } ] \"tools\") == ./lib", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-type", "expr": "builtins.typeOf (builtins.findFile [ { path = ./.; } ] \"text.txt\")", "expect": {"exit": 0, "value": "path"}, "impure": true}
+{"id": "file.search-prefix-boundary", "expr": "builtins.findFile [ { prefix = \"lib\"; path = ./lib; } ] \"library\"", "expect": {"exit": 1, "error": "search"}, "impure": true}
+{"id": "file.search-missing-path", "expr": "builtins.findFile [ { prefix = \"none\"; } ] \"tool\"", "expect": {"exit": 1, "error": "missing"}, "impure": true}
+{"id": "file.search-missing-prefix", "expr": "(builtins.findFile [ { path = toString ./lib; } ] \"default.nix\") == ./lib/default.nix", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-relative-path", "expr": "(builtins.findFile [ { path = \"lib\"; } ] \"default.nix\") == ./lib/default.nix", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-list-order", "expr": "(builtins.findFile [ { path = ./absent; } { path = ./.; } ] \"text.txt\") == ./text.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-unused-element", "expr": "builtins.findFile [ { path = ./.; } (throw \"unused\") ] \"text.txt\"", "expect": {"exit": 1, "error": "throw"}, "impure": true}
+{"id": "file.search-prefix-type", "expr": "builtins.findFile [ { path = ./lib; prefix = 3; } ] \"x\"", "expect": {"exit": 1, "error": "type"}, "impure": true}
+{"id": "file.search-list-type", "expr": "builtins.findFile {} \"x\"", "expect": {"exit": 1, "error": "type"}, "impure": true}
+{"id": "file.search-argument-type", "expr": "builtins.findFile [] null", "expect": {"exit": 1, "error": "type"}, "impure": true}
+{"id": "file.scoped", "expr": "builtins.scopedImport { outer = 42; } ./captured.nix", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "file.scoped-global", "expr": "scopedImport { outer = \"value\"; } ./captured.nix", "expect": {"exit": 0, "value": "value"}, "impure": true}
+{"id": "file.scoped-empty", "expr": "builtins.scopedImport {} ./captured.nix", "expect": {"exit": 1, "error": "undefined"}, "impure": true}
+{"id": "file.scoped-shadow", "expr": "let outer = 1; in builtins.scopedImport { outer = 42; } ./captured.nix", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "file.scoped-two", "expr": "[ (builtins.scopedImport { outer = 42; } ./captured.nix) (builtins.scopedImport { outer = 1; } ./captured.nix) ]", "expect": {"exit": 0, "value": [42, 1]}, "impure": true}
+{"id": "file.scoped-unused", "expr": "builtins.scopedImport { outer = 42; unused = throw \"lazy\"; } ./captured.nix", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "file.scoped-lazy", "expr": "builtins.scopedImport { outer = throw \"force\"; } ./captured.nix", "expect": {"exit": 1, "error": "throw"}, "impure": true}
+{"id": "file.scoped-nested", "expr": "(builtins.scopedImport { import = _: a: b: a - b; } ./lib) {}", "expect": {"exit": 0, "value": 38}, "impure": true}
+{"id": "file.scoped-bad-args", "expr": "builtins.scopedImport true ./captured.nix", "expect": {"exit": 1, "error": "type"}, "impure": true}
+{"id": "file.scoped-missing", "expr": "builtins.scopedImport { outer = null; } ./absent.nix", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "closure.empty", "expr": "builtins.genericClosure { startSet = []; }", "expect": {"exit": 0, "value": []}}
+{"id": "closure.empty-operator", "expr": "builtins.genericClosure { startSet = []; operator = throw \"ignored\"; }", "expect": {"exit": 0, "value": []}}
+{"id": "closure.empty-type", "expr": "builtins.genericClosure { startSet = []; operator = 0; }", "expect": {"exit": 0, "value": []}}
+{"id": "closure.single", "expr": "builtins.genericClosure { startSet = [ { key = 42; } ]; operator = _: []; }", "expect": {"exit": 0, "value": [{"key": 42}]}}
+{"id": "closure.linear", "expr": "map (a: a.key) (builtins.genericClosure { startSet = [ { key = 1; } ]; operator = a: if a.key < 5 then [ { key = a.key + 1; } ] else []; })", "expect": {"exit": 0, "value": [1, 2, 3, 4, 5]}}
+{"id": "closure.breadth-first", "expr": "map (a: a.key) (builtins.genericClosure { startSet = [ { key = 4; } { key = 1; } ]; operator = a: if a.key < 5 then [ { key = a.key + 1; } { key = a.key + 2; } ] else []; })", "expect": {"exit": 0, "value": [4, 1, 5, 6, 2, 3]}}
+{"id": "closure.cycle", "expr": "builtins.genericClosure { startSet = [ { key = 0; } ]; operator = x: [ { key = 1 - x.key; } ]; }", "expect": {"exit": 0, "value": [{"key": 0}, {"key": 1}]}}
+{"id": "closure.dedup", "expr": "builtins.genericClosure { startSet = [ { key = \"x\"; value = 42; } { key = \"x\"; value = throw \"ignored\"; } ]; operator = _: []; }", "expect": {"exit": 0, "value": [{"key": "x", "value": 42}]}}
+{"id": "closure.traces", "expr": "builtins.genericClosure { startSet = [ { key = 1; } { key = 1; } ]; operator = x: builtins.trace \"called\" []; }", "expect": {"exit": 0, "trace": ["called"], "value": [{"key": 1}]}}
+{"id": "closure.mixed-numbers", "expr": "builtins.genericClosure { startSet = [ { key = 1.0; } { key = 1; } ]; operator = _: []; }", "expect": {"exit": 0, "value": [{"key": 1.0}]}}
+{"id": "closure.list-key", "expr": "builtins.genericClosure { startSet = [ { key = [ 1 2 ]; } { key = [ 1 2 ]; } ]; operator = _: []; }", "expect": {"exit": 0, "value": [{"key": [1, 2]}]}}
+{"id": "closure.noncomparable-first", "expr": "builtins.genericClosure { startSet = [ { key = {}; } ]; operator = _: []; }", "expect": {"exit": 0, "value": [{"key": {}}]}}
+{"id": "closure.noncomparable-repeat", "expr": "builtins.genericClosure { startSet = [ { key = {}; } { key = {}; } ]; operator = _: []; }", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.incompatible-keys", "expr": "builtins.genericClosure { startSet = [ { key = 1; } { key = \"2\"; } ]; operator = _: []; }", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.missing-key", "expr": "builtins.genericClosure { startSet = [ {} ]; operator = _: []; }", "expect": {"exit": 1, "error": "missing"}}
+{"id": "closure.non-set", "expr": "builtins.genericClosure { startSet = [ 1 ]; operator = _: []; }", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.missing-start", "expr": "builtins.genericClosure {}", "expect": {"exit": 1, "error": "missing"}}
+{"id": "closure.bad-start", "expr": "builtins.genericClosure { startSet = {}; }", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.bad-argument", "expr": "builtins.genericClosure null", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.missing-operator", "expr": "builtins.genericClosure { startSet = [ { key = 1; } ]; }", "expect": {"exit": 1, "error": "missing"}}
+{"id": "closure.non-function", "expr": "builtins.genericClosure { startSet = [ (throw \"x\") ]; operator = 1; }", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.bad-result", "expr": "builtins.genericClosure { startSet = [ { key = 1; } ]; operator = _: {}; }", "expect": {"exit": 1, "error": "type"}}
+{"id": "closure.strict-key", "expr": "builtins.length (builtins.genericClosure { startSet = [ { key = throw \"strict\"; } ]; operator = _: []; })", "expect": {"exit": 1, "error": "throw"}}
+{"id": "closure.lazy-value", "expr": "builtins.length (builtins.genericClosure { startSet = [ { key = 1; value = throw \"lazy\"; } ]; operator = _: []; })", "expect": {"exit": 0, "value": 1}}
+{"id": "closure.force-before-tail", "expr": "builtins.genericClosure { startSet = [ { key = 1; } (throw \"late\") ]; operator = _: [ (abort \"next\") ]; }", "expect": {"exit": 1, "error": "abort"}}
+{"id": "zip.empty", "expr": "builtins.zipAttrsWith (key: xs: xs) []", "expect": {"exit": 0, "value": {}}}
+{"id": "zip.simple", "expr": "builtins.zipAttrsWith (key: xs: [ key xs ]) [ { z = 1; x = 2; } { x = 3; } { x = 4; z = 5; } ]", "expect": {"exit": 0, "value": {"x": ["x", [2, 3, 4]], "z": ["z", [1, 5]]}}}
+{"id": "zip.fold", "expr": "builtins.zipAttrsWith (_: builtins.foldl' builtins.add 0) [ { a = 1; } { b = 2; } { a = 41; } ]", "expect": {"exit": 0, "value": {"a": 42, "b": 2}}}
+{"id": "zip.lazy-element", "expr": "builtins.zipAttrsWith (_: xs: builtins.length xs) [ { x = throw \"lazy\"; } ]", "expect": {"exit": 0, "value": {"x": 1}}}
+{"id": "zip.lazy-key", "expr": "builtins.attrNames (builtins.zipAttrsWith (_: _: throw \"lazy\") [ { z = 1; a = 2; } ])", "expect": {"exit": 0, "value": ["a", "z"]}}
+{"id": "zip.lazy-first", "expr": "builtins.attrNames (builtins.zipAttrsWith (_: throw \"lazy\") [ { x = 1; } ])", "expect": {"exit": 0, "value": ["x"]}}
+{"id": "zip.lazy-second", "expr": "(builtins.zipAttrsWith (_: xs: builtins.head xs) [ { a = 42; } { a = throw \"lazy\"; } ]).a", "expect": {"exit": 0, "value": 42}}
+{"id": "zip.identity", "expr": "let f = x: x; in (builtins.zipAttrsWith (_: xs: xs) [ { inherit f; } ]).f == [ f ]", "expect": {"exit": 0, "value": true}}
+{"id": "zip.non-function", "expr": "builtins.zipAttrsWith 0 []", "expect": {"exit": 1, "error": "type"}}
+{"id": "zip.bad-list", "expr": "builtins.zipAttrsWith (k: xs: xs) 1", "expect": {"exit": 1, "error": "type"}}
+{"id": "zip.bad-member", "expr": "builtins.zipAttrsWith (k: xs: xs) [ {} false ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "zip.order", "expr": "builtins.zipAttrsWith (throw \"fn\") (abort \"list\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "zip.eager-member", "expr": "builtins.attrNames (builtins.zipAttrsWith (_: _: 0) [ {} (throw \"member\") ])", "expect": {"exit": 1, "error": "throw"}}
+{"id": "zip.delayed-call", "expr": "builtins.zipAttrsWith (_: 1) [ { a = 2; } ]", "expect": {"exit": 1, "error": "type"}}
+{"id": "file.metadata-symlink", "expr": "builtins.readFileType ./mirror.txt", "expect": {"exit": 0, "value": "symlink"}, "impure": true}
+{"id": "file.list-symlink", "expr": "(builtins.readDir ./.).\"mirror.txt\"", "expect": {"exit": 0, "value": "symlink"}, "impure": true}
+{"id": "file.read-symlink", "expr": "builtins.readFile ./mirror.txt == builtins.readFile ./text.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-global", "expr": "__findFile [ { path = ./lib; } ] \"add.nix\" == ./lib/add.nix", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-nested", "expr": "import (builtins.findFile [ { path = ./.; } ] \"lib/add.nix\") 2 40", "expect": {"exit": 0, "value": 42}, "impure": true}
+{"id": "zip.trace-once", "expr": "let s = builtins.zipAttrsWith (key: xs: builtins.trace key (builtins.head xs)) [ { x = 42; y = 0; } ]; in [ s.x s.x ]", "expect": {"exit": 0, "trace": ["x"], "value": [42, 42]}}
+{"id": "search.pure-miss", "expr": "builtins.findFile [] \"absent\"", "expect": {"exit": 1, "error": "search"}}
+{"id": "search.pure-angle", "expr": "<no-presumed>", "expect": {"exit": 1, "error": "search"}}
+{"id": "search.try-pure", "expr": "builtins.tryEval (builtins.findFile [] \"absent\")", "expect": {"exit": 0, "value": {"success": false, "value": false}}}
+{"id": "search.try-angle", "expr": "builtins.tryEval <no-presumed>", "expect": {"exit": 0, "value": {"success": false, "value": false}}}
+{"id": "search.shadow-find", "expr": "let __findFile = _: path: path; in <foo/bar>", "expect": {"exit": 0, "value": "foo/bar"}}
+{"id": "file.search-angle", "expr": "<no-presumed>", "expect": {"exit": 1, "error": "search"}, "impure": true}
+{"id": "file.search-shadow", "expr": "let __nixPath = [ { path = ./.; } ]; in <text.txt> == ./text.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.search-try", "expr": "builtins.tryEval (builtins.findFile [] \"absent\")", "expect": {"exit": 0, "value": {"success": false, "value": false}}, "impure": true}
+{"id": "file.search-unhandled", "expr": "builtins.tryEval (builtins.findFile [ {} ] \"absent\")", "expect": {"exit": 1, "error": "missing"}, "impure": true}
+{"id": "file.search-io", "expr": "builtins.tryEval (builtins.readFile ./absent)", "expect": {"exit": 1, "error": "io"}, "impure": true}
+{"id": "file.exists-trailing", "expr": "builtins.pathExists (toString ./text.txt + \"/\")", "expect": {"exit": 0, "value": false}, "impure": true}
+{"id": "file.exists-trailing-dot", "expr": "builtins.pathExists (toString ./text.txt + \"/.\")", "expect": {"exit": 0, "value": false}, "impure": true}
+{"id": "file.exists-trailing-slashes", "expr": "builtins.pathExists (toString ./text.txt + \"/././\")", "expect": {"exit": 0, "value": false}, "impure": true}
+{"id": "file.exists-dir-trailing", "expr": "builtins.pathExists (toString ./lib + \"/./.\")", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.exists-link-trailing", "expr": "builtins.pathExists (toString ./mirror.txt + \"/\")", "expect": {"exit": 0, "value": false}, "impure": true}
+{"id": "file.exists-dir-link-trailing", "expr": "builtins.pathExists (toString ./mirror-lib + \"/.\")", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.exists-dangling", "expr": "builtins.pathExists ./dangling.txt", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "file.exists-dangling-type", "expr": "builtins.readFileType ./dangling.txt", "expect": {"exit": 0, "value": "symlink"}, "impure": true}
+{"id": "file.exists-dangling-trailing", "expr": "builtins.pathExists (toString ./dangling.txt + \"/.\")", "expect": {"exit": 0, "value": false}, "impure": true}
+{"id": "file.exists-coercion", "expr": "builtins.pathExists { outPath = toString ./text.txt + \"/\"; }", "expect": {"exit": 0, "value": true}, "impure": true}

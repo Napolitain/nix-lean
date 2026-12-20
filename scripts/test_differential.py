@@ -3,10 +3,10 @@ import json
 from pathlib import Path
 import unittest
 
-from differential import comparable, read_cases
+from differential import CORPORA, comparable, read_cases
 from nix_fuzz import FAMILIES, generate, minimize
 from nix_oracle import Engine, ROOT, Process, normalized, observe, snapshot, snix_observation
-from upstream_sweep import eval_status
+from upstream_sweep import eval_status, unsupported_feature
 
 
 class ObservationTests(unittest.TestCase):
@@ -53,6 +53,9 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(eval_status(okay, value, {"exit": 0, "value": True}), "different")
         self.assertEqual(eval_status(fail, serialization, {"exit": 2, "error": "unsupported"}),
                          "candidate-unsupported")
+        self.assertEqual(unsupported_feature("x:1:1: error[unsupported]: builtins.toFile is not implemented"),
+                         "builtins.toFile")
+        self.assertEqual(unsupported_feature("x:1:1: error[unsupported]: /tmp/example"), "other")
 
     def test_throws_and_argument_failures(self):
         # A live oracle prevents changes in diagnostic shape from silently
@@ -70,6 +73,8 @@ class ObservationTests(unittest.TestCase):
             'assert { a = 1; } == { b = 1; }; 3': "assertion",
             'assert (x: x) == (x: x); 3': "assertion",
             'assert (abort "is not equal to") == 1; 0': "abort",
+            '<absent>': "search",
+            'builtins.findFile [] "absent"': "search",
         }
         for expr, expected in checks.items():
             with self.subTest(expr=expr):
@@ -99,10 +104,17 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(minimize(original, lambda _: False, 4), original)
 
     def test_frozen_corpus(self):
-        cases = list(read_cases("corpus.jsonl"))
-        self.assertEqual(len(cases), 256)
-        self.assertEqual(sum("error" in case["expect"] for case in cases), 72)
-        self.assertEqual(sum(bool(case.get("vm")) for case in cases), 86)
+        expected = {"core": (256, 72, 86), "extended": (165, 52, 10),
+                    "regressions": (46, 14, 0), "primitives": (160, 54, 0),
+                    "nixpkgs": (13, 0, 0)}
+        ids = set()
+        for suite, filename in CORPORA.items():
+            cases = list(read_cases(filename))
+            errors = sum("error" in case["expect"] for case in cases)
+            vm = sum(bool(case.get("vm")) for case in cases)
+            self.assertEqual((len(cases), errors, vm), expected[suite])
+            self.assertTrue(ids.isdisjoint(case["id"] for case in cases))
+            ids.update(case["id"] for case in cases)
 
     def test_sandbox_reads_only_fixture_inputs(self):
         oracle = Engine("nix", "nix", 4)

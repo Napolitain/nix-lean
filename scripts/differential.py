@@ -16,6 +16,15 @@ from nix_fuzz import generate, minimize
 from nix_oracle import Engine, FIXTURES, ROOT, NIX_VERSION, normalized, run, sandbox, snapshot, unique_keys
 
 
+CORPORA = {
+    "core": "corpus.jsonl",
+    "extended": "corpus.extended.jsonl",
+    "regressions": "corpus.regressions.jsonl",
+    "primitives": "corpus.primitives.jsonl",
+    "nixpkgs": "corpus.nixpkgs.jsonl",
+}
+
+
 def comparable(observation):
     return "failure" not in observation and observation.get("error") not in ("unsupported", "resource")
 
@@ -59,18 +68,13 @@ def cases(args):
             raise ValueError("this reproduction requires --nixpkgs")
         yield repro["suite"], repro["case"]
         return
-    if args.only in (None, "core"):
-        for case in read_cases("corpus.jsonl"):
-            yield "core", case
-    if args.only == "extended" or (args.only is None and args.extended):
-        for case in read_cases("corpus.extended.jsonl"):
-            yield "extended", case
-    if args.only == "regressions" or (args.only is None and args.regressions):
-        for case in read_cases("corpus.regressions.jsonl"):
-            yield "regressions", case
-    if args.only in (None, "nixpkgs") and args.nixpkgs:
-        for case in read_cases("corpus.nixpkgs.jsonl"):
-            yield "nixpkgs", case
+    for suite, filename in CORPORA.items():
+        enabled = suite == "core" or getattr(args, suite)
+        if args.only is not None:
+            enabled = args.only == suite
+        if enabled:
+            for case in read_cases(filename):
+                yield suite, case
     if args.only in (None, "generated"):
         for case in generate(args.seed, args.fuzz):
             yield "generated", case
@@ -261,7 +265,8 @@ def parse_args():
     parser.add_argument("--nixpkgs", type=Path, help="include real lib tests from pinned source path")
     parser.add_argument("--extended", action="store_true", help="add builtin and edge cases")
     parser.add_argument("--regressions", action="store_true", help="add discovered discrepancies")
-    parser.add_argument("--only", choices=["core", "extended", "regressions", "generated", "nixpkgs"],
+    parser.add_argument("--primitives", action="store_true", help="add version, list, set and file tests")
+    parser.add_argument("--only", choices=[*CORPORA, "generated"],
                         help="select one suite")
     parser.add_argument("--case", action="append", metavar="PREFIX", help="filter by test ID prefix")
     parser.add_argument("--replay", type=Path, help="rerun a saved JSON discrepancy")
@@ -276,6 +281,8 @@ def parse_args():
         parser.error("timeout must be positive and counts non-negative")
     if args.oracle_only and args.passes:
         parser.error("--passes requires NixLean")
+    if args.only == "nixpkgs" and not args.nixpkgs:
+        parser.error("--only nixpkgs requires --nixpkgs")
     if args.strict_lix and not args.lix:
         parser.error("--strict-lix requires --lix")
     return args

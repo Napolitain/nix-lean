@@ -157,6 +157,7 @@ def run(command, cwd, timeout):
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 CATEGORIES = [
+    ("regex", r"^invalid regular expression"),
     ("unsupported", r"shadowing symbol .* used in internal expressions is not allowed"),
     ("serialization", r"cannot convert .* to json|json\.exception|cannot seriali[sz]e|"
                       r"unsigned json number .* outside of nix integer range|"
@@ -175,8 +176,10 @@ CATEGORIES = [
     ("argument", r"called (?:without required|with unexpected) argument|have different lengths"),
     ("index", r"called on an empty list|called with index|index .* out of bounds|"
               r"negative start position|cannot create list of size"),
+    ("search", r"^file .* was not found in the nix search path|"
+               r"^cannot look up .* in pure evaluation mode"),
     ("io", r"does not exist|no such file or directory|cannot read file|"
-           r"doesn't represent an absolute path"),
+           r"doesn't represent an absolute path|not a directory"),
     ("type", r"requires a function|expected |cannot (?:add|coerce|compare|concatenate|subtract|multiply|divide)|"
              r"not a function|cannot update|not comparable|cannot convert"),
 ]
