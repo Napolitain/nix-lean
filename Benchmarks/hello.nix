@@ -8,6 +8,14 @@ let
   hello = pkgs.hello;
 in
 builtins.toJSON {
-  inherit (hello) pname version name system outputs outputName type;
+  inherit (hello)
+    pname
+    version
+    name
+    system
+    outputs
+    outputName
+    type
+    ;
   inherit (hello.meta) description homepage;
 }

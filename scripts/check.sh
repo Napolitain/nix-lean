@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 expected=$(sed 's/leanprover\/lean4:v//' lean-toolchain)
 lean --version | grep -F "version $expected,"
 lake build nixlean checkpoint incremental
+python3 -W error::SyntaxWarning -m compileall -q -f scripts Tests
 python3 scripts/audit.py
 python3 scripts/builtin_matrix.py --check
 python3 scripts/test_cli.py -v

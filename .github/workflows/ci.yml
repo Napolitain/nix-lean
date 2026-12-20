@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Check formatting
-        run: nix fmt -- --check flake.nix
+        run: nix fmt -- --check flake.nix Benchmarks/*.nix examples/*.nix
       - name: Evaluate every advertised flake output
         run: nix flake check --no-build --all-systems
       - name: Build, run Lean tests and audit theorem dependencies in the Nix sandbox
