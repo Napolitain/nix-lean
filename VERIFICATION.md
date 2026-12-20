@@ -19,7 +19,7 @@ bash scripts/check.sh
 The [audit script](scripts/audit.py) builds every module in
 [NixLean/Proofs](NixLean/Proofs), checks Lean sources for forbidden proof
 mechanisms, and runs each `Tests/*Audit.lean` file with warnings as errors.
-The current ten files request **181 dependency reports** via
+The current eleven files request **199 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
 witnesses and helper lemmas. It measures audit coverage, never the number
@@ -83,7 +83,7 @@ identifies work with no such proof, including unsupported features.
 | Lazy evaluation and recursion | [`run_iff`, `diverges_iff` and `prefix_shares`](NixLean/Proofs/Lazy.lean) for an [independent lazy calculus](NixLean/Semantics/Lazy.lean). [Examples](NixLean/Proofs/LazyExamples.lean) distinguish reentry, ignored arguments, successful and failing memoization, and divergence | A simulation of the entire reference interpreter by that calculus is open. One exhausted budget cannot establish divergence |
 | Real heap and forcing | [Heap stability](NixLean/Proofs/Heap.lean), [`force_once` and `force_retry`](NixLean/Proofs/Force.lean) and [actual execution examples](NixLean/Proofs/ForceExamples.lean). A returned non-resource outcome with a live active slot persists through legal heap changes | Requires that recursive jobs preserve the live slot and later changes satisfy `Heap.History`. Proving this for every interpreter operation is open |
 | String contexts | [Append and join](NixLean/Proofs/Context.lean) preserve exactly the union of dependency memberships. [Dependency conversions](NixLean/Proofs/Dependencies.lean) characterize discarding and adding outputs | [Read-only transformations](docs/CONTEXTS.md) are tested. Store existence, realization and copy semantics are open |
-| Attributes | Right-biased [lookup and source positions](NixLean/Proofs/Context.lean) and [fast vs scanning intersection](NixLean/Proofs/Intersection.lean) for every key | Demanding fields, dynamic names, `__overrides`, order and pointer-sensitive equality are tested |
+| Attributes | [Static path demand, defaults and merge](docs/SELECTION.md), right-biased [lookup and source positions](NixLean/Proofs/Context.lean) and [fast vs scanning intersection](NixLean/Proofs/Intersection.lean) for every key | Dynamic names, `__overrides`, order and pointer-sensitive equality are tested |
 | Arithmetic | [Checked bounds](NixLean/Proofs/Scalar.lean), [interpreter arithmetic and division](NixLean/Proofs/InterpreterArithmetic.lean), [bitwise operations](Tests/VersionsAudit.lean) | Mixed and floating-point arithmetic, decimal conversion and JSON rendering are tested |
 | Parsing and lexing | [Integer scan, literal round trip and token-level `a + b * c` precedence](NixLean/Proofs/Integer.lean), [symbol table validity and projection](NixLean/Proofs/Symbols.lean). `parsed_correct` composes successful parsing and lowering | The source round trip above is limited to numerals and products. General syntax recognition and pretty-print round trip remain open. The [parser sweep](docs/PARSER.md) measures acceptance only |
 | Incremental reuse | [Cache](docs/CACHE.md) validity and refresh agree with fresh scalar evaluation including absent inputs and errors. The key fixes the exact term, and callers supply current materialized inputs | Experimental in-memory API. No persistence or reuse of filesystem, configuration or derivation observations |
