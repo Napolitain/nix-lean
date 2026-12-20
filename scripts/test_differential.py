@@ -107,8 +107,8 @@ class ObservationTests(unittest.TestCase):
 
     def test_frozen_corpus(self):
         expected = {"core": (256, 72, 86), "extended": (165, 52, 10),
-                    "regressions": (46, 14, 0), "primitives": (160, 54, 0),
-                    "nixpkgs": (13, 0, 0)}
+                    "regressions": (46, 14, 0), "primitives": (199, 64, 0),
+                    "nixpkgs": (16, 0, 0)}
         ids = set()
         for suite, filename in CORPORA.items():
             cases = list(read_cases(filename))

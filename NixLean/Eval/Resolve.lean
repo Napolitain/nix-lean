@@ -49,7 +49,7 @@ private def check : Nat → Scope → Expr → Except Diagnostic Unit
     | .binary _ a b | .app a b | .assertIn a b => go a; go b
     | .ifThenElse c t f => go c; go t; go f
     | .list xs | .path xs | .interpolate xs => xs.forM go
-    | .attrs r bs => discard <| checkBindings (check depth) s e.pos r bs
+    | .attrs r bs _ => discard <| checkBindings (check depth) s e.pos r bs
     | .letIn bs body =>
       let extended ← checkBindings (check depth) s e.pos true bs
       check depth extended body

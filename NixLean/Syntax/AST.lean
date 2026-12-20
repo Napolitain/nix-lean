@@ -46,6 +46,15 @@ inductive Param (α : Type) where
   | pattern (fields : List (String × Option α)) (ellipsis : Bool) (aliasName : Option String)
   deriving Repr, Inhabited
 
+abbrev Positions := Std.TreeMap String Pos
+
+/-- Positions belong to definitions. Two fields can name the same delayed
+    value but differ in where each definition appears. -/
+structure FieldSites where
+  named : Positions := {}
+  dynamic : List Pos := []
+  deriving Repr, Inhabited
+
 /-- Surface tree. true, false and null are shadowable variables. String and
     path fragments use str for literal text. Other fragments are coerced. -/
 inductive Expr where
@@ -57,7 +66,7 @@ inductive Expr where
   | path (parts : List Expr)
   | var (name : String)
   | list (items : List Expr)
-  | attrs (recursive : Bool) (bindings : List (Binding Expr))
+  | attrs (recursive : Bool) (bindings : List (Binding Expr)) (sites : FieldSites := {})
   | letIn (bindings : List (Binding Expr)) (body : Expr)
   | lambda (param : Param Expr) (body : Expr)
   | app (fn arg : Expr)

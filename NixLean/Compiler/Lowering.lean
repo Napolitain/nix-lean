@@ -110,7 +110,7 @@ def lowerExpr (e : Expr) (scope : List String) (p : Pos) : Except Diagnostic Ter
   | .lambda _ _ => unsupported p "first-class functions"
   | .float _ => unsupported p "floating-point numbers"
   | .list _ => unsupported p "lists"
-  | .attrs _ _ | .select _ _ _ | .hasAttr _ _ => unsupported p "attribute sets"
+  | .attrs .. | .select _ _ _ | .hasAttr _ _ => unsupported p "attribute sets"
   | .withIn _ _ => unsupported p "with"
   | .path _ => unsupported p "paths"
   | .interpolate _ => unsupported p "interpolation"

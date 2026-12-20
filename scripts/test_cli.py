@@ -83,6 +83,47 @@ class CLI(unittest.TestCase):
         self.cli("eval", "--file", str(path), status=1, category="serialization")
         self.expr("builtins.readFile ./where.nix", status=1, category="serialization")
 
+    def test_definition_sites(self):
+        path = self.root / "fields.nix"
+        path.write_text("""let
+  v = 1;
+  attr = {
+    x  =  1;
+    "quoted" = v;
+    ${"key"} = "foo";
+    z.b.c = "z";
+    inherit v;
+    inherit (attr.z.b) c;
+  };
+  pos = builtins.unsafeGetAttrPos;
+  smaller = builtins.removeAttrs attr ["key"];
+  intersect = builtins.intersectAttrs {x=2;} attr;
+  mapped = builtins.mapAttrs (_: x: x) attr;
+  other = attr // { v = "here"; };
+  k = "dynamic";
+in
+[
+  (pos "x" attr)
+  (pos "v" attr)
+  (pos "c" attr)
+  (pos "key" attr)
+  (pos "quoted" attr)
+  (pos "z" attr)
+  (pos "b" attr.z)
+  (pos "c" attr.z.b)
+  (pos "x" smaller)
+  (pos "x" intersect)
+  (pos "x" mapped)
+  (pos "x" other)
+  (pos "v" other)
+  (pos "dynamic" { ${k} = 3; })
+]
+""")
+        expected = [(4, 5), (8, 13), (9, 24), (6, 5), (5, 5), (7, 5), (7, 5),
+                    (7, 5), (4, 5), (4, 5), None, (4, 5), (15, 21), (32, 20)]
+        want = [dict(file=str(path), line=p[0], column=p[1]) if p else None for p in expected]
+        self.assertEqual(json.loads(self.cli("eval", "--file", str(path), "--json").stdout), want)
+
     def test_distinct_limits(self):
         self.expr("let x = x; in x", status=1, category="recursion")
         self.expr("let f = x: f x; in f 1", "--max-depth", "64", status=3, category="resource")

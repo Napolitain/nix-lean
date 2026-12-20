@@ -158,3 +158,42 @@
 {"id": "file.exists-dangling-type", "expr": "builtins.readFileType ./dangling.txt", "expect": {"exit": 0, "value": "symlink"}, "impure": true}
 {"id": "file.exists-dangling-trailing", "expr": "builtins.pathExists (toString ./dangling.txt + \"/.\")", "expect": {"exit": 0, "value": false}, "impure": true}
 {"id": "file.exists-coercion", "expr": "builtins.pathExists { outPath = toString ./text.txt + \"/\"; }", "expect": {"exit": 0, "value": true}, "impure": true}
+{"id": "regex.named-classes", "expr": "builtins.match \"([[:alpha:]]+)-([[:digit:]]+)\" \"lean-42\"", "expect": {"exit": 0, "value": ["lean", "42"]}}
+{"id": "regex.optional", "expr": "builtins.match \"(ab)?(c*)\" \"\"", "expect": {"exit": 0, "value": [null, ""]}}
+{"id": "regex.optional-before", "expr": "builtins.match \"(a)?(b)\" \"b\"", "expect": {"exit": 0, "value": [null, "b"]}}
+{"id": "regex.full-match", "expr": "builtins.match \"x\" \"xyz\"", "expect": {"exit": 0, "value": null}}
+{"id": "regex.split-captures", "expr": "builtins.split \"([[:digit:]]+)\" \"x2y34z\"", "expect": {"exit": 0, "value": ["x", ["2"], "y", ["34"], "z"]}}
+{"id": "regex.split-unmatched", "expr": "builtins.split \"(a)|(b)\" \"cab\"", "expect": {"exit": 0, "value": ["c", ["a", null], "", [null, "b"], ""]}}
+{"id": "regex.invalid", "expr": "builtins.match \"[\" \"sample\"", "expect": {"exit": 1, "error": "regex"}}
+{"id": "regex.invalid-before-throw", "expr": "builtins.match \"(\" (throw \"strict\")", "expect": {"exit": 1, "error": "regex"}}
+{"id": "regex.split-invalid-before-throw", "expr": "builtins.split \"(\" (throw \"strict\")", "expect": {"exit": 1, "error": "regex"}}
+{"id": "regex.type", "expr": "builtins.match 42 \"x\"", "expect": {"exit": 1, "error": "type"}}
+{"id": "drv.lazy", "expr": "let d = derivation { name = \"probe\"; thrower = throw \"not forced\"; }; in { inherit (d) name outputName type; fields = builtins.attrNames d; outputs = map (x: x.outputName) d.all; args = builtins.functionArgs derivation; }", "expect": {"exit": 0, "value": {"args": {"outputs": true}, "fields": ["all", "drvAttrs", "drvPath", "name", "out", "outPath", "outputName", "thrower", "type"], "name": "probe", "outputName": "out", "outputs": ["out"], "type": "derivation"}}}
+{"id": "drv.multiple", "expr": "let d = derivation { name = \"test\"; outputs = [ \"dev\" \"out\" ]; }; in [ d.outputName d.out.outputName d.dev.out.outputName d.drvAttrs.outputs (map (x: x.name) d.all) ]", "expect": {"exit": 0, "value": ["dev", "out", "out", ["dev", "out"], ["test", "test"]]}}
+{"id": "drv.empty", "expr": "(derivation { outputs = []; }).type", "expect": {"exit": 1, "error": "index"}}
+{"id": "drv.invalid", "expr": "(derivation { outputs = [ \"out\" 4 ]; }).outputName", "expect": {"exit": 1, "error": "type"}}
+{"id": "drv.lazy-attrs", "expr": "(derivation { outputs = [ \"first\" \"other\" ]; x = abort \"not forced\"; }).other.drvAttrs.outputs", "expect": {"exit": 0, "value": ["first", "other"]}}
+{"id": "drv.collisions", "expr": "let d = derivation { outputs = [ \"out\" \"all\" \"out\" ]; out = null; type = 5; }; in [ d.type d.out.outputName (map (x: x.outputName) d.all) d.drvAttrs.out ]", "expect": {"exit": 0, "value": ["derivation", "out", ["out", "all", "out"], null]}}
+{"id": "drv.function", "expr": "builtins.typeOf builtins.derivation", "expect": {"exit": 0, "value": "lambda"}}
+{"id": "drv.unforced", "expr": "let d = derivation { system = abort \"strict\"; builder = throw \"bad\"; }; in (builtins.tryEval d).success", "expect": {"exit": 0, "value": true}}
+{"id": "drv.alias", "expr": "let d = derivation { name = \"x\"; f = x: x; }; in [ (d.drvAttrs ? outputs) (d ? outputs) (d.out.drvAttrs ? f) ]", "expect": {"exit": 0, "value": [false, false, true]}}
+{"id": "pos.basic", "expr": "builtins.unsafeGetAttrPos \"x\" { x = throw \"not forced\"; }", "expect": {"exit": 0, "value": null}}
+{"id": "pos.missing", "expr": "builtins.unsafeGetAttrPos \"unknown\" {x=42;}", "expect": {"exit": 0, "value": null}}
+{"id": "pos.generated", "expr": "builtins.unsafeGetAttrPos \"a\" (builtins.listToAttrs [{name=\"a\"; value=42;}])", "expect": {"exit": 0, "value": null}}
+{"id": "pos.order", "expr": "builtins.unsafeGetAttrPos (throw \"name\") (abort \"attrs\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "pos.type", "expr": "builtins.unsafeGetAttrPos \"x\" 14", "expect": {"exit": 1, "error": "type"}}
+{"id": "override.replace", "expr": "(rec { x = 1; y = x; __overrides.x = 2; }).y", "expect": {"exit": 0, "value": 2}}
+{"id": "override.plain", "expr": "({ x = 1; __overrides.x = 2; }).x", "expect": {"exit": 0, "value": 1}}
+{"id": "override.let", "expr": "let __overrides = { x=2; }; x=1; in x", "expect": {"exit": 0, "value": 1}}
+{"id": "override.extra", "expr": "(rec { a = 1; __overrides = { b = 2; }; }).b", "expect": {"exit": 0, "value": 2}}
+{"id": "override.lazy", "expr": "(rec { x = throw \"old\"; y = x; __overrides.x = 42; }).y", "expect": {"exit": 0, "value": 42}}
+{"id": "override.strict", "expr": "(rec { x = 1; __overrides = abort \"eager\"; }).x", "expect": {"exit": 1, "error": "abort"}}
+{"id": "override.invalid", "expr": "(rec { x = 1; __overrides = 1; }).x", "expect": {"exit": 1, "error": "type"}}
+{"id": "override.closure", "expr": "(rec { f = a: x + a; x=1; __overrides.x = 40; }).f 2", "expect": {"exit": 0, "value": 42}}
+{"id": "override.inherit", "expr": "let x=1; a=rec { inherit x; y = x; __overrides.x = 2; }; in [ x a.x a.y ]", "expect": {"exit": 0, "value": [1, 2, 2]}}
+{"id": "override.early", "expr": "let a=rec { x=1; y=x; z=x; __overrides = builtins.seq y { x=2; }; }; in [a.x a.y a.z]", "expect": {"exit": 0, "value": [2, 1, 2]}}
+{"id": "override.captured", "expr": "let a=rec {x=1; y=x; __overrides = {x=2; z=x;};}; in [a.x a.y a.z]", "expect": {"exit": 0, "value": [2, 2, 1]}}
+{"id": "override.dynamic", "expr": "let a=rec { key=\"old\"; ${key} = 42; __overrides.key=\"new\"; }; in a.new", "expect": {"exit": 0, "value": 42}}
+{"id": "override.unbound", "expr": "let extra=1; in (rec { y=extra; __overrides.extra=2; }).y", "expect": {"exit": 0, "value": 1}}
+{"id": "override.select", "expr": "let a=rec { x = {y=4;}; inherit (x) y; __overrides.x.y=20; }; in [ a.y a.x.y ]", "expect": {"exit": 0, "value": [20, 20]}}
+{"id": "override.alias", "expr": "let f=x: x; a=rec { inherit f; g=f; __overrides={}; }; in [ ([a.f] == [f]) ([a.g] == [f]) ]", "expect": {"exit": 0, "value": [false, false]}}

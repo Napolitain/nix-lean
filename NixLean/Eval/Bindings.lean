@@ -3,14 +3,16 @@ import NixLean.Eval.Force
 
 namespace NixLean.Runtime
 
+def positionValue (p : Pos) : EvalM Value := do
+  if p.source == "<expr>" then return .null
+  let file ← ready (.string p.source)
+  let line ← ready (.int p.line)
+  let column ← ready (.int p.column)
+  return .attrs (.ofList [("file", file), ("line", line), ("column", column)])
+
 def lookup (ops : Ops) (p : Pos) (env : Env) (name : String) : EvalM Value := do
-  if name == "__curPos" then
-    if p.source == "<expr>" then return .null
-    let file ← ready (.string p.source)
-    let line ← ready (.int p.line)
-    let column ← ready (.int p.column)
-    return .attrs (.ofList [("file", file), ("line", line), ("column", column)])
-  if let some a := env.lookup name then return ← ops.force p a
+  if name == "__curPos" then return ← positionValue p
+  if let some a := env.lookup name then return ← ops.force p (← resolveSlot a)
   for scope in env.scopes do
     let m ← asAttrs p (← ops.force p scope)
     if let some a := m.get? name then return ← ops.force p a
@@ -29,18 +31,20 @@ private def aliasOf (outer : Env) (bound : Std.HashSet String) (frame : Attrs)
 /-- Reserve all static names before installing recursive RHSs. Direct
     references to already allocated variables share their heap addresses. -/
 def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
-    (bs : List (Binding Expr)) : EvalM Attrs := do
+    (bs : List (Binding Expr)) (sites : Option FieldSites) : EvalM (Attrs × Positions) := do
   let mut frame : Attrs := {}
   let mut pending : Array (Addr × Expr) := #[]
   let mut sources : Array (Addr × Expr) := #[]
   let names := if recFlag then Std.HashSet.ofList (bs.flatMap bindingNames) else {}
-  if recFlag && names.contains "__overrides" then
-    failAt p "unsupported" "recursive __overrides"
+  -- Only rec sets interpret __overrides. In a let, it is an ordinary name.
+  let hasOverrides := sites.isSome && names.contains "__overrides"
+  let mut positions := (sites.getD {}).named
+  let mut dynamic := (sites.getD {}).dynamic
   for b in bs do
     match b with
     | .assign (.named key) e =>
-      if let some a := aliasOf outer names frame e then
-        frame := frame.insert key a
+      if let some a := (if hasOverrides then none else aliasOf outer names frame e) then
+        frame := frame.insert key (← resolveSlot a)
       else if !recFlag then
         frame := frame.insert key (← delay outer e)
       else
@@ -57,20 +61,39 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
         let a ← alloc (.suspended (.field base key)) p
         frame := frame.insert key a
     | .assign (.dynamic _) _ => pure ()
-  let inner := if recFlag then outer.extend frame else outer
+  -- Indirections belong to the environment, never to the values. Rebinding
+  -- an inherited name must leave both the old value and any aliases intact.
+  let mut locals := frame
+  if hasOverrides then
+    for (name, value) in frame do
+      let slot ← alloc .reserved p
+      modify fun s => { s with redirects := s.redirects.insert slot value }
+      locals := locals.insert name slot
+  let inner := if recFlag then outer.extend locals else outer
   for (a, e) in pending do
     putCell a (.suspended (.expr inner e))
   for (a, e) in sources do
     putCell a (.suspended (.expr inner e))
+  if hasOverrides then
+    let a ← requireField p frame "__overrides"
+    let (replacements, locations) ← fieldsWithSites p (← ops.force p a)
+    for (name, value) in replacements do
+      if let some slot := locals.get? name then
+        modify fun s => { s with redirects := s.redirects.insert slot value }
+    frame := updateAttrs frame replacements
+    positions := updateSites positions replacements locations
   for b in bs do
     if let .assign (.dynamic key) e := b then
+      let site := dynamic.head?
+      dynamic := dynamic.drop 1
       let value ← ops.eval inner key
       if let .null := value then continue
       let name ← asName key.pos value
       if frame.contains name then
         failAt key.pos "duplicate" s!"attribute '{name}' already defined"
       frame := frame.insert name (← delay inner e)
-  return frame
+      if let some pos := site then positions := positions.insert name pos
+  return (frame, positions)
 
 def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) :
     EvalM Env := do
@@ -89,7 +112,7 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
         accepted := accepted + 1
       else if let some e := alt then
         if let some existing := aliasOf env bound frame e then
-          frame := frame.insert name existing
+          frame := frame.insert name (← resolveSlot existing)
         else
           let a ← alloc .reserved p
           defaults := defaults.push (a, e)
@@ -117,7 +140,7 @@ def select (ops : Ops) (p : Pos) (env : Env) (base : Expr) (keys : List (Key Exp
     let n ← keyName ops env key
     let value ← if let some v := early then pure v else
       if let some a := ptr then ops.force p a else pure initial
-    let .attrs m := value | do
+    let .attrs m _ := value | do
       if test then return .bool false
       if let some fallback := alt then return ← ops.eval env fallback
       typeError p "set" value

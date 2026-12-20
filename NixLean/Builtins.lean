@@ -63,7 +63,7 @@ def catalogue : List Entry := [
   ⟨"attrNames", "__attrNames", some 1⟩,
   ⟨"attrValues", "__attrValues", some 1⟩,
   ⟨"getAttr", "__getAttr", some 2⟩,
-  ⟨"unsafeGetAttrPos", "__unsafeGetAttrPos", none⟩,
+  ⟨"unsafeGetAttrPos", "__unsafeGetAttrPos", some 2⟩,
   ⟨"hasAttr", "__hasAttr", some 2⟩,
   ⟨"isAttrs", "__isAttrs", some 1⟩,
   ⟨"removeAttrs", "removeAttrs", some 2⟩,
@@ -103,8 +103,8 @@ def catalogue : List Entry := [
   ⟨"stringLength", "__stringLength", some 1⟩,
   ⟨"hashString", "__hashString", none⟩,
   ⟨"convertHash", "__convertHash", none⟩,
-  ⟨"match", "__match", none⟩,
-  ⟨"split", "__split", none⟩,
+  ⟨"match", "__match", some 2⟩,
+  ⟨"split", "__split", some 2⟩,
   ⟨"concatStringsSep", "__concatStringsSep", some 2⟩,
   ⟨"replaceStrings", "__replaceStrings", some 3⟩,
   ⟨"parseDrvName", "__parseDrvName", some 1⟩,
@@ -125,7 +125,7 @@ def catalogue : List Entry := [
   ⟨"getFlake", "__getFlake", none⟩,
   ⟨"parseFlakeRef", "__parseFlakeRef", none⟩,
   ⟨"flakeRefToString", "__flakeRefToString", none⟩,
-  ⟨"derivation", "derivation", none⟩
+  ⟨"derivation", "derivation", some 1⟩
 ]
 
 end NixLean.Runtime

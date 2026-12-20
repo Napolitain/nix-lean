@@ -32,7 +32,7 @@ inductive Value where
   | str (s : NixString)
   | path (p : String)
   | list (items : Array Addr)
-  | attrs (fields : Attrs)
+  | attrs (fields : Attrs) (positions : Positions := {})
   | closure (param : Param Expr) (body : Expr) (env : Env)
   | prim (name : String) (arity : Nat) (args : List Addr)
   deriving Inhabited
@@ -47,12 +47,12 @@ def Value.kind : Value → String
   | .str _ => "string"
   | .path _ => "path"
   | .list _ => "list"
-  | .attrs _ => "set"
+  | .attrs .. => "set"
   | .closure .. | .prim .. => "lambda"
 
 def Value.callable : Value → Bool
   | .closure .. | .prim .. => true
-  | .attrs m => m.contains "__functor"
+  | .attrs m _ => m.contains "__functor"
   | _ => false
 
 inductive Work where
@@ -95,6 +95,9 @@ structure Machine where
   config : Config
   heap : Array Cell := #[]
   globals : Attrs := {}
+  -- Only recursive sets with __overrides need indirect environment slots.
+  -- Each such slot points to an ordinary value address.
+  redirects : Std.HashMap Addr Addr := {}
   imported : Std.HashMap String Addr := {}
   stats : Stats := {}
 
@@ -136,8 +139,16 @@ def asFloat (p : Pos) : Value → EvalM Float
   | v => typeError p "number" v
 
 def asAttrs (p : Pos) : Value → EvalM Attrs
-  | .attrs m => pure m
+  | .attrs m _ => pure m
   | v => typeError p "set" v
+
+def fieldsWithSites (p : Pos) : Value → EvalM (Attrs × Positions)
+  | .attrs m sites => pure (m, sites)
+  | v => typeError p "set" v
+
+def updateSites (left : Positions) (right : Attrs) (sites : Positions) : Positions :=
+  if left.isEmpty then sites
+  else (left.filter fun name _ => !right.contains name) ∪ sites
 
 def asList (p : Pos) : Value → EvalM (Array Addr)
   | .list xs => pure xs
@@ -172,13 +183,18 @@ def getCell (p : Pos) (a : Addr) : EvalM Cell := do
     | failAt p "internal" s!"invalid heap address {a}"
   return cell
 
+def resolveSlot (a : Addr) : EvalM Addr := do
+  let redirects := (← get).redirects
+  if redirects.isEmpty then return a
+  return redirects.getD a a
+
 /-- Reusing the address of a lexical variable is observable when comparing
     nested functions. Do not collapse arbitrary equal expressions. -/
 def delay (env : Env) (e : Expr) : EvalM Addr := do
   match e.unloc with
   | .var name =>
     if name != "__curPos" then
-      if let some a := env.lookup name then return a
+      if let some a := env.lookup name then return ← resolveSlot a
   | .int n => return ← ready (← checkedInt e.pos n)
   | .float n => return ← ready (.float n)
   | .str s => return ← ready (.string s)

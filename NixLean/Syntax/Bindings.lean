@@ -2,9 +2,15 @@ import NixLean.Syntax.Symbols
 
 namespace NixLean.Parser
 
+def atKey (p : Pos) (key : Key Expr) (sites : FieldSites := {}) : FieldSites :=
+  if p.source == "<expr>" then sites else
+  match key with
+  | .named name => { sites with named := sites.named.insertIfNew name p }
+  | .dynamic _ => { sites with dynamic := p :: sites.dynamic }
+
 /-- Only fields after the first get an implicit, non-recursive set. -/
 def dotted (p : Pos) (headKey : Key Expr) (rest : List (Key Expr)) (rhs : Expr) : Binding Expr :=
-  let nested := rest.foldr (fun k e => .loc p (.attrs false [.assign k e])) rhs
+  let nested := rest.foldr (fun k e => .loc p (.attrs false [.assign k e] (atKey p k))) rhs
   .assign headKey nested
 
 private def names : Binding Expr → List String
@@ -12,9 +18,9 @@ private def names : Binding Expr → List String
   | .inheritFrom _ xs => xs
   | .assign (.dynamic _) _ => []
 
-private def fields : Binding Expr → Option (List (Binding Expr))
+private def fields : Binding Expr → Option (List (Binding Expr) × FieldSites)
   | .assign (.named _) e => match e.unloc with
-    | .attrs _ bs => some bs
+    | .attrs _ bs sites => some (bs, sites)
     | _ => none
   | _ => none
 
@@ -68,7 +74,7 @@ def mergeBindings (ids : Symbols) (recursive : Bool) (depth : Nat)
   | 0 => throw ⟨"resource", "too many nested attribute definitions", (bs[0]?.map Prod.fst).getD {}⟩
   | d+1 =>
     let mut seen : Std.HashMap String (Pos × Bool) := {}
-    let mut more : Std.HashMap String (List (Pos × List (Binding Expr))) := {}
+    let mut more : Std.HashMap String (List (Pos × List (Binding Expr) × FieldSites)) := {}
     let mut unique := #[]
     for (p, b) in bs do
       let mut merged := false
@@ -86,12 +92,14 @@ def mergeBindings (ids : Symbols) (recursive : Bool) (depth : Nat)
     for b in unique do
       if let .assign (.named x) rhs := b then
         if let some groups := more[x]? then
-          if let .attrs r original := rhs.unloc then
+          if let .attrs r original originalSites := rhs.unloc then
             let mut children := original.toArray.map (rhs.pos, ·)
-            for (p, group) in groups.reverse do
+            let mut sites := originalSites
+            for (p, group, extra) in groups.reverse do
+              sites := ⟨extra.named ∪ sites.named, sites.dynamic ++ extra.dynamic⟩
               for child in group do children := children.push (p, child)
             let nested ← mergeBindings ids r d children
-            result := result.push (.assign (.named x) (.loc rhs.pos (.attrs r nested)))
+            result := result.push (.assign (.named x) (.loc rhs.pos (.attrs r nested sites)))
             continue
       result := result.push b
     return orderBindings ids recursive result.toList

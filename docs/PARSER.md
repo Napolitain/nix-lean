@@ -111,7 +111,7 @@ python3 Tests/SymbolOrder.py --all-pairs
 [The symbol probe](../Tests/SymbolOrder.py) uses the isolated differential
 runner. It checks all 258 preallocated identifiers and their 33,153 pairwise
 orders against Nix 2.35.6 via pattern defaults. It also checks direct let
-aliases except for `__overrides`, whose recursive semantics are unsupported.
+aliases including `__overrides`, which is special only in recursive sets.
 Omitting `--all-pairs` checks adjacent pairs. Both modes also compare 1,460
 `let` and `rec` examples on five names, enumerating acyclic direct aliases
 with one group of two to four inherited names or two disjoint pairs.

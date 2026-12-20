@@ -15,7 +15,7 @@ private def apply (prim : Primitives) (ops : Ops) (p : Pos) (f : Value) (a : Add
     let args := a :: args
     if args.length == arity then return ← prim ops p name args.reverse
     return .prim name arity args
-  | .attrs m =>
+  | .attrs m _ =>
     let some fn := m.get? "__functor" | typeError p "function" f
     let self ← ready f
     appMany ops p (← ops.force p fn) [self, a]
@@ -49,8 +49,10 @@ def eval (ops : Ops) (env : Env) (expr : Expr) : EvalM Value := do
   | .path parts => interpolate ops env parts true
   | .var n => lookup ops p env n
   | .list items => return .list (← items.toArray.mapM (delay env))
-  | .attrs r bs => return .attrs (← bindings ops p env r bs)
-  | .letIn bs body => ops.eval (env.extend (← bindings ops p env true bs)) body
+  | .attrs r bs sites =>
+    let (fields, positions) ← bindings ops p env r bs (some sites)
+    return .attrs fields positions
+  | .letIn bs body => ops.eval (env.extend (← bindings ops p env true bs none).1) body
   | .lambda param body => return .closure param body env
   | .app fn arg => ops.apply p (← ops.eval env fn) (← delay env arg)
   | .select base keys alt => select ops p env base keys alt false

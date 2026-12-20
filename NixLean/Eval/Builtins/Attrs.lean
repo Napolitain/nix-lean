@@ -19,10 +19,14 @@ def attrNames (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   return .list (← names.mapM fun k => ready (.string k))
 
 def removeAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
-  let mut attrs ← attrsArg ops p a
+  let (start, sources) ← fieldsWithSites p (← ops.force p a)
+  let mut attrs := start
+  let mut sites := sources
   for k in ← listArg ops p b do
-    attrs := attrs.erase (← asName p (← ops.force p k))
-  return .attrs attrs
+    let key ← asName p (← ops.force p k)
+    attrs := attrs.erase key
+    sites := sites.erase key
+  return .attrs attrs sites
 
 def mapAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let mut out : Attrs := {}
@@ -44,6 +48,7 @@ def functionArgs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   match f with
   | .closure (.pattern fields _ _) _ _ =>
     for (name, alt) in fields do m := m.insert name (← ready (.bool alt.isSome))
+  | .prim "derivation" _ [] => m := m.insert "outputs" (← ready (.bool true))
   | .closure .. | .prim .. => pure ()
   | _ => typeError p "function" f
   return .attrs m

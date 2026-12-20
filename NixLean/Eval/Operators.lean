@@ -27,7 +27,7 @@ def equal (ops : Ops) (p : Pos) (x y : Value) : EvalM Bool := do
     for a in xs, b in ys do
       unless ← nestedEqual ops p a b do return false
     return true
-  | .attrs m, .attrs n =>
+  | .attrs m _, .attrs n _ =>
     if ← isDerivation ops p m then
       if ← isDerivation ops p n then
         if let some a := m.get? "outPath" then
@@ -136,9 +136,9 @@ def binary (ops : Ops) (p : Pos) (env : Env) (op : BinOp) (a b : Expr) : EvalM V
     if (op == .or && x) || (op == .impl && !x) then return .bool true
     return .bool (← asBool b.pos (← ops.eval env b))
   | .update =>
-    let y ← asAttrs b.pos (← ops.eval env b)
-    let x ← asAttrs a.pos (← ops.eval env a)
-    return .attrs (updateAttrs x y)
+    let (y, sy) ← fieldsWithSites b.pos (← ops.eval env b)
+    let (x, sx) ← fieldsWithSites a.pos (← ops.eval env a)
+    return .attrs (updateAttrs x y) (updateSites sx y sy)
   | .concat =>
     -- Nix evaluates both list spines before checking either operand's type.
     let lhs ← ops.eval env a

@@ -33,10 +33,7 @@ def probe(engines, pairs):
     # address only if a already has a lower symbol number.
     cases = []
     for a, b in pairs:
-        # Recursive __overrides has separate upstream semantics outside
-        # our subset. The pattern probe still tests its symbol position.
-        if "__overrides" not in (a, b):
-            cases.append(f"(let {b} = {a}; {a} = x: x; in [{a}] == [{b}])")
+        cases.append(f"(let {b} = {a}; {a} = x: x; in [{a}] == [{b}])")
         cases.append(f"(let touch = {{ {b} = 0; }}; in "
                      f"({{ {b} ? {a}, {a} }}: [{a}] == [{b}]) {{ {a} = x: x; }})")
     expr = "[ " + " ".join(cases) + " ]"

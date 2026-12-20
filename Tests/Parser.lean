@@ -74,19 +74,19 @@ private def shapeTests : IO Unit := do
     | .list [_, _, .loc _ (.app _ _)] => true
     | _ => false
   expectTree "{ a.b = 1; a.c = 2; }" fun e => match e with
-    | .attrs false [.assign (.named "a") (.loc _ (.attrs false [_, _]))] => true
+    | .attrs false [.assign (.named "a") (.loc _ (.attrs false [_, _] _))] _ => true
     | _ => false
   expectTree "{ a = rec { b = c; }; a.c = 42; }" fun e => match e with
-    | .attrs false [.assign (.named "a") (.loc _ (.attrs true [_, _]))] => true
+    | .attrs false [.assign (.named "a") (.loc _ (.attrs true [_, _] _))] _ => true
     | _ => false
   expectTree "{ a.b = 1; a = rec { c = b; }; }" fun e => match e with
-    | .attrs false [.assign (.named "a") (.loc _ (.attrs false [_, _]))] => true
+    | .attrs false [.assign (.named "a") (.loc _ (.attrs false [_, _] _))] _ => true
     | _ => false
   expectTree "{ inherit a; inherit (x) b c; }" fun e => match e with
-    | .attrs false [.inheritName "a", .inheritFrom _ ["b", "c"]] => true
+    | .attrs false [.inheritName "a", .inheritFrom _ ["b", "c"]] _ => true
     | _ => false
   expectTree "{ ${\"key\"} = 1; ${expr} = 2; }" fun e => match e with
-    | .attrs false [.assign (.named "key") _, .assign (.dynamic _) _] => true
+    | .attrs false [.assign (.named "key") _, .assign (.dynamic _) _] _ => true
     | _ => false
   expectTree "0009223372036854775807" fun e => match e with
     | .int 9223372036854775807 => true
@@ -125,11 +125,11 @@ private def orderingTests : IO Unit := do
     | _ => false
   expectTree "rec { ${b} = 1; z = x; ${a} = 2; x = 0; }" fun e => match e with
     | .attrs true [.assign (.named "x") _, .assign (.named "z") _,
-        .assign (.dynamic (.loc _ (.var "b"))) _, .assign (.dynamic (.loc _ (.var "a"))) _] => true
+        .assign (.dynamic (.loc _ (.var "b"))) _, .assign (.dynamic (.loc _ (.var "a"))) _] _ => true
     | _ => false
   expectTree "{ a = rec { z = x; }; a.x = k: k; }" fun e => match e with
     | .attrs false [.assign _ (.loc _ (.attrs true
-        [.assign (.named "x") _, .assign (.named "z") _]))] => true
+        [.assign (.named "x") _, .assign (.named "z") _] _))] _ => true
     | _ => false
 
 def main : IO Unit := do

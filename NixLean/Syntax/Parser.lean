@@ -111,13 +111,14 @@ private def attrPath (sub : P Expr) : P (List (Key Expr)) := do
   return (← key sub) :: (← keyTail sub)
 
 private def bindings (sub : P Expr) (closing : String) (recursive : Bool) :
-    P (List (Binding Expr)) := do
+    P (List (Binding Expr) × FieldSites) := do
+  let mut sites : FieldSites := {}
   let mut bs : Array (Pos × Binding Expr) := #[]
   for _ in [:(← remaining)] do
     if ← eat closing then
       match mergeBindings (← get).symbols recursive 512 bs with
       | .error e => throw e
-      | .ok result => return result
+      | .ok result => return (result, { sites with dynamic := sites.dynamic.reverse })
     let p := (← peek).pos
     if ← eat "inherit" then
       let src ← if ← eat "(" then do
@@ -131,12 +132,14 @@ private def bindings (sub : P Expr) (closing : String) (recursive : Bool) :
         let here := (← peek).pos
         let .named x ← key sub
           | throw ⟨"syntax", "dynamic attributes not allowed in inherit", here⟩
+        sites := atKey here (.named x) sites
         if src.isSome then names := names.push x
         else bs := bs.push (here, .inheritName x)
       if let some e := src then
         bs := bs.push (p, .inheritFrom e names.toList)
     else
       let headKey ← key sub
+      sites := atKey p headKey sites
       if closing == "in" then
         if let .dynamic _ := headKey then
           throw ⟨"syntax", "dynamic attributes not allowed in let", p⟩
@@ -222,10 +225,13 @@ private def atom (sub selected : P Expr) : P Expr := do
       if ← eat "]" then return .loc p (.list items.toList)
       items := items.push (← selected)
     expectError "']'"
-  | .symbol "{" => return .loc p (.attrs false (← bindings sub "}" false))
+  | .symbol "{" =>
+    let (bs, sites) ← bindings sub "}" false
+    return .loc p (.attrs false bs sites)
   | .symbol "rec" | .symbol "let" =>
     expect "{"
-    let set := Expr.loc p (.attrs true (← bindings sub "}" true))
+    let (bs, sites) ← bindings sub "}" true
+    let set := Expr.loc p (.attrs true bs sites)
     if t.kind == .symbol "let" then return .loc p (.select set [.named "body"] none)
     return set
   | _ => expectError "an expression"
@@ -346,7 +352,7 @@ private def expression : Nat → P Expr
     | .symbol "let" =>
       if (← peek 1).kind != .symbol "{" then
         advance
-        let bs ← bindings sub "in" true
+        let (bs, _) ← bindings sub "in" true
         return .loc t.pos (.letIn bs (← sub))
     | .symbol "if" =>
       advance

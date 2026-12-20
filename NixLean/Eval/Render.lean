@@ -9,7 +9,7 @@ def coerce (ops : Ops) (p : Pos) (more copyToStore : Bool) (v : Value) : EvalM N
   | .path path =>
     if copyToStore then failAt p "unsupported" "coercing a path here requires a Nix store copy"
     return .plain path
-  | .attrs m =>
+  | .attrs m _ =>
     if let some a := m.get? "__toString" then
       let result ← ops.apply p (← ops.force p a) (← ready v)
       return ← ops.coerce p more copyToStore result
@@ -89,7 +89,7 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
     let content := NixString.join (if json then "," else " ") parts
     return { content with text := if json then "[" ++ content.text ++ "]"
       else "[ " ++ content.text ++ " ]" }
-  | .attrs m =>
+  | .attrs m _ =>
     if json then
       if m.contains "__toString" then
         let s ← ops.coerce p false false v

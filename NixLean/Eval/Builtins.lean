@@ -2,6 +2,8 @@ import NixLean.Eval.Interpreter
 import NixLean.Eval.Files
 import NixLean.Eval.Builtins.Strings
 import NixLean.Eval.Builtins.Json
+import NixLean.Eval.Builtins.Regex
+import NixLean.Eval.Builtins.Derivation
 import NixLean.Eval.Builtins.Versions
 
 namespace NixLean.Runtime
@@ -33,6 +35,7 @@ def builtins : Primitives := fun ops p name args => do
   | "bitAnd", [a,b] => bitwise ops p .and a b
   | "bitOr", [a,b] => bitwise ops p .or a b
   | "bitXor", [a,b] => bitwise ops p .xor a b
+  | "derivation", [a] => derivation ops p a
   | "genericClosure", [a] => genericClosure ops p a
   | "zipAttrsWith", [a,b] => zipAttrsWith ops p a b
   | "getEnv", [a] =>
@@ -84,13 +87,18 @@ def builtins : Primitives := fun ops p name args => do
     let m ← attrsArg ops p b
     if name == "hasAttr" then return .bool (m.contains key)
     ops.force p (← requireField p m key)
+  | "unsafeGetAttrPos", [a,b] =>
+    let key ← asName p (← ops.force p a)
+    let (_, sites) ← fieldsWithSites p (← ops.force p b)
+    if let some origin := sites.get? key then return ← positionValue origin
+    return .null
   | "removeAttrs", [a,b] => removeAttrs ops p a b
   | "mapAttrs", [a,b] => mapAttrs ops p a b
   | "catAttrs", [a,b] => catAttrs ops p a b
   | "intersectAttrs", [a,b] =>
     let left ← attrsArg ops p a
-    let right ← attrsArg ops p b
-    return .attrs (right.filter fun k _ => left.contains k)
+    let (right, sites) ← fieldsWithSites p (← ops.force p b)
+    return .attrs (right.filter fun k _ => left.contains k) (sites.filter fun k _ => left.contains k)
   | "functionArgs", [a] => functionArgs ops p a
   | "isAttrs", [a] | "isList", [a] | "isString", [a] | "isFunction", [a] | "isInt", [a]
   | "isBool", [a] | "isNull", [a] | "isFloat", [a] | "isPath", [a] =>
@@ -108,6 +116,8 @@ def builtins : Primitives := fun ops p name args => do
       | _ => .div
     arithmetic p op (← ops.force p a) (← ops.force p b)
   | "lessThan", [a,b] => return .bool (← ops.less p (← ops.force p a) (← ops.force p b))
+  | "match", [a,b] => regexMatch ops p a b
+  | "split", [a,b] => regexSplit ops p a b
   | "fromJSON", [a] => JsonInput.fromJSON p (← stringArg ops p a).text
   | "stringLength", [a] => stringLen ops p a
   | "substring", [a,b,c] => substring ops p a b c

@@ -30,9 +30,9 @@ seed, timeout, per-suite counts and observed discrepancies.
 | [Core](../Tests/corpus.jsonl) | 256 | Frozen before the first NixLean comparison. Includes 184 JSON results and 72 classified errors. |
 | [Extended](../Tests/corpus.extended.jsonl) | 165 | Builtin coverage, strictness, error propagation, context-free strings, Unicode and file operations. Includes 113 JSON results and 52 classified errors. |
 | [Regressions](../Tests/corpus.regressions.jsonl) | 46 | Nested function identity, symbol ordering, trace effects, demand order, JSON escaping and numeric boundaries. |
-| [Primitives](../Tests/corpus.primitives.jsonl) | 160 | Version parsing and comparison, signed bitwise operations, genericClosure, zipAttrsWith, pure getEnv, file metadata, scoped imports and lookup paths. Includes 106 values and 54 errors. |
-| [nixpkgs](../Tests/corpus.nixpkgs.jsonl) | 13 | Calls through the unmodified `import ./lib` entry point of the locked source. |
-| [Unsupported](../Tests/corpus.unsupported.jsonl) | 10 | Separate NixLean-only checks for exit 2 with a located unsupported diagnostic. Excluded from all compatibility counts. |
+| [Primitives](../Tests/corpus.primitives.jsonl) | 199 | Version parsing and comparison, signed bitwise operations, genericClosure, zipAttrsWith, pure getEnv, file metadata, scoped imports, lookup paths, regex, lazy derivation metadata, attribute positions and recursive overrides. Includes 135 values and 64 errors. |
+| [nixpkgs](../Tests/corpus.nixpkgs.jsonl) | 16 | 13 library expressions, including a module fixed point, plus GNU Hello metadata for three targets via the locked top-level package entry. |
+| [Unsupported](../Tests/corpus.unsupported.jsonl) | 11 | Separate NixLean-only checks for exit 2 with a located unsupported diagnostic. Excluded from all compatibility counts. |
 
 Each frozen record contains the original expression and a recorded
 observation from the pinned evaluator. On every run the live oracle must
