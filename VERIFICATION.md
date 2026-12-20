@@ -1,0 +1,89 @@
+# Verification matrix
+
+The strongest result applies to a first-order scalar subset of Nix. The
+native interpreter accepts a wider language. Its heap, forcing operation,
+lexical lookup and selected complete evaluations have separate proofs.
+**There is no proof that all programs in the interpreter agree with Nix.**
+The [semantics](SEMANTICS.md) define the observations. The
+[trust boundary](TRUSTED_COMPUTING_BASE.md) explains what remains assumed.
+
+## Check the evidence
+
+```sh
+nix develop
+lake build
+python3 scripts/audit.py
+bash scripts/check.sh
+```
+
+The [audit script](scripts/audit.py) builds every module in
+[NixLean/Proofs](NixLean/Proofs), checks Lean sources for forbidden proof
+mechanisms, and runs each `Tests/*Audit.lean` file with warnings as errors.
+The current nine files request **170 dependency reports** via
+`#print axioms`. Each report must appear and list only a subset of
+`propext`, `Quot.sound` and `Classical.choice`. The count includes example
+witnesses and helper lemmas. It measures audit coverage, never the number
+of language features verified. Closed reduction checks use
+`decide +kernel`. Native decision procedures supply no proof evidence.
+The CI package check runs this audit independently of the Nix oracle.
+
+## What the central theorem says
+
+From [Surface.lean](NixLean/Proofs/Surface.lean), in the pipeline namespace
+
+```lean
+theorem surface_correct {e : Expr} {t : Term} (h : lower e = .ok t)
+    (opts : Optimizations) (out : Outcome) :
+    Surface.Observes e [] {} [] out ↔ VM.execute (compileWith t opts) = out
+```
+
+This quantifies over every accepted expression, observation and combination
+of passes. The biconditional gives both directions, including failures.
+[Surface.Observes](NixLean/Semantics/Surface.lean) describes simultaneous
+bindings by equations, a lexical application by binding its argument, and
+short circuiting by Boolean observations. The compiler schedules acyclic
+groups and emits stack operations. Both use a shared scalar domain,
+primitive semantics and named lookup. Errors include the modeled category,
+position and message.
+
+Acceptance is substantive. [Kernel-checked witnesses](Tests/CompilerAudit.lean)
+include a conditional with an unused throw and a lexical application. The
+[review](docs/REVIEW.md) constructs a cyclic counterexample to extending
+the equations to arbitrary recursive programs, and shows that lowering
+rejects it. The theorem concerns mathematical VM execution. The guarded
+API also needs the [static limits](NixLean/Proofs/Limits.lean). Resource
+results can differ across optimizer settings when code sizes differ.
+
+## Coverage by property
+
+**Proved** means a Lean kernel-checked statement under the listed
+conditions. **Tested** means executable examples or differential evidence.
+**Assumed** means the claim relies on an external contract. **Open**
+identifies work with no such proof, including unsupported features.
+
+| Property | Proved scope and principal evidence | Boundary |
+|---|---|---|
+| Compiler preservation | [Scheduling](NixLean/Proofs/Bindings.lean), [emission](NixLean/Proofs/Compiler.lean), [lowering](NixLean/Proofs/Surface.lean) and [limits](NixLean/Proofs/Limits.lean). Named environments, arbitrary continuations, delayed slots, branches, immediate lambda calls and errors | Tested against upstream on [eligible expressions](docs/DIFFERENTIAL.md). General recursive groups and first-class function values are outside the VM |
+| VM safety | [`bytecode_safe`](docs/BYTECODE-SAFETY.md) excludes structural faults on every compiled term. Success leaves exactly one result, and a block preserves its caller's stack. This holds even when an intentional error looks identical to a machine fault | The proof concerns structured bytecode. Native memory and stack availability are assumed |
+| Optimization | [`optimize_correct`](NixLean/Proofs/Optimization.lean) for folding and pruning, individually and together, for every term and environment. [Global frame reuse](NixLean/Eval/Catalogue.lean) and [sparse intersection](NixLean/Proofs/Intersection.lean) have separate results | Costs are measured. No general theorem about eliminating thunks, comparing function identities or moving effects |
+| Executable interpreter vs VM | [`run_checked`](docs/INTERPRETER-PROOF.md) equates actual interpreter JSON or a full diagnostic with the checked pipeline for certified integer arithmetic, comparisons and control flow, with sufficient cells, steps and depth. `certify_complete` covers the certificate checker | The fragment is narrower than VM acceptance. The CLI's argument handling and byte I/O are tested |
+| Lexical scope and closures | [Nearest slot, shadowing, captured frames and argument forwarding](docs/LEXICAL.md). `shared_argument` compares both engines for `(x: x + x) E` with a nonliteral certified integer argument, normal globals, no redirects and sufficient resources | Dynamic `with` lookup, pattern defaults, aliasing in general recursive groups and higher-order equality are tested |
+| Lazy evaluation and recursion | [`run_iff`, `diverges_iff` and `prefix_shares`](NixLean/Proofs/Lazy.lean) for an [independent lazy calculus](NixLean/Semantics/Lazy.lean). [Examples](NixLean/Proofs/LazyExamples.lean) distinguish reentry, ignored arguments, successful and failing memoization, and divergence | A simulation of the entire reference interpreter by that calculus is open. One exhausted budget cannot establish divergence |
+| Real heap and forcing | [Heap stability](NixLean/Proofs/Heap.lean), [`force_once` and `force_retry`](NixLean/Proofs/Force.lean) and [actual execution examples](NixLean/Proofs/ForceExamples.lean). A returned non-resource outcome with a live active slot persists through legal heap changes | Requires that recursive jobs preserve the live slot and later changes satisfy `Heap.History`. Proving this for every interpreter operation is open |
+| String contexts | [Append and join](NixLean/Proofs/Context.lean) preserve exactly the union of dependency memberships. [Dependency conversions](NixLean/Proofs/Dependencies.lean) characterize discarding and adding outputs | [Read-only transformations](docs/CONTEXTS.md) are tested. Store existence, realization and copy semantics are open |
+| Attributes | Right-biased [lookup and source positions](NixLean/Proofs/Context.lean) and [fast vs scanning intersection](NixLean/Proofs/Intersection.lean) for every key | Demanding fields, dynamic names, `__overrides`, order and pointer-sensitive equality are tested |
+| Arithmetic | [Checked bounds](NixLean/Proofs/Scalar.lean), [interpreter arithmetic and division](NixLean/Proofs/InterpreterArithmetic.lean), [bitwise operations](Tests/VersionsAudit.lean) | Mixed and floating-point arithmetic, decimal conversion and JSON rendering are tested |
+| Parsing and lexing | [Integer scan, literal round trip and token-level `a + b * c` precedence](NixLean/Proofs/Integer.lean), [symbol table validity and projection](NixLean/Proofs/Symbols.lean). `parsed_correct` composes successful parsing and lowering | General syntax recognition and pretty-print round trip remain open. The [parser sweep](docs/PARSER.md) measures acceptance only |
+| Incremental reuse | [Cache](docs/CACHE.md) validity and refresh agree with fresh scalar evaluation including absent inputs and errors. The key fixes the exact term, and callers supply current materialized inputs | Experimental in-memory API. No persistence or reuse of filesystem, configuration or derivation observations |
+| Host effects and diagnostics | Modeled scalar diagnostics are preserved by compilation | Trace order, locations, error categories, exit codes, imports and file restrictions are tested. OS behavior and stable reads are assumed. Exact upstream formatting is open |
+
+## Maintaining the boundary
+
+Changing a builtin, guard, binding representation or primitive can affect
+more than its result. Check the first error, whether an unused argument
+executes, whether a failure is shared, and whether a context or source
+position is lost. For additions to the verified fragment, give acceptance
+and rejection witnesses, extend the independent observation relation first,
+and audit the new theorem dependencies. Keep [compatibility results](COMPATIBILITY.md)
+separate so that agreement with a finite oracle corpus cannot be mistaken
+for a proof.

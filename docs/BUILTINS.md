@@ -88,7 +88,7 @@ dependency. Use `--binary PATH` to select another NixLean executable.
 * The checker observes `builtins.attrNames builtins`, checks both names for
   every registered value or function and checks the types of partial
   applications up to the declared arity.
-* It executes 208 distinct linked examples. For each of the 89 available
+* It executes 215 distinct linked examples. For each of the 92 available
   entries it also swaps the first example's selected reference between
   its namespace and lexical spelling. A trace marker must appear when the
   replacement is forced. The original observation and ordered traces must

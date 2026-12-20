@@ -5,6 +5,12 @@ The central result covers the finite scalar language accepted by
 semantic guarantee for that domain. A claim of general Nix compatibility,
 or of verified execution of the wider interpreter, would exceed the proof.
 
+This review focuses on the compiler theorem. Three additional results now
+connect a [certified arithmetic and control-flow fragment](INTERPRETER-PROOF.md)
+to the actual interpreter, account for [closure capture and a shared argument](LEXICAL.md),
+and rule out [structural bytecode faults](BYTECODE-SAFETY.md). Each has
+its own domain and preconditions.
+
 ## What the proof establishes
 
 * [`surface_correct`](../NixLean/Proofs/Surface.lean) quantifies over every
@@ -49,7 +55,7 @@ a semantics for recursive Nix programs.
 
 The guard also rejects useful programs such as `let x = x; in 42` and
 `if true then 42 else []`. Both yield 42 in the interpreter and upstream.
-In contrast, `if true then 42 else throw false` belongs to the scalar
+The expression `if true then 42 else throw false` belongs to the scalar
 fragment and yields 42 on all three engines. The unused type error cannot
 escape.
 

@@ -2,8 +2,9 @@
 
 The oracle is **Nix 2.35.6** from the nixpkgs revision in [flake.lock](../flake.lock).
 It takes precedence over examples in prose and other implementations.
-Get the exact sources with `nix build --out-link .work/nix-src .#nix-source`
-when the flake package is available. The [2.35 manual](https://nix.dev/manual/nix/2.35/language/)
+Run `mkdir -p .work`, then `nix build --out-link .work/nix-src .#nix-source`
+and `nix build --out-link .work/lix-src .#lix-source` to obtain the exact
+sources. The [2.35 manual](https://nix.dev/manual/nix/2.35/language/)
 is a useful guide to that release series. The [stable manual](https://nix.dev/manual/nix/stable/language/)
 can change independently.
 
@@ -40,6 +41,10 @@ can change independently.
   suggests separating static nesting from runtime capture. Its
   [performance notes](https://snix.dev/docs/components/eval/known-optimisation-potential/)
   flag capture costs and opportunities to avoid needless allocation.
+  We pinned the [VM implementation](https://git.snix.dev/snix/snix/src/commit/a05e4a25ebd76e6995d4fe43f204157c63e114f4/snix/eval/src/vm/mod.rs)
+  at `a05e4a25` for the CLI comparison. The [fixture sweep](DIFFERENTIAL.md#optional-upstream-fixture-sweep)
+  separates Snix's own cases from those based on Nix 2.3.16, and uses
+  today's pinned Nix oracle to evaluate both sets.
 * The [Lean reference](https://lean-lang.org/doc/reference/latest/) covers
   kernel checking, compilation and reference counting. Verify details with
   the pinned compiler. Passing a whole old heap across a write can lose
