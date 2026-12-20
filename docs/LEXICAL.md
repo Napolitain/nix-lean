@@ -21,17 +21,16 @@ denotation to the VM at three levels.
   It starts in the empty environment. The separate `checked_compile_correct`
   theorem handles the static instruction and nesting limits.
 
-These statements are adequate for scalar outcome preservation. Their
-scope is important. The compiler theorem says nothing about arbitrary
-corrupted bytecode, and the emission theorem requires slots encoded from
-a source environment. Scalar primitives are shared with the VM. The
-independent [interpreter comparison](INTERPRETER-PROOF.md) checks the
-integer cases. Outcome equality does not prove a bound on physical
-allocations, VM thunk memoization, or preservation of pointer identity
-across higher-order values. In particular a scalar failure can carry any
-diagnostic. Proving that generated code never visits an internal error
-path would require a structural or execution-trace invariant in addition
-to matching the final diagnostic.
+The [structural safety proof](BYTECODE-SAFETY.md) shows that the encoding
+premise covers every slot array of the correct length. It independently
+excludes missing slots, operand underflow and invalid producer or final
+result heights for generated code. This matters because a scalar failure
+can carry any diagnostic, including one identical to a VM error.
+
+Scalar primitives are shared with the VM. The independent
+[interpreter comparison](INTERPRETER-PROOF.md) checks the integer cases.
+Physical allocation bounds, VM thunk memoization and pointer identity
+across higher-order values remain outside these results.
 
 ## Lexical scope
 
