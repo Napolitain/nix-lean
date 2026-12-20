@@ -5,11 +5,12 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 from differential import read_cases
 from nix_oracle import (
-    Engine, FIXTURES, NIX_VERSION, ROOT, normalized, observe, run, sandbox, snapshot, unique_keys,
+    Engine, FIXTURES, NIX_VERSION, Process, ROOT, normalized, observe, run, sandbox, snapshot, unique_keys,
 )
 
 # Keep the initial user-requested set independent of the evolving catalogue.
@@ -120,7 +121,12 @@ class Native:
 
     def eval(self, expr, impure=False):
         command = [self.binary, "eval", "--engine", "interpreter", "--json", "--expr", expr]
-        proc = run(command, FIXTURES, 5)
+        # The offline package check runs fixed repository inputs inside
+        # Nix's build sandbox. It cannot invoke Darwin's host process monitor.
+        # The --oracle and fuzzing paths always use the isolated Engine.
+        child = subprocess.run(command, cwd=FIXTURES, stdin=subprocess.DEVNULL,
+                               capture_output=True, text=True, timeout=10)
+        proc = Process(child.returncode, child.stdout, child.stderr)
         return observe(proc, False), proc
 
 
