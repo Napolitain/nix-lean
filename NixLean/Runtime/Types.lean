@@ -83,6 +83,7 @@ structure Config where
   files : Files
   maxSteps : Nat := 2000000
   maxCells : Nat := 1000000
+  cacheGlobals : Bool := true
 
 structure Machine where
   config : Config

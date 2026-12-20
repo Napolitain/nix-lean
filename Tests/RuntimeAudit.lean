@@ -1,3 +1,4 @@
+import NixLean.Eval.Catalogue
 import NixLean.Proofs.Context
 import NixLean.Proofs.LazyExamples
 
@@ -5,6 +6,7 @@ open NixLean
 
 #print axioms NixString.append_dependencies
 #print axioms NixString.join_dependencies
+#print axioms Runtime.globalsFor_eq
 #print axioms Runtime.update_lookup
 #print axioms Runtime.lookup_extended
 #print axioms Runtime.lookup_shadowed
@@ -22,6 +24,9 @@ open NixLean
 #print axioms Lazy.run_iff
 #print axioms Lazy.diverges_iff
 #print axioms Lazy.Evaluates.history
+#print axioms Lazy.Steps.stable
+#print axioms Lazy.prefix_shares
+#print axioms Lazy.Evaluates.finishes
 #print axioms Lazy.run_shares
 #print axioms Lazy.ignores_argument
 #print axioms Lazy.self_reference

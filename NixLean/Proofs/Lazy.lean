@@ -214,16 +214,60 @@ private theorem Step.good {s u : State} (step : Step s u) (ok : Good s.heap s.st
     exact ok.write _ (Array.getElem?_eq_some_iff.mp running).choose (.evaluated _) trivial
   | _ => exact ok
 
-private theorem Evaluates.good {s u : State} {n} (evaluation : Evaluates s n u)
-    (ok : Good s.heap s.starts) : Good u.heap u.starts := by
+theorem Steps.stable {s u : State} (steps : Steps s u) {a : Heap.Addr} {r : Result}
+    (stored : s.heap[a]? = some (.evaluated r)) : u.heap[a]? = some (.evaluated r) := by
+  induction steps with
+  | refl => exact stored
+  | next _ step ih => exact step.history.stable ih
+
+private def Covered (s : State) : Prop :=
+  ∀ a, s.heap[a]? = some .evaluating → Frame.update a ∈ s.stack
+
+private theorem Step.covered {s u : State} (step : Step s u) (updates : Covered s) : Covered u := by
+  cases step <;> simp only [Covered, List.mem_cons, Heap.write, Array.getElem?_setIfInBounds,
+    Array.getElem?_push] at updates ⊢
+  all_goals
+    intro a ha
+    try split at ha
+  all_goals
+    first
+    | exact updates a ha
+    | exact Or.inr (updates a ha)
+    | simpa using updates a ha
+    | contradiction
+    | simp_all
+  all_goals
+    rcases updates a ha with same | below
+    · subst a; contradiction
+    · exact below
+
+/-- This covers prefixes of divergent executions as well as terminating ones.
+    Every start has either a pending update or a durable result. -/
+theorem prefix_shares {e : Term} {u : State} (steps : Steps (initial e) u) :
+    u.starts.Nodup ∧ ∀ a ∈ u.starts,
+      (u.heap[a]? = some .evaluating ∧ Frame.update a ∈ u.stack) ∨
+      ∃ r, u.heap[a]? = some (.evaluated r) := by
+  have inv : Good u.heap u.starts ∧ Covered u := by
+    induction steps with
+    | refl => simp [initial, Covered]; exact ⟨by simp, by simp⟩
+    | next _ step ih => exact ⟨step.good ih.1, step.covered ih.2⟩
+  refine ⟨inv.1.unique, fun a mem => ?_⟩
+  obtain ⟨cell, here, active⟩ := inv.1.accounted a mem
+  cases cell with
+  | evaluating => exact .inl ⟨here, inv.2 a here⟩
+  | evaluated r => exact .inr ⟨r, here⟩
+  | _ => contradiction
+
+theorem Evaluates.finishes {s u v : State} {n} (evaluation : Evaluates s n u)
+    (prior : Steps v s) : Steps v u ∧ u.stack = [] := by
   induction evaluation with
-  | done => exact ok
-  | step first _ ih => exact ih (first.good ok)
+  | done => exact ⟨prior, rfl⟩
+  | step first _ ih => exact ih (.next prior first)
 
 theorem run_shares {e : Term} {fuel : Nat} {u : State} (result : run fuel (initial e) = some u) :
-    u.starts.Nodup ∧ Heap.History #[] u.heap := by
+    u.starts.Nodup ∧ ∀ a ∈ u.starts, ∃ r, u.heap[a]? = some (.evaluated r) := by
   obtain ⟨_, _, execution⟩ := run_sound result
-  have start : Good (initial e).heap (initial e).starts := ⟨by simp [initial], by simp [initial]⟩
-  exact ⟨(execution.good start).unique, execution.history⟩
+  obtain ⟨steps, empty⟩ := execution.finishes (.refl _)
+  simpa [empty] using prefix_shares steps
 
 end NixLean.Lazy

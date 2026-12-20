@@ -66,7 +66,11 @@ private def execute (o : Options) : IO UInt32 := do
             if o.output == .nix then result := result.replace "${" "\\${"
     counters := [("fold", Lean.toJson o.fold), ("prune", Lean.toJson o.prune)]
   else
-    let config : Config := { files := hostFiles root.toString, maxSteps := o.fuel, maxCells := o.cells }
+    let config : Config := {
+      files := hostFiles root.toString
+      maxSteps := o.fuel
+      maxCells := o.cells
+      cacheGlobals := o.cacheGlobals }
     for _ in [:o.repeatCount] do
       let (out, stats, size) ← run builtins config dir expr o.output o.depth
       match out with
@@ -76,7 +80,7 @@ private def execute (o : Options) : IO UInt32 := do
         counters := [("expressions", Lean.toJson stats.expressions), ("forced", Lean.toJson stats.forced),
           ("readyReads", Lean.toJson stats.hits), ("applications", Lean.toJson stats.applications),
           ("cells", Lean.toJson size), ("imports", Lean.toJson stats.imports),
-          ("importHits", Lean.toJson stats.importHits)]
+          ("importHits", Lean.toJson stats.importHits), ("globalsCache", Lean.toJson o.cacheGlobals)]
   let done ← IO.monoNanosNow
   unless o.quiet do
     if o.output == .raw then IO.print result else IO.println result

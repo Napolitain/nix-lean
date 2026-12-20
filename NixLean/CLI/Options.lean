@@ -10,6 +10,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  nixlean compile --dump-bytecode PATH\n\n" ++
   "  --engine interpreter|vm   choose the evaluator (default interpreter)\n" ++
   "  --no-opt | --no-fold | --no-prune   disable VM optimizations\n" ++
+  "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  --root DIR                read root (default source directory)\n" ++
   "  --stats                   write a JSON timing record to stderr\n" ++
   "  --repeat N                reuse parsed input, run N fresh evaluations\n" ++
@@ -32,6 +33,7 @@ structure Options where
   cells : Nat := 1000000
   fold : Bool := true
   prune : Bool := true
+  cacheGlobals : Bool := true
 
 private def requireNat (flag arg : String) : Except String Nat := do
   let some n := arg.toNat? | throw s!"{flag} expects a nonnegative integer"
@@ -46,6 +48,10 @@ private def flags (o : Options) : List String → Except String Options
     if o.dump && o.command != "compile" then throw "--dump-bytecode requires compile"
     if o.engine != "vm" && o.command == "eval" && (!o.fold || !o.prune) then
       throw "optimization switches require --engine vm"
+    if !o.cacheGlobals && (o.engine != "interpreter" || o.command != "eval") then
+      throw "--no-globals-cache requires the interpreter"
+    if o.command != "eval" && o.repeatCount != 1 then throw "--repeat requires eval"
+    if o.command != "eval" && o.output != .nix then throw "--raw and --json require eval"
     return o
   | "--expr" :: s :: xs => do
     if o.input.isSome then throw "duplicate expression"
@@ -58,6 +64,7 @@ private def flags (o : Options) : List String → Except String Options
   | "--stats" :: xs => flags { o with stats := true } xs
   | "--quiet" :: xs => flags { o with quiet := true } xs
   | "--dump-bytecode" :: xs => flags { o with dump := true } xs
+  | "--no-globals-cache" :: xs => flags { o with cacheGlobals := false } xs
   | "--no-opt" :: xs => flags { o with fold := false, prune := false } xs
   | "--no-fold" :: xs => flags { o with fold := false } xs
   | "--no-prune" :: xs => flags { o with prune := false } xs

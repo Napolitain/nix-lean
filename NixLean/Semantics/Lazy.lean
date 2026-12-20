@@ -96,6 +96,12 @@ inductive Step : State → State → Prop where
   | pass (uncaught : r ≠ .error .thrown) :
       Step ⟨.ret r, h, .handler y ρ :: k, t⟩ ⟨.ret r, h, k, t⟩
 
+/-- A finite execution can end at any control point, including a demand
+    in the middle of evaluating a recursive binding. -/
+inductive Steps : State → State → Prop
+  | refl (s) : Steps s s
+  | next (past : Steps s m) (step : Step m u) : Steps s u
+
 inductive Evaluates : State → Nat → State → Prop
   | done : Evaluates ⟨.ret r, h, [], t⟩ 0 ⟨.ret r, h, [], t⟩
   | step (first : Step s s') (rest : Evaluates s' n final) : Evaluates s (n+1) final
