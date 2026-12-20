@@ -158,6 +158,13 @@ def run(command, cwd, timeout):
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 CATEGORIES = [
     ("regex", r"^invalid regular expression"),
+    ("context", r"^context key .* is not a store path$|"
+                r"^tried to add (?:all-outputs|derivation output) context of .*|"
+                r"^context of string (?s:.*) must have exactly one element|"
+                r"^path .* is not a derivation$|"
+                r"^`adddrvoutputdependencies` can only act on derivations"),
+    ("type", r"^the string (?s:.*) is not allowed to refer to a store path|"
+             r"^a string that refers to a store path cannot be appended to a path"),
     ("unsupported", r"shadowing symbol .* used in internal expressions is not allowed"),
     ("serialization", r"cannot convert .* to json|json\.exception|cannot seriali[sz]e|"
                       r"unsigned json number .* outside of nix integer range|"
@@ -293,10 +300,10 @@ class Engine:
             if name == "lix" and "Lix" not in self.version:
                 raise ValueError(f"expected Lix, got {self.version}")
 
-    def eval(self, expr, cwd=FIXTURES, impure=False, *, from_file=False):
+    def eval(self, expr, cwd=FIXTURES, impure=False, *, from_file=False, read_only=False):
         command = sandbox(self.binary, cwd, self.name)
         if self.name == "snix":
-            if from_file:
+            if from_file or read_only:
                 raise ValueError("the Snix adapter only handles pure expressions")
             command += ["--no-warnings", "--raw", "--expr", f"builtins.toJSON (\n{expr}\n)"]
             proc = run(command, cwd, self.timeout)
@@ -313,5 +320,7 @@ class Engine:
                 command += ["--" + self.name[3:]]
             if from_file:
                 command += ["--root", str(cwd)]
+        if read_only:
+            command.append("--read-only")
         proc = run(command + ["--file" if from_file else "--expr", expr], cwd, self.timeout)
         return observe(proc, self.upstream), proc

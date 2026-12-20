@@ -1,7 +1,7 @@
 import NixLean.Eval.Interpreter
 import NixLean.Eval.Files
 import NixLean.Eval.Intersection
-import NixLean.Eval.Builtins.Strings
+import NixLean.Eval.Builtins.Context
 import NixLean.Eval.Builtins.Json
 import NixLean.Eval.Builtins.Regex
 import NixLean.Eval.Builtins.Derivation
@@ -15,6 +15,7 @@ private def attempt (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
       pure true
     catch err =>
       if err.category == "throw" || err.category == "assertion" || err.category == "search" then pure false else throw err
+  internName "success"
   let flag ← ready (.bool success)
   return .attrs (.ofList [("success", flag), ("value", if success then a else flag)])
 
@@ -86,11 +87,13 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "getAttr", [a,b] | "hasAttr", [a,b] =>
     let key ← asName p (← ops.force p a)
     let m ← attrsArg ops p b
+    internName key
     if name == "hasAttr" then return .bool (m.contains key)
     ops.force p (← requireField p m key)
   | "unsafeGetAttrPos", [a,b] =>
     let key ← asName p (← ops.force p a)
     let (_, sites) ← fieldsWithSites p (← ops.force p b)
+    internName key
     if let some origin := sites.get? key then return ← positionValue origin
     return .null
   | "removeAttrs", [a,b] => removeAttrs ops p a b
@@ -119,7 +122,7 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "lessThan", [a,b] => return .bool (← ops.less p (← ops.force p a) (← ops.force p b))
   | "match", [a,b] => regexMatch ops p a b
   | "split", [a,b] => regexSplit ops p a b
-  | "fromJSON", [a] => JsonInput.fromJSON p (← stringArg ops p a).text
+  | "fromJSON", [a] => JsonInput.fromJSON p (← asName p (← ops.force p a))
   | "stringLength", [a] => stringLen ops p a
   | "substring", [a,b,c] => substring ops p a b c
   | "concatStringsSep", [a,b] => concatStringsSep ops p a b
@@ -129,11 +132,9 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "getContext", [a] => getContext (← stringArg ops p a)
   | "unsafeDiscardStringContext", [a] =>
     return .string (← ops.coerce p false true (← ops.force p a)).text
-  | "appendContext", [a,b] =>
-    let s ← stringArg ops p a
-    let m ← attrsArg ops p b
-    unless m.isEmpty do failAt p "unsupported" "nonempty appendContext needs Nix store validation"
-    return .str s
+  | "unsafeDiscardOutputDependency", [a] => contextOutputs ops p false a
+  | "addDrvOutputDependencies", [a] => contextOutputs ops p true a
+  | "appendContext", [a,b] => appendContext ops p a b
   | "ceil", [a] | "floor", [a] => rounded p (name == "ceil") (← ops.force p a)
   | "addErrorContext", [a,b] =>
     try ops.force p b

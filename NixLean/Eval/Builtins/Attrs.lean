@@ -10,6 +10,7 @@ def listToAttrs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   for item in ← listArg ops p a do
     let entry ← attrsArg ops p item
     let name ← asName p (← ops.force p (← requireField p entry "name"))
+    internName name
     if !result.contains name then
       result := result.insert name (← requireField p entry "value")
   return .attrs result
@@ -24,6 +25,7 @@ def removeAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let mut sites := sources
   for k in ← listArg ops p b do
     let key ← asName p (← ops.force p k)
+    internName key
     attrs := attrs.erase key
     sites := sites.erase key
   return .attrs attrs sites
@@ -37,6 +39,7 @@ def mapAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
 
 def catAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let key ← asName p (← ops.force p a)
+  internName key
   let mut result := #[]
   for x in ← listArg ops p b do
     if let some v := (← attrsArg ops p x).get? key then result := result.push v

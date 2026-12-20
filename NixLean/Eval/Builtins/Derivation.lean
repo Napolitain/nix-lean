@@ -18,6 +18,7 @@ def derivation (ops : Ops) (p : Pos) (arg : Addr) : EvalM Value := do
   let mut pending := #[]
   for output in outputs do
     let name ← asName p (← ops.force p output)
+    internName name
     let slot ← alloc .reserved p
     if !(byName : Attrs).contains name then byName := byName.insert name slot
     all := all.push slot

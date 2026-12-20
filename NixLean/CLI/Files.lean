@@ -81,6 +81,7 @@ private def readDir (root path : String) : IO (Except String (Array (String × S
     remain stable across checks and reads. This is not a process sandbox. -/
 def hostFiles (root : String) : Files where
   parse := fun s src => NixLean.parse s src
+  parseWithSymbols := NixLean.parseWithSymbols
   resolve := resolve root
   fileType := fileType root
   readDir := readDir root

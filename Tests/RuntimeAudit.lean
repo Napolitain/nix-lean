@@ -1,3 +1,4 @@
+import NixLean.Proofs.Dependencies
 import NixLean.Proofs.Intersection
 import NixLean.Proofs.ForceExamples
 import NixLean.Eval.Catalogue
@@ -46,3 +47,7 @@ open NixLean
 #print axioms Runtime.intersect_fields
 #print axioms Runtime.intersect_sites
 #print axioms Runtime.intersection_preserves
+#print axioms Runtime.update_site
+#print axioms NixString.discardOutputs_exact
+#print axioms NixString.addOutputs_iff
+#print axioms NixString.addOutputs_idempotent

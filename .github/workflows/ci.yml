@@ -42,6 +42,8 @@ jobs:
         run: nix develop --command python3 scripts/benchmark.py --smoke
       - name: Check sandbox, observations and unsupported diagnostics
         run: nix develop --command python3 scripts/test_differential.py -v
+      - name: Compare read-only string contexts
+        run: nix develop --command python3 Tests/Contexts.py
       - name: Compare both engines with the pinned Nix oracle
         run: |
           nix develop --command bash -c '

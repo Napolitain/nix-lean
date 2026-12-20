@@ -120,7 +120,10 @@ private def materialize : Nat → Node → EvalM Value
     return .list values
   | n + 1, .object items => do
     let mut fields : Attrs := {}
-    for (k, v) in items do fields := fields.insert k (← ready (← materialize n v))
+    for (k, v) in items do
+      internName k
+      let a ← ready (← materialize n v)
+      fields := fields.insert k a
     return .attrs fields
 
 def fromJSON (p : Pos) (text : String) : EvalM Value := do

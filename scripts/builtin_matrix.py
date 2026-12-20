@@ -119,8 +119,10 @@ class Native:
     def __init__(self, binary):
         self.binary = str(binary)
 
-    def eval(self, expr, impure=False):
+    def eval(self, expr, impure=False, *, read_only=False):
         command = [self.binary, "eval", "--engine", "interpreter", "--json", "--expr", expr]
+        if read_only:
+            command.insert(2, "--read-only")
         # The offline package check runs fixed repository inputs inside
         # Nix's build sandbox. It cannot invoke Darwin's host process monitor.
         # The --oracle and fuzzing paths always use the isolated Engine.
@@ -130,8 +132,8 @@ class Native:
         return observe(proc, False), proc
 
 
-def expect(engine, key, expr, expected, impure=False):
-    outcome, proc = engine.eval(expr, impure=impure)
+def expect(engine, key, expr, expected, impure=False, read_only=False):
+    outcome, proc = engine.eval(expr, impure=impure, read_only=read_only)
     require(normalized(outcome) == normalized(expected),
             f"{engine.name} {key}: expected {expected}, got {outcome}\n{proc.err[:500]}")
     return proc
@@ -188,12 +190,14 @@ def check_examples(engine, rows, cases):
         for index, key in enumerate(row["tests"]):
             case = cases[key]
             source, expected, impure = case["expr"], case["expect"], case.get("impure", False)
+            read_only = case.get("readOnly", False)
+            require(type(read_only) is bool, f"{key}: malformed read-only flag")
             if key not in run_ids:
-                expect(engine, key, source, expected, impure)
+                expect(engine, key, source, expected, impure, read_only)
                 run_ids.add(key)
             if index == 0:
                 traced = dict(expected, trace=["matrix." + row["name"], *expected.get("trace", [])])
-                expect(engine, key + " alias", alternate(row, source), traced, impure)
+                expect(engine, key + " alias", alternate(row, source), traced, impure, read_only)
                 aliases += 1
     print(f"{engine.name}: inventory, {len(run_ids)} examples and {aliases} alternate bindings passed")
 

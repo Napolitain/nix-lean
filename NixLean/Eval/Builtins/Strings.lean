@@ -78,6 +78,7 @@ private structure ContextEntry where
   outputs : List String := []
 
 def getContext (s : NixString) : EvalM Value := do
+  internName "allOutputs"
   let mut deps : Std.TreeMap String ContextEntry := {}
   for d in s.context do
     match d with
@@ -95,6 +96,7 @@ def getContext (s : NixString) : EvalM Value := do
       let names := entry.outputs.eraseDups.mergeSort
       let values ← names.toArray.mapM fun name => ready (.string name)
       attrs := attrs.insert "outputs" (← ready (.list values))
+    internName key
     result := result.insert key (← ready (.attrs attrs))
   return .attrs result
 

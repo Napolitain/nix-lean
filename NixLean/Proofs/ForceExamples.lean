@@ -3,6 +3,9 @@ import NixLean.Proofs.Force
 
 namespace NixLean.Runtime
 
+-- These witnesses reduce the concrete evaluator and its initial symbol table.
+set_option maxRecDepth 8192
+
 private def selfJob : Work :=
   .expr { frames := [(.ofList [("x", 0)])] } (.var "x")
 
@@ -28,7 +31,6 @@ theorem conditional_lazy (files : Files) (prim : Primitives) (unused : Expr) :
       pure (.ok (.int 42), { s with stats := { expressions := 3, hits := 1 } }) := by
   rfl
 
-set_option maxRecDepth 8192 in
 /-- Two occurrences of the same delayed application share its one result.
     The captured variable x comes from the outer closure. -/
 theorem captured_thunk (files : Files) (prim : Primitives) :

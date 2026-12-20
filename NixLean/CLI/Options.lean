@@ -13,6 +13,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --no-fast-intersect       scan the full right set in intersectAttrs\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
+  "  --read-only              allow syntactic /nix/store contexts without realization\n" ++
   "  --root DIR                read root (default source directory)\n" ++
   "  --stats                   write a JSON timing record to stderr\n" ++
   "  --repeat N                reuse parsed input, run N fresh evaluations\n" ++
@@ -28,6 +29,7 @@ structure Options where
   entries : List (String × String) := []
   output : Runtime.Format := .nix
   stats : Bool := false
+  readOnly : Bool := false
   dump : Bool := false
   quiet : Bool := false
   repeatCount : Nat := 1
@@ -52,6 +54,8 @@ private def flags (o : Options) : List String → Except String Options
     if o.dump && o.command != "compile" then throw "--dump-bytecode requires compile"
     if o.engine != "vm" && o.command == "eval" && (!o.fold || !o.prune) then
       throw "optimization switches require --engine vm"
+    if o.readOnly && (o.command != "eval" || o.engine != "interpreter") then
+      throw "--read-only requires the interpreter"
     if (!o.fastIntersect || !o.cacheGlobals) && (o.engine != "interpreter" || o.command != "eval") then
       throw "--no-fast-intersect and --no-globals-cache require the interpreter"
     if o.command != "eval" && o.repeatCount != 1 then throw "--repeat requires eval"
@@ -71,6 +75,7 @@ private def flags (o : Options) : List String → Except String Options
       | _ => ("", entry)
     if pair.2.isEmpty then throw "provide a search path"
     flags { o with entries := pair :: o.entries } xs
+  | "--read-only" :: xs => flags { o with readOnly := true } xs
   | "--stats" :: xs => flags { o with stats := true } xs
   | "--quiet" :: xs => flags { o with quiet := true } xs
   | "--dump-bytecode" :: xs => flags { o with dump := true } xs

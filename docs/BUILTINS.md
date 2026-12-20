@@ -7,7 +7,7 @@ registrations. `__curPos` is a lexical name outside the builtin attribute set.
 
 | Population | Implemented | Limited | Unavailable |
 | --- | ---: | ---: | ---: |
-| Pure inventory | 60 | 29 | 27 |
+| Pure inventory | 62 | 29 | 25 |
 | [Initial priorities](../PROJECT.md#phase-e--builtins) | 29 | 7 | 0 |
 
 An **implemented** operation has working behavior and checked examples in
@@ -38,6 +38,11 @@ For unavailable entries, `unavailable.NAME` identifies the checker's
 generated rejection probes for both ways of naming the builtin.
 The separate [unsupported cases](../Tests/corpus.unsupported.jsonl)
 also exercise restrictions within available operations.
+
+[Read-only context cases](CONTEXTS.md) use the same explicit flag on Nix
+and NixLean. The matrix runner selects this mode for examples marked
+`"readOnly": true`. The two evaluators can attach named dependencies
+without querying a store. These tests make no claim that the objects exist.
 
 The priority operations with narrower scope are `import`, `readFile`,
 `pathExists`, `trace`, `toString`, `toJSON` and `fromJSON`. Local reads

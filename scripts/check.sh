@@ -8,7 +8,7 @@ python3 scripts/audit.py
 python3 scripts/builtin_matrix.py --check
 python3 scripts/test_cli.py -v
 python3 scripts/bench_test.py -v
-for suite in Tests/Parser.lean Tests/Compiler.lean Tests/Cache.lean Tests/Regex.lean; do
+for suite in Tests/Parser.lean Tests/Compiler.lean Tests/Cache.lean Tests/Runtime.lean Tests/Regex.lean; do
   lake env lean -DwarningAsError=true --run "$suite"
 done
 .lake/build/bin/checkpoint 5

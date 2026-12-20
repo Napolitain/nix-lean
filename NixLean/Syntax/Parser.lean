@@ -364,14 +364,25 @@ private def expression : Nat → P Expr
     | _ => pure ()
     operators sub (n+1) 0
 
-def parseTokens (tokens : Array Token) : Except Diagnostic Expr := do
+def parseTokensWith (tokens : Array Token) (symbols : Symbols) :
+    Except Diagnostic (Expr × Symbols) := do
   let parser : P Expr := do
     let result ← expression 512
     if (← current) != .eof then expectError "end of input"
     return result
-  return (← parser.run { tokens }).1
+  let (e, state) ← parser.run { tokens, symbols }
+  return (e, state.symbols)
+
+def parseTokens (tokens : Array Token) : Except Diagnostic Expr := do
+  return (← parseTokensWith tokens initialSymbols).1
 
 end Parser
+
+/-- Import parsing extends the current evaluator's symbol table. Relative
+    IDs are observable when a strict operation visits several attributes. -/
+def parseWithSymbols (input source : String) (symbols : Parser.Symbols) :
+    Except Diagnostic (Expr × Parser.Symbols) := do
+  Parser.parseTokensWith (← Lexer.lex input source) symbols
 
 def parse (input : String) (source : String := "<expr>") : Except Diagnostic Expr := do
   Parser.parseTokens (← Lexer.lex input source)

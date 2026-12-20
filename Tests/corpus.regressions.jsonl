@@ -45,3 +45,16 @@
 {"id": "sharing.grouped-inherit-alias", "expr": "let alias = z; inherit ({ x = null; z = k: k; }) x z; in [alias] == [z]", "expect": {"exit": 0, "value": false}}
 {"id": "sharing.grouped-inherit-chain", "expr": "let aa = x; bb = aa; cc = z; inherit ({ x = k: k; z = k: k; }) x z; in [ ([aa] == [x]) ([bb] == [x]) ([cc] == [z]) ]", "expect": {"exit": 0, "value": [true, true, false]}}
 {"id": "sharing.intersection", "expr": "let f = x: x; xs = builtins.intersectAttrs {f = throw \"left\";} {inherit f; x = throw \"right\";}; in [ (builtins.attrNames xs) ([ xs.f ] == [ f ]) (xs == {inherit f;}) (builtins.attrValues xs == [ f ]) ]", "expect": {"exit": 0, "value": [["f"], false, true, true]}}
+{"id": "order.deep-static", "expr": "builtins.deepSeq { z = builtins.trace \"z\" 1; a = builtins.trace \"a\" 0; } 42", "expect": {"exit": 0, "trace": ["z", "a"], "value": 42}}
+{"id": "order.eq-static", "expr": "{ z = 1; a = throw \"a\"; } == { z = 2; a=0; }", "expect": {"exit": 0, "value": false}}
+{"id": "order.eq-earlier", "expr": "let earlier = { a = null; }; in { z = 1; a = throw \"a\"; } == { z = 2; a=0; }", "expect": {"exit": 1, "error": "throw"}}
+{"id": "order.deep-predefined", "expr": "builtins.deepSeq { a = builtins.trace \"a\" 0; name = builtins.trace \"name\" 0; } 42", "expect": {"exit": 0, "trace": ["name", "a"], "value": 42}}
+{"id": "order.deep-merge", "expr": "builtins.deepSeq ({ z = builtins.trace \"z\" 1; } // { a = builtins.trace \"a\" 0; }) 42", "expect": {"exit": 0, "trace": ["z", "a"], "value": 42}}
+{"id": "order.deep-import", "expr": "let earlier = { zKey = null; }; in builtins.deepSeq (import ./observe-order.nix) 42", "expect": {"exit": 0, "trace": ["z", "a"], "value": 42}, "impure": true}
+{"id": "order.deep-import-alone", "expr": "builtins.deepSeq (import ./observe-order.nix) 42", "expect": {"exit": 0, "trace": ["a", "z"], "value": 42}, "impure": true}
+{"id": "order.deep-json", "expr": "let before = builtins.fromJSON ''{\"z\": 1, \"a\": 0}''; in builtins.deepSeq (builtins.mapAttrs (n: v: builtins.trace n v) before) 42", "expect": {"exit": 0, "trace": ["z", "a"], "value": 42}}
+{"id": "order.deep-list", "expr": "let before = builtins.listToAttrs [ { name = \"z\"; value = 1; } { name = \"a\"; value = 0; } ]; in builtins.deepSeq (builtins.mapAttrs (n: v: builtins.trace n v) before) 42", "expect": {"exit": 0, "trace": ["z", "a"], "value": 42}}
+{"id": "order.deep-dynamic", "expr": "let f = n: n; in builtins.deepSeq { ${f \"z\"} = builtins.trace \"z\" 1; ${f \"a\"} = builtins.trace \"a\" 0; } 42", "expect": {"exit": 0, "trace": ["z", "a"], "value": 42}}
+{"id": "order.render", "expr": "{ z = builtins.trace \"z\" 1; a = builtins.trace \"a\" 0; }", "expect": {"exit": 0, "trace": ["a", "z"], "value": {"a": 0, "z": 1}}}
+{"id": "order.deep-error", "expr": "builtins.deepSeq { z = abort \"z\"; a = throw \"a\"; } 42", "expect": {"exit": 1, "error": "abort"}}
+{"id": "order.deep-select", "expr": "builtins.seq (builtins.hasAttr \"z\" {}) (builtins.deepSeq (builtins.listToAttrs [ { name = \"a\"; value = builtins.trace \"a\" 1; } { name = \"z\"; value = builtins.trace \"z\" 0; } ]) 42)", "expect": {"exit": 0, "trace": ["z", "a"], "value": 42}}

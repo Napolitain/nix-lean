@@ -61,6 +61,7 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
   if name == "readDir" then
     let mut m := {}
     for (key, kind) in ← fileResult p (files.readDir path) do
+      internName key
       m := (m : Attrs).insert key (← ready (.string kind))
     return .attrs m
   let extra ← scope.mapM fun k => do asAttrs p (← ops.force p k)
@@ -76,7 +77,8 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
   if name == "readFile" then
     if input.contains '\x00' then failAt p "serialization" "Nix strings cannot contain NUL bytes"
     return .string input
-  let expr ← ofExcept (files.parse input file)
+  let (expr, symbols) ← ofExcept (files.parseWithSymbols input file (← get).symbols)
+  modify fun s => { s with symbols }
   let dir := ((System.FilePath.mk file).parent.getD "/").toString
   let env : Env := { frames := [(← get).globals], dir }
   bump fun s => { s with imports := s.imports + 1 }

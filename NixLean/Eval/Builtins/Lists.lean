@@ -90,6 +90,7 @@ def groupBy (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let mut groups : Std.TreeMap String (List Addr) := {}
   for x in ← listArg ops p b do
     let key ← asName p (← ops.apply p f x)
+    internName key
     groups := groups.insert key (x :: (groups.getD key []))
   let mut out : Attrs := {}
   for (key, xs) in groups.toList do

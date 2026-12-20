@@ -29,7 +29,7 @@ seed, timeout, per-suite counts and observed discrepancies.
 | --- | ---: | --- |
 | [Core](../Tests/corpus.jsonl) | 256 | Frozen before the first NixLean comparison. Includes 184 JSON results and 72 classified errors. |
 | [Extended](../Tests/corpus.extended.jsonl) | 165 | Builtin coverage, strictness, error propagation, context-free strings, Unicode and file operations. Includes 113 JSON results and 52 classified errors. |
-| [Regressions](../Tests/corpus.regressions.jsonl) | 46 | Nested function identity, symbol ordering, trace effects, demand order, JSON escaping and numeric boundaries. |
+| [Regressions](../Tests/corpus.regressions.jsonl) | 60 | Nested function identity, symbol ordering, trace effects, demand order, JSON escaping and numeric boundaries. |
 | [Primitives](../Tests/corpus.primitives.jsonl) | 199 | Version parsing and comparison, signed bitwise operations, genericClosure, zipAttrsWith, pure getEnv, file metadata, scoped imports, lookup paths, regex, lazy derivation metadata, attribute positions and recursive overrides. Includes 135 values and 64 errors. |
 | [nixpkgs](../Tests/corpus.nixpkgs.jsonl) | 16 | 13 library expressions, including a module fixed point, plus GNU Hello metadata for three targets via the locked top-level package entry. |
 | [Unsupported](../Tests/corpus.unsupported.jsonl) | 11 | Separate NixLean-only checks for exit 2 with a located unsupported diagnostic. Excluded from all compatibility counts. |
@@ -57,8 +57,10 @@ sets and higher-order functions. The `nixpkgs.evalModules` probe mirrors
 [the synthetic module benchmark](../Benchmarks/modules.nix). It overrides a
 default integer option and merges ordered, conditional list contributions
 from 256 generated modules. All 128 integers must match in descending order.
-This checks the library's module machinery in isolation. Evaluating package
-sets and generating derivations remain separate goals.
+This checks the library's module machinery in isolation. The other three
+cases enter the package set through its pinned `pkgs/top-level/impure.nix`
+source with explicit inputs. They force nine GNU Hello metadata fields.
+They stop short of forcing the derivation or its outputs.
 
 The file tests require a checkout that preserves the symlinks in
 [Tests/fixtures](../Tests/fixtures). The `dangling.txt` link is deliberately
@@ -83,8 +85,9 @@ declines to claim an evaluator or language version.
   has category `io` and escapes `tryEval`. Unknown diagnostics fail closed.
 * Contextual probes apply closures, compare shared functions in lists and
   sets, select finite portions of recursive values, inspect `tryEval`, and
-  count traces during successful and failed forcing. Empty string contexts
-  are observed via `getContext`, `hasContext` and `appendContext`. These probes
+  count traces during successful and failed forcing. The [read-only suite](CONTEXTS.md)
+  also observes nonempty contexts via `getContext`, `hasContext` and
+  `appendContext`. These probes
   cover individual observers. They cannot establish contextual equivalence.
 * A timeout, resource error, signal, invalid output, unsupported result or
   oracle drift is visible in the report. None establishes divergence or

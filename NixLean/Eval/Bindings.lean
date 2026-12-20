@@ -89,6 +89,7 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
       let value ← ops.eval inner key
       if let .null := value then continue
       let name ← asName key.pos value
+      internName name
       if frame.contains name then
         failAt key.pos "duplicate" s!"attribute '{name}' already defined"
       frame := frame.insert name (← delay inner e)
@@ -129,7 +130,10 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
 
 private def keyName (ops : Ops) (env : Env) : Key Expr → EvalM String
   | .named n => pure n
-  | .dynamic e => do asName e.pos (← ops.eval env e)
+  | .dynamic e => do
+    let name ← asName e.pos (← ops.eval env e)
+    internName name
+    return name
 
 def select (ops : Ops) (p : Pos) (env : Env) (base : Expr) (keys : List (Key Expr))
     (alt : Option Expr) (test : Bool) : EvalM Value := do

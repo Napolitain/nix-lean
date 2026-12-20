@@ -3,7 +3,7 @@ import NixLean.Syntax.AST
 
 namespace NixLean.Parser
 
-/-- Only relative symbol IDs affect the order of recursive binding slots.
+/-- Relative IDs govern recursive binding order and some forcing operations.
     The public AST keeps textual names for lookup and diagnostics. -/
 abbrev Symbols := Std.HashMap String Nat
 
@@ -27,14 +27,13 @@ private def staticNames : List String := [
     lexical names before their builtins attributes. The internal fetch
     primop reserves an ID without adding a user-accessible builtin.
     Parsing primops/derivation.nix then introduces six more identifiers. -/
-def initialSymbols : Symbols := Id.run do
-  let mut ids := staticNames.foldl Symbols.intern {}
-  for entry in Runtime.catalogue do
-    ids := (ids.intern entry.globalName).intern entry.name
-    if entry.name == "fetchTree" then ids := ids.intern "fetchFinalTree"
-  for name in ["strict", "drvAttrs", "commonAttrs", "outputsList", "x", "outputToAttrListElement"] do
-    ids := ids.intern name
-  return ids
+def initialNames : List String :=
+  let registered := Runtime.catalogue.flatMap fun entry =>
+    [entry.globalName, entry.name] ++ if entry.name == "fetchTree" then ["fetchFinalTree"] else []
+  staticNames ++ registered ++
+    ["strict", "drvAttrs", "commonAttrs", "outputsList", "x", "outputToAttrListElement"]
+
+def initialSymbols : Symbols := initialNames.foldl Symbols.intern {}
 
 def Symbols.rank (ids : Symbols) (name : String) : Nat := ids.getD name ids.size
 

@@ -29,7 +29,7 @@ private def execute (o : Options) : IO UInt32 := do
   let root ← IO.FS.realPath (o.root.getD dir)
   unless ← root.isDir do return ← report ⟨"io", "read root must be a directory", {source}⟩
   let start ← IO.monoNanosNow
-  let expr ← match parse input source with
+  let (expr, symbols) ← match parseWithSymbols input source Parser.initialSymbols with
     | .error d => return ← report d
     | .ok e => pure e
   let parsed ← IO.monoNanosNow
@@ -72,6 +72,8 @@ private def execute (o : Options) : IO UInt32 := do
       lookupPath := o.entries.reverse
       maxSteps := o.fuel
       maxCells := o.cells
+      symbols := symbols
+      readOnly := o.readOnly
       cacheGlobals := o.cacheGlobals }
     for _ in [:o.repeatCount] do
       let (out, stats, size) ← run (builtinTable o.fastIntersect) config dir expr o.output o.depth

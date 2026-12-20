@@ -25,10 +25,12 @@ def audit():
     total = 0
     for path in audits:
         count = len(re.findall(r"^#print axioms ", path.read_text(), re.M))
-        output = subprocess.check_output(
+        result = subprocess.run(
             ["lake", "env", "lean", "-DwarningAsError=true", str(path.relative_to(ROOT))],
-            cwd=ROOT, text=True)
+            cwd=ROOT, text=True, stdout=subprocess.PIPE)
+        output = result.stdout
         print(output, end="")
+        result.check_returncode()
         reports = re.findall(r"'([^']+)' (?:does not depend on any axioms|depends on axioms:\s*\[([^\]]*)\])", output)
         if not count or len(reports) != count:
             raise ValueError(f"{path} expected {count} reports, found {len(reports)}")

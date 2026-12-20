@@ -34,7 +34,7 @@ def equal (ops : Ops) (p : Pos) (x y : Value) : EvalM Bool := do
         if let some a := m.get? "outPath" then
           if let some b := n.get? "outPath" then return ← nestedEqual ops p a b
     if m.size != n.size then return false
-    for (k, a) in m.toList, (j, b) in n.toList do
+    for (k, a) in ← symbolOrder m, (j, b) in ← symbolOrder n do
       if k != j then return false
       unless ← nestedEqual ops p a b do return false
     return true

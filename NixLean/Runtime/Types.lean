@@ -1,4 +1,4 @@
-import NixLean.Syntax.AST
+import NixLean.Syntax.Symbols
 import NixLean.Runtime.Heap
 import NixLean.Runtime.StringContext
 import NixLean.Runtime.Numbers
@@ -82,12 +82,16 @@ structure Files where
   readDir : String → IO (Except String (Array (String × String))) :=
     fun _ => pure (.error "directory reads disabled")
   parse : String → String → Except Diagnostic Expr
+  parseWithSymbols : String → String → Parser.Symbols → Except Diagnostic (Expr × Parser.Symbols) :=
+    fun text source ids => (parse text source).map (fun e => (e, ids))
 
 structure Config where
   files : Files
   maxSteps : Nat := 2000000
   maxCells : Nat := 1000000
   cacheGlobals : Bool := true
+  readOnly : Bool := false
+  symbols : Parser.Symbols := Parser.initialSymbols
   cwd : String := "/"
   lookupPath : List (String × String) := []
 
@@ -97,6 +101,7 @@ def Config.maxListLength (config : Config) := min config.maxCells 1000000
 
 structure Machine where
   config : Config
+  symbols : Parser.Symbols := config.symbols
   heap : Array Cell := #[]
   globals : Attrs := {}
   -- Only recursive sets with __overrides need indirect environment slots.
@@ -106,6 +111,17 @@ structure Machine where
   stats : Stats := {}
 
 abbrev EvalM := ExceptT Diagnostic (StateT Machine IO)
+
+def internName (name : String) : EvalM Unit :=
+  modify fun s => { s with symbols := s.symbols.intern name }
+
+/-- Pointer comparison and strict visitation follow symbol order. Public
+    name enumeration and JSON still use lexicographic order. -/
+def symbolOrder (m : Attrs) : EvalM (List (String × Addr)) := do
+  if m.size < 2 then return m.toList
+  let ids := (← get).symbols
+  let entries := m.toList.map fun kv => (ids.rank kv.1, kv)
+  return (entries.mergeSort (·.1 ≤ ·.1)).map Prod.snd
 
 inductive Format where
   | json | nix | raw | toJSON | trace

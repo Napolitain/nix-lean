@@ -45,7 +45,7 @@ def deep (ops : Ops) (p : Pos) (seen : Std.HashSet Addr) (a : Addr) :
   if seen.contains a then return seen
   let seen := seen.insert a
   match ← ops.force p a with
-  | .attrs m _ => m.foldlM (fun acc _ v => ops.deep p acc v) seen
+  | .attrs m _ => (← symbolOrder m).foldlM (fun acc kv => ops.deep p acc kv.2) seen
   | .list xs => xs.foldlM (ops.deep p) seen
   | _ => return seen
 

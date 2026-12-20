@@ -56,10 +56,18 @@ name after the group. A stable second sort propagates this delay along chains
 of direct references. Aliases pointing forward stay in place. These ordering
 rules have differential tests. They have no general preservation proof yet.
 
-The model starts fresh for every parse, including imports. Upstream can
-retain symbols from a caller, earlier imports and dynamically computed keys.
-Additional primops, different registration order and impure mode can also
-change IDs. The probe suite targets the pinned pure CLI invocation.
+Each new CLI evaluation starts with the symbols from the root parse.
+Imports extend the current table. Dynamic names also enter the table,
+including names from listToAttrs, JSON objects and attribute lookups.
+This affects the order of forcing under `deepSeq`, set equality and
+`appendContext`. JSON and `attrNames` still use lexical order. See the
+`order.` cases in the [regression corpus](../Tests/corpus.regressions.jsonl).
+The [symbol proofs](../NixLean/Proofs/Symbols.lean) check distinct and
+stable IDs starting at initialization, and preservation of the parser
+result when the extra table is discarded. Whether every operation creates
+its symbols at exactly the same point as Nix remains a compatibility
+question. Callers of the Lean API should pass the symbol table from
+`parseWithSymbols` into `Config` for the same ordering as the CLI.
 
 ## Scope and limits
 
@@ -70,6 +78,7 @@ shadowable call `__findFile __nixPath "nixpkgs/lib"`. Missing search entries
 fail only when forced. Home-relative paths and experimental pipes report
 `unsupported`. A path used where an attribute name is required, as in
 `a.<nixpkgs>`, is a syntax error.
+Floating-point literals over 4096 bytes report a resource limit.
 The grammar uses structural recursion and token-counted loops. A shared
 limit of 512 nested parser calls and a separate limit of 512 recursive
 attribute merges protect the host stack. Reaching a limit reports
