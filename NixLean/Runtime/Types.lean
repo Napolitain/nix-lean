@@ -168,7 +168,8 @@ def getCell (p : Pos) (a : Addr) : EvalM Cell := do
 def delay (env : Env) (e : Expr) : EvalM Addr := do
   match e.unloc with
   | .var name =>
-    if let some a := env.lookup name then return a
+    if name != "__curPos" then
+      if let some a := env.lookup name then return a
   | .int n => return ← ready (← checkedInt e.pos n)
   | .float n => return ← ready (.float n)
   | .str s => return ← ready (.string s)

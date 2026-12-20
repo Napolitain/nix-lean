@@ -1,0 +1,96 @@
+import NixLean.Compiler.Pipeline
+import NixLean.CLI.Options
+import NixLean.CLI.Files
+import NixLean.Eval.Builtins
+
+open NixLean NixLean.CLI NixLean.Runtime
+
+private def report (d : Diagnostic) : IO UInt32 := do
+  IO.eprintln (toString d)
+  return match d.category with
+    | "unsupported" => 2
+    | "resource" => 3
+    | "internal" => 4
+    | _ => 1
+
+private def execute (o : Options) : IO UInt32 := do
+  let cwd := (← IO.currentDir).toString
+  let mut source := "<expr>"
+  let mut dir := cwd
+  let mut input := o.input.getD ""
+  if let some path := o.file then
+    let file ← IO.FS.realPath path
+    let file ← if ← file.isDir then IO.FS.realPath (file / "default.nix") else pure file
+    source := file.toString
+    dir := (file.parent.getD "/").toString
+    match ← readSource source with
+    | .error msg => return ← report ⟨"io", msg, {source}⟩
+    | .ok text => input := text
+  let root ← IO.FS.realPath (o.root.getD dir)
+  unless ← root.isDir do return ← report ⟨"io", "read root must be a directory", {source}⟩
+  let start ← IO.monoNanosNow
+  let expr ← match parse input source with
+    | .error d => return ← report d
+    | .ok e => pure e
+  let parsed ← IO.monoNanosNow
+  if let .error d := validate expr then return ← report d
+  let checked ← IO.monoNanosNow
+  let mut result := ""
+  let mut counters := []
+  let mut compileNs := 0
+  if o.command == "parse" then
+    unless o.quiet do result := toString (repr expr)
+  else if o.command == "compile" || o.engine == "vm" then
+    let term ← match Pipeline.lower expr with
+      | .error d => return ← report d
+      | .ok t => pure t
+    let opts : NixLean.Core.Optimizations := { foldConstants := o.fold, pruneBranches := o.prune }
+    let code := Pipeline.compileWith term opts
+    if let .error d := VM.check code o.fuel o.depth then return ← report d
+    compileNs := (← IO.monoNanosNow) - checked
+    if o.command == "compile" then
+      unless o.quiet do result := Pipeline.dump code
+    else
+      -- Reading the same immutable code via a reference prevents loop-invariant
+      -- motion from silently turning a benchmark into a single execution.
+      let program ← IO.mkRef code
+      for _ in [:o.repeatCount] do
+        match VM.execute (← program.get) with
+        | .error d => return ← report d
+        | .ok value =>
+          if o.output == .raw then
+            let .str text := value | return ← report ⟨"type", "expected a string", expr.pos⟩
+            result := text
+          else
+            result := Pipeline.scalarJSON value
+            if o.output == .nix then result := result.replace "${" "\\${"
+    counters := [("fold", Lean.toJson o.fold), ("prune", Lean.toJson o.prune)]
+  else
+    let config : Config := { files := hostFiles root.toString, maxSteps := o.fuel, maxCells := o.cells }
+    for _ in [:o.repeatCount] do
+      let (out, stats, size) ← run builtins config dir expr o.output o.depth
+      match out with
+      | .error d => return ← report d
+      | .ok s => result := s
+      if o.stats then
+        counters := [("expressions", Lean.toJson stats.expressions), ("forced", Lean.toJson stats.forced),
+          ("readyReads", Lean.toJson stats.hits), ("applications", Lean.toJson stats.applications),
+          ("cells", Lean.toJson size), ("imports", Lean.toJson stats.imports),
+          ("importHits", Lean.toJson stats.importHits)]
+  let done ← IO.monoNanosNow
+  unless o.quiet do
+    if o.output == .raw then IO.print result else IO.println result
+  if o.stats then
+    let metrics := [("engine", Lean.toJson (if o.command == "compile" then "vm" else o.engine)), ("runs", Lean.toJson o.repeatCount),
+      ("parseNs", Lean.toJson (parsed - start)), ("validateNs", Lean.toJson (checked - parsed)),
+      ("compileNs", Lean.toJson compileNs), ("evalNs", Lean.toJson (done - checked - compileNs))]
+    IO.eprintln (Lean.Json.mkObj (metrics ++ counters)).compress
+  return 0
+
+def main (args : List String) : IO UInt32 := do
+  if args == ["--version"] then IO.println "nixlean 0.1.0"; return 0
+  if args == ["--help"] || args == ["-h"] then IO.println help; return 0
+  match options args with
+  | .error msg => IO.eprintln s!"{msg}\n{help}"; return 2
+  | .ok o =>
+    try execute o catch err => report ⟨"io", toString err, { source := o.file.getD "<expr>" }⟩

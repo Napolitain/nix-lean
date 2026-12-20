@@ -5,6 +5,7 @@ namespace NixLean.Runtime
 
 def lookup (ops : Ops) (p : Pos) (env : Env) (name : String) : EvalM Value := do
   if name == "__curPos" then
+    if p.source == "<expr>" then return .null
     let file ← ready (.string p.source)
     let line ← ready (.int p.line)
     let column ← ready (.int p.column)
@@ -29,6 +30,7 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
     match b with
     | .assign (.named key) e =>
       let aliasAddr := match e.unloc with
+        | .var "__curPos" => none
         | .var n =>
           if recFlag && names.contains n then frame.get? n else outer.lookup n
         | _ => none

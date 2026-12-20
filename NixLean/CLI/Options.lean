@@ -1,0 +1,84 @@
+import NixLean.Runtime.Types
+
+namespace NixLean.CLI
+
+open NixLean.Runtime
+
+def help := "NixLean 0.1.0\n\n" ++
+  "  nixlean eval (--expr EXPR | --file PATH) [--json | --raw]\n" ++
+  "  nixlean parse PATH [--quiet]\n" ++
+  "  nixlean compile --dump-bytecode PATH\n\n" ++
+  "  --engine interpreter|vm   choose the evaluator (default interpreter)\n" ++
+  "  --no-opt | --no-fold | --no-prune   disable VM optimizations\n" ++
+  "  --root DIR                read root (default source directory)\n" ++
+  "  --stats                   write a JSON timing record to stderr\n" ++
+  "  --repeat N                reuse parsed input, run N fresh evaluations\n" ++
+  "  --max-depth N | --fuel N   dynamic depth/visits or static VM depth/instructions\n" ++
+  "  --max-cells N              interpreter heap limit"
+
+structure Options where
+  command : String
+  engine : String := "interpreter"
+  input : Option String := none
+  file : Option String := none
+  root : Option String := none
+  output : Runtime.Format := .nix
+  stats : Bool := false
+  dump : Bool := false
+  quiet : Bool := false
+  repeatCount : Nat := 1
+  depth : Nat := 1024
+  fuel : Nat := 2000000
+  cells : Nat := 1000000
+  fold : Bool := true
+  prune : Bool := true
+
+private def requireNat (flag arg : String) : Except String Nat := do
+  let some n := arg.toNat? | throw s!"{flag} expects a nonnegative integer"
+  return n
+
+private def flags (o : Options) : List String → Except String Options
+  | [] => do
+    if o.file.isSome == o.input.isSome then throw "provide one expression or file"
+    unless o.engine == "interpreter" || o.engine == "vm" do throw "unknown engine"
+    if o.repeatCount == 0 then throw "--repeat requires a positive count"
+    if o.depth > 2048 then throw "--max-depth cannot exceed 2048"
+    if o.dump && o.command != "compile" then throw "--dump-bytecode requires compile"
+    if o.engine != "vm" && o.command == "eval" && (!o.fold || !o.prune) then
+      throw "optimization switches require --engine vm"
+    return o
+  | "--expr" :: s :: xs => do
+    if o.input.isSome then throw "duplicate expression"
+    flags { o with input := some s } xs
+  | "--file" :: f :: xs => do
+    if o.file.isSome then throw "duplicate file"
+    flags { o with file := some f } xs
+  | "--engine" :: e :: xs => flags { o with engine := e } xs
+  | "--root" :: d :: xs => flags { o with root := some d } xs
+  | "--stats" :: xs => flags { o with stats := true } xs
+  | "--quiet" :: xs => flags { o with quiet := true } xs
+  | "--dump-bytecode" :: xs => flags { o with dump := true } xs
+  | "--no-opt" :: xs => flags { o with fold := false, prune := false } xs
+  | "--no-fold" :: xs => flags { o with fold := false } xs
+  | "--no-prune" :: xs => flags { o with prune := false } xs
+  | "--json" :: xs => do
+    if o.output == .raw then throw "choose --json or --raw"
+    flags { o with output := .json } xs
+  | "--raw" :: xs => do
+    if o.output == .json then throw "choose --json or --raw"
+    flags { o with output := .raw } xs
+  | "--repeat" :: n :: xs => do flags { o with repeatCount := ← requireNat "--repeat" n } xs
+  | "--max-depth" :: n :: xs => do flags { o with depth := ← requireNat "--max-depth" n } xs
+  | "--fuel" :: n :: xs => do flags { o with fuel := ← requireNat "--fuel" n } xs
+  | "--max-cells" :: n :: xs => do flags { o with cells := ← requireNat "--max-cells" n } xs
+  | f :: xs => do
+    if f.startsWith "-" || o.file.isSome then throw s!"unexpected argument '{f}'"
+    flags { o with file := some f } xs
+
+def options : List String → Except String Options
+  | command :: args => do
+    unless ["parse", "compile", "eval"].contains command do throw s!"unknown command '{command}'"
+    flags { command } args
+  | [] => .error "expected a command"
+
+end NixLean.CLI

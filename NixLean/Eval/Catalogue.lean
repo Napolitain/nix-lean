@@ -16,7 +16,7 @@ def catalogue : List Entry := [
   ⟨"addErrorContext", "__addErrorContext", some 2⟩,
   ⟨"all", "__all", some 2⟩,
   ⟨"any", "__any", some 2⟩,
-  ⟨"appendContext", "__appendContext", none⟩,
+  ⟨"appendContext", "__appendContext", some 2⟩,
   ⟨"attrNames", "__attrNames", some 1⟩,
   ⟨"attrValues", "__attrValues", some 1⟩,
   ⟨"baseNameOf", "baseNameOf", some 1⟩,

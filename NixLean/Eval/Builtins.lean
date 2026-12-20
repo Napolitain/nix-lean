@@ -1,4 +1,7 @@
 import NixLean.Eval.Interpreter
+import NixLean.Eval.Files
+import NixLean.Eval.Builtins.Strings
+import NixLean.Eval.Builtins.Json
 
 namespace NixLean.Runtime
 
@@ -19,6 +22,7 @@ private def traceValue (ops : Ops) (p : Pos) (v : Value) : EvalM Unit := do
 
 def builtins : Primitives := fun ops p name args => do
   match name, args with
+  | "import", [a] | "readFile", [a] | "pathExists", [a] => fileOp ops p name a
   | "tryEval", [a] => attempt ops p a
   | "throw", [a] | "abort", [a] =>
     let s ← ops.coerce p false true (← ops.force p a)
@@ -36,6 +40,76 @@ def builtins : Primitives := fun ops p name args => do
   | "toString", [a] => return .str (← ops.coerce p true false (← ops.force p a))
   | "toJSON", [a] => return .str (← ops.render p .toJSON [] (← ops.force p a))
   | "length", [a] => return .int (← asList p (← ops.force p a)).size
+  | "head", [a] => elemAt ops p (← listArg ops p a) 0
+  | "tail", [a] =>
+    let xs ← listArg ops p a
+    if xs.isEmpty then failAt p "index" "tail of an empty list"
+    return .list (xs.extract 1)
+  | "elemAt", [a, b] => elemAt ops p (← listArg ops p a) (← asInt p (← ops.force p b))
+  | "elem", [a,b] => elem ops p a b
+  | "map", [a,b] | "filter", [a,b] => mapOrFilter ops p (name == "filter") a b
+  | "foldl'", [a,b,c] => foldStrict ops p a b c
+  | "genList", [a,b] => genList ops p a b
+  | "concatLists", [a] => concatLists ops p none a
+  | "concatMap", [a,b] => concatLists ops p (some a) b
+  | "all", [a,b] | "any", [a,b] => anyAll ops p (name == "any") a b
+  | "sort", [a,b] => sortList ops p a b
+  | "partition", [a,b] => partition ops p a b
+  | "groupBy", [a,b] => groupBy ops p a b
+  | "listToAttrs", [a] => listToAttrs ops p a
+  | "attrNames", [a] => attrNames ops p a
+  | "attrValues", [a] => return .list (← attrsArg ops p a).values.toArray
+  | "getAttr", [a,b] | "hasAttr", [a,b] =>
+    let key ← asName p (← ops.force p a)
+    let m ← attrsArg ops p b
+    if name == "hasAttr" then return .bool (m.contains key)
+    ops.force p (← requireField p m key)
+  | "removeAttrs", [a,b] => removeAttrs ops p a b
+  | "mapAttrs", [a,b] => mapAttrs ops p a b
+  | "catAttrs", [a,b] => catAttrs ops p a b
+  | "intersectAttrs", [a,b] =>
+    let left ← attrsArg ops p a
+    let right ← attrsArg ops p b
+    return .attrs (right.filter fun k _ => left.contains k)
+  | "functionArgs", [a] => functionArgs ops p a
+  | "isAttrs", [a] | "isList", [a] | "isString", [a] | "isFunction", [a] | "isInt", [a]
+  | "isBool", [a] | "isNull", [a] | "isFloat", [a] | "isPath", [a] =>
+    let v ← ops.force p a
+    let target := match name with
+      | "isAttrs" => "set"
+      | "isFunction" => "lambda"
+      | _ => (name.drop 2).toString.toLower
+    return .bool (v.kind == target)
+  | "add", [a,b] | "sub", [a,b] | "mul", [a,b] | "div", [a,b] =>
+    let op := match name with
+      | "add" => BinOp.add
+      | "sub" => .sub
+      | "mul" => .mul
+      | _ => .div
+    arithmetic p op (← ops.force p a) (← ops.force p b)
+  | "lessThan", [a,b] => return .bool (← ops.less p (← ops.force p a) (← ops.force p b))
+  | "fromJSON", [a] => JsonInput.fromJSON p (← stringArg ops p a).text
+  | "stringLength", [a] => stringLen ops p a
+  | "substring", [a,b,c] => substring ops p a b c
+  | "concatStringsSep", [a,b] => concatStringsSep ops p a b
+  | "replaceStrings", [a,b,c] => replaceStrings ops p a b c
+  | "baseNameOf", [a] | "dirOf", [a] => pathPart ops p (name == "baseNameOf") a
+  | "hasContext", [a] => return .bool (!(← stringArg ops p a).context.isEmpty)
+  | "getContext", [a] => getContext (← stringArg ops p a)
+  | "unsafeDiscardStringContext", [a] =>
+    return .string (← ops.coerce p false true (← ops.force p a)).text
+  | "appendContext", [a,b] =>
+    let s ← stringArg ops p a
+    let m ← attrsArg ops p b
+    unless m.isEmpty do failAt p "unsupported" "nonempty appendContext needs Nix store validation"
+    return .str s
+  | "ceil", [a] | "floor", [a] => rounded p (name == "ceil") (← ops.force p a)
+  | "addErrorContext", [a,b] =>
+    try ops.force p b
+    catch err =>
+      if err.category == "resource" || err.category == "unsupported" then throw err
+      let extra ← ops.coerce p false false (← ops.force p a)
+      throw { err with message := extra.text ++ ": " ++ err.message }
   | _, _ => failAt p "unsupported" s!"builtins.{name} is not implemented"
 
 end NixLean.Runtime
