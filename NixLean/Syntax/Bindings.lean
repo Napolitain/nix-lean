@@ -25,7 +25,7 @@ private def fields : Binding Expr → Option (List (Binding Expr))
 def mergeBindings (depth : Nat) (bs : Array (Pos × Binding Expr)) :
     Except Diagnostic (List (Binding Expr)) := do
   match depth with
-  | 0 => throw ⟨"unsupported", "too many nested attribute definitions", (bs[0]?.map Prod.fst).getD {}⟩
+  | 0 => throw ⟨"resource", "too many nested attribute definitions", (bs[0]?.map Prod.fst).getD {}⟩
   | d+1 =>
     let mut seen : Std.HashMap String (Pos × Bool) := {}
     let mut more : Std.HashMap String (List (Pos × List (Binding Expr))) := {}
@@ -34,8 +34,8 @@ def mergeBindings (depth : Nat) (bs : Array (Pos × Binding Expr)) :
       let mut merged := false
       for name in names b do
         if let some (prev, isSet) := seen[name]? then
-          let some other := fields b | throw ⟨"syntax", s!"attribute '{name}' already defined at {prev}", p⟩
-          unless isSet do throw ⟨"syntax", s!"attribute '{name}' already defined at {prev}", p⟩
+          let some other := fields b | throw ⟨"duplicate", s!"attribute '{name}' already defined at {prev}", p⟩
+          unless isSet do throw ⟨"duplicate", s!"attribute '{name}' already defined at {prev}", p⟩
           more := more.insert name ((p, other) :: more.getD name [])
           merged := true
         else

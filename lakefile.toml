@@ -12,3 +12,7 @@ root = "Main"
 [[lean_exe]]
 name = "checkpoint"
 root = "Benchmarks.Checkpoint"
+
+[[lean_exe]]
+name = "parse-corpus"
+root = "Tests.ParseCorpus"

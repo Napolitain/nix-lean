@@ -1,0 +1,125 @@
+import NixLean.Syntax.Parser
+
+open NixLean
+
+private def expectTree (source : String) (check : Expr → Bool) : IO Unit := do
+  let e ← IO.ofExcept (parse source "parser-test")
+  unless check e.unloc do throw (IO.userError s!"unexpected tree for {source}\n{repr e}")
+
+private def reject (source : String) (category : String := "syntax") : IO Unit := do
+  match parse source "parser-test" with
+  | .error d =>
+    unless d.category == category && d.pos.source == "parser-test" do
+      throw (IO.userError s!"{source} expected {category}, found {d}")
+  | .ok _ => throw (IO.userError s!"unexpectedly accepted {source}")
+
+private def literal (source expected : String) : IO Unit := do
+  expectTree source fun e => match e with
+    | .str text => text == expected
+    | _ => false
+
+private def malformed : List String := [
+  "", "# comment", "/* unterminated", "\"", "\"${1\"", "${1}",
+  "1 +", "[ -1 ]", "[] [] ]", "if 1 then 2", "1 + if true then 2 else 3",
+  "x: ", "arg@{x}@: x", "{...,}: 1", "{ inherit ${a}; }", "{ a = ; }",
+  "let ${foo} = 1; in 2", "let x=1 in x",
+  "1 < 2 >= 3", "true == true != false", "0.", "1.0e5000", "1.0e-500",
+  "9223372036854775808", "-9223372036854775808", "a.if", "a.let",
+  "./x/", "./a//b", "1 ☃ 2", "\"\x00\""
+]
+
+private def examples : List String := [
+  "9223372036854775807", "0.5", ".5", "1.", "2.e+3", "3.14E-2", "true", "false", "null",
+  "let in 42", "let { body = 42; }", "let ${\"a\"} = 42; in a",
+  "let x = { y = 42; }; in { inherit (x) y; }", "a: b: a b", "f (x: x) 42",
+  "a@{ v ? 42, ... }: a.v or v", "{ v ? 42, }@a: a.v or v", "{}: 42", "{...}: 42",
+  "with x; assert y; if z then [] else [ true 1 ]", "{ or = x; }.or",
+  "rec { y = x; x = 1; }", "{ a.${key}.z = 1; }", "{ x = 0; ${name} = 1; }",
+  "let inherit (x) y z; in y + z", "{ inherit \"x\"; }", "[ [] {} (f x) y.z or w ]",
+  "x ? a.b", "x ? a ? b", "map or list", "x.a or y.b or z",
+  "\"${{ x = \"a\"; }.x} and ${\"${b}\"}\"", "./a/${key}/c-${toString n}.nix"
+]
+
+private def duplicates : List String := [
+  "{x, x}: x", "x@{x}: x", "{x}@x: x", "let x=1; x=2; in x",
+  "{ a = 1; a = 2; }", "{ a.b = 1; a = 2; }", "{ a = 1; a.b = 2; }",
+  "{ a.b = 1; a = { b = 2; }; }", "{ inherit a a; }", "{ inherit (x) a a; }",
+  "{ a = 1; inherit (x) a; }", "{ ${\"x\"} = 1; x = 2; }"
+]
+
+private def shapeTests : IO Unit := do
+  expectTree "a + b * c" fun e => match e with
+    | .binary .add _ (.loc _ (.binary .mul _ _)) => true
+    | _ => false
+  expectTree "a - b - c" fun e => match e with
+    | .binary .sub (.loc _ (.binary .sub _ _)) _ => true
+    | _ => false
+  expectTree "a ++ b ++ c" fun e => match e with
+    | .binary .concat _ (.loc _ (.binary .concat _ _)) => true
+    | _ => false
+  expectTree "!a + b // c" fun e => match e with
+    | .binary .update (.loc _ (.unary .not (.loc _ (.binary .add _ _)))) _ => true
+    | _ => false
+  expectTree "a -> b || c -> d" fun e => match e with
+    | .binary .impl _ (.loc _ (.binary .impl (.loc _ (.binary .or _ _)) _)) => true
+    | _ => false
+  expectTree "-f x ? a" fun e => match e with
+    | .hasAttr (.loc _ (.unary .neg (.loc _ (.app _ _)))) [.named "a"] => true
+    | _ => false
+  expectTree "f x.y or z w" fun e => match e with
+    | .app (.loc _ (.app _ (.loc _ (.select _ [.named "y"] (some _))))) _ => true
+    | _ => false
+  expectTree "[ f x (f x) ]" fun e => match e with
+    | .list [_, _, .loc _ (.app _ _)] => true
+    | _ => false
+  expectTree "{ a.b = 1; a.c = 2; }" fun e => match e with
+    | .attrs false [.assign (.named "a") (.loc _ (.attrs false [_, _]))] => true
+    | _ => false
+  expectTree "{ a = rec { b = c; }; a.c = 42; }" fun e => match e with
+    | .attrs false [.assign (.named "a") (.loc _ (.attrs true [_, _]))] => true
+    | _ => false
+  expectTree "{ a.b = 1; a = rec { c = b; }; }" fun e => match e with
+    | .attrs false [.assign (.named "a") (.loc _ (.attrs false [_, _]))] => true
+    | _ => false
+  expectTree "{ inherit a; inherit (x) b c; }" fun e => match e with
+    | .attrs false [.inheritName "a", .inheritFrom _ ["b", "c"]] => true
+    | _ => false
+  expectTree "{ ${\"key\"} = 1; ${expr} = 2; }" fun e => match e with
+    | .attrs false [.assign (.named "key") _, .assign (.dynamic _) _] => true
+    | _ => false
+  expectTree "0009223372036854775807" fun e => match e with
+    | .int 9223372036854775807 => true
+    | _ => false
+  expectTree "1/2" fun e => match e with | .path [.str "1/2"] => true | _ => false
+  expectTree "1 / 2" fun e => match e with | .binary .div _ _ => true | _ => false
+  expectTree "./foo/${bar}.nix" fun e => match e with
+    | .path [.str "./foo/", .loc _ (.var "bar"), .str ".nix"] => true
+    | _ => false
+  expectTree "\"${42}\"" fun e => match e with
+    | .interpolate [.loc _ (.int 42)] => true
+    | _ => false
+  expectTree "''\n    a\n  ${b}\n    c\n  ''" fun e => match e with
+    | .interpolate [.str "  a\n", .loc _ (.var "b"), .str "\n  c\n"] => true
+    | _ => false
+
+def main : IO Unit := do
+  for source in examples do discard (IO.ofExcept (parse source))
+  for source in malformed do reject source
+  for source in duplicates do reject source "duplicate"
+  for source in ["<nixpkgs>", "~/file", "x |> f", "f <| x"] do reject source "unsupported"
+  reject (String.ofList (List.replicate 513 '(') ++ "1" ++ String.ofList (List.replicate 513 ')'))
+    "resource"
+  let start := String.ofList (List.replicate 300 '[')
+  let finish := String.ofList (List.replicate 300 ']')
+  reject (start ++ "(" ++ start ++ "1" ++ finish ++ ")" ++ finish) "resource"
+  shapeTests
+  literal "https://example.org/a" "https://example.org/a"
+  literal "x:x" "x:x"
+  literal "\"\\n\\t\\r\\\"\\\\\\${a}✓\"" "\n\t\r\"\\${a}✓"
+  literal "\"abc\r\ndef\rghi\"" "abc\ndef\nghi"
+  literal "''\n    a\n      b\n\n    c\n       ''" "a\n  b\n\nc\n"
+  literal "''\n  ''${literal} ''' ''\\t\n''" "${literal} '' \t\n"
+  let .error d := parse "/* αβ */\n  \"é\" +" "parser-test"
+    | throw (IO.userError "expected error at end of input")
+  unless d.pos == ⟨"parser-test", 2, 9⟩ do throw (IO.userError s!"wrong UTF-8 byte column {d}")
+  IO.println s!"Parser passed {examples.length} examples, {malformed.length} malformed inputs, {duplicates.length} duplicates, syntax tree, diagnostic and limit checks"

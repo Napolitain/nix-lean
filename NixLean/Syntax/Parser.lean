@@ -8,6 +8,7 @@ namespace Parser
 private structure Cursor where
   tokens : Array Token
   index : Nat := 0
+  nesting : Nat := 0
 
 private abbrev P := StateT Cursor (Except Diagnostic)
 
@@ -30,7 +31,17 @@ private def expectError (what : String) : P α := do
   throw ⟨"syntax", s!"expected {what}, found {t.kind.describe}", t.pos⟩
 
 private def tooDeep : P α := do
-  throw ⟨"unsupported", "expression nesting limit exceeded", (← peek).pos⟩
+  throw ⟨"resource", "expression nesting limit exceeded", (← peek).pos⟩
+
+/-- Structural recursion bounds each grammar production. This additional
+    budget bounds the shared call stack when productions are interleaved. -/
+private def nested (parser : P Expr) : P Expr := do
+  let n := (← get).nesting
+  if n ≥ 511 then return ← tooDeep
+  modify fun s => { s with nesting := n+1 }
+  let term ← parser
+  modify fun s => { s with nesting := n }
+  return term
 
 private def eat (name : String) : P Bool := do
   if (← current) == .symbol name then
@@ -138,7 +149,7 @@ private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr
       break
     let p := (← peek).pos
     let x ← identifier
-    if seen.contains x then throw ⟨"syntax", s!"duplicate formal argument '{x}'", p⟩
+    if seen.contains x then throw ⟨"duplicate", s!"duplicate formal argument '{x}'", p⟩
     seen := seen.insert x
     let val ← if ← eat "?" then do pure (some (← sub)) else pure none
     fields := fields.push (x, val)
@@ -149,7 +160,7 @@ private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr
   if aliasName.isNone then
     if ← eat "@" then aliasName := some (← identifier)
   if let some id := aliasName then
-    if seen.contains id then throw ⟨"syntax", s!"duplicate formal argument '{id}'", aliasPos⟩
+    if seen.contains id then throw ⟨"duplicate", s!"duplicate formal argument '{id}'", aliasPos⟩
   return .pattern fields.toList ellipsis aliasName
 
 /-- Two tokens after the opening brace distinguish a pattern from a set
@@ -206,10 +217,10 @@ private def selection (sub : P Expr) : Nat → P Expr
   | 0 => tooDeep
   | n+1 => do
     let p := (← peek).pos
-    let e ← atom sub (selection sub n)
+    let e ← atom sub (nested (selection sub n))
     if ← eat "." then
       let path ← attrPath sub
-      let fallback ← if ← eat "or" then do pure (some (← selection sub n)) else pure none
+      let fallback ← if ← eat "or" then do pure (some (← nested (selection sub n))) else pure none
       return .loc p (.select e path fallback)
     -- Historical syntax for applying a function to the variable named or.
     let orPos := (← peek).pos
@@ -253,9 +264,9 @@ private def operators (sub : P Expr) : Nat → Nat → P Expr
   | n+1, minimum => do
     let p := (← peek).pos
     let mut lhs ← if ← eat "-" then do
-        pure (.loc p (.unary .neg (← operators sub n 12)))
+        pure (.loc p (.unary .neg (← nested (operators sub n 12))))
       else if ← eat "!" then do
-        pure (.loc p (.unary .not (← operators sub n 7)))
+        pure (.loc p (.unary .not (← nested (operators sub n 7))))
       else application sub (n+1)
     for _ in [:(← remaining)] do
       let token ← peek
@@ -266,7 +277,7 @@ private def operators (sub : P Expr) : Nat → Nat → P Expr
       let some (op, prec, assoc) := infixInfo token.kind | break
       if prec < minimum then break
       advance
-      let rhs ← operators sub n (if assoc == .right then prec else prec+1)
+      let rhs ← nested (operators sub n (if assoc == .right then prec else prec+1))
       lhs := .loc token.pos (.binary op lhs rhs)
       if assoc == .neither then
         if let some (_, nextPrec, _) := infixInfo (← current) then
@@ -278,7 +289,7 @@ private def expression : Nat → P Expr
   | 0 => tooDeep
   | n+1 => do
     let t ← peek
-    let sub := expression n
+    let sub := nested (expression n)
     match t.kind with
     | .ident x =>
       match (← peek 1).kind with

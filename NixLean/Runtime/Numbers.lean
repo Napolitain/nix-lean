@@ -27,7 +27,7 @@ private def binary64 (n d : Nat) : Nat := Id.run do
   -- If rounding carries out of the significand the exponent increases too.
   return (e + 1022).toNat * 2^52 + roundEven a b
 
-def parse (s : String) : Option Float := do
+private def parseWith (jsonMode : Bool) (s : String) : Option Float := do
   let (mantissa, exponent) ← match (s.replace "E" "e").splitOn "e" with
     | [m] => some (m, (0 : Int))
     | [m, e] => do
@@ -42,11 +42,16 @@ def parse (s : String) : Option Float := do
   let n ← digits.toNat?
   if n == 0 then return 0
   let e := exponent - Int.ofNat frac.length
+  if jsonMode && e < -325 - Int.ofNat digits.length then return 0
   guard (e ≤ 309 && e ≥ -325 - Int.ofNat digits.length)
   let (a, b) := scale n 1 10 e
   let bits := binary64 a b
-  guard (bits ≥ 2^52 && bits < 2047 * 2^52)
+  guard ((jsonMode || bits ≥ 2^52) && bits < 2047 * 2^52)
   return Float.ofBits bits.toUInt64
+
+def parse := parseWith false
+
+def parseJSON := parseWith true
 
 private def zeros (n : Nat) : String := String.ofList (List.replicate n '0')
 

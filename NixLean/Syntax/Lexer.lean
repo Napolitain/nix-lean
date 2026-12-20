@@ -1,4 +1,4 @@
-import NixLean.Syntax.Token
+import NixLean.Syntax.Integer
 import NixLean.Runtime.Numbers
 
 namespace NixLean
@@ -68,12 +68,8 @@ private def number (s : String) (i : Nat) (p : Pos) : Except Diagnostic Step := 
   let isFloat := atByte s dot == '.' &&
     ((dot > i && atByte s i != '0') || (dot ≤ i+1 && (atByte s (dot+1)).isDigit))
   if !isFloat then
-    let mut m := 0
-    for j in [i:dot] do
-      m := 10*m + ((atByte s j).toNat - '0'.toNat)
-      if m > 9223372036854775807 then
-        return ← syntaxError p "invalid integer, literal exceeds signed 64-bit range"
-    return { stop := dot, token := some (.integer m) }
+    let token ← Integer.literal s i (dot-i) p
+    return { stop := dot, token := some token }
   let endFrac := skipWhile s (dot+1) Char.isDigit
   let mut stop := endFrac
   if atByte s stop == 'e' || atByte s stop == 'E' then
@@ -141,6 +137,12 @@ private def path (s : String) (i : Nat) (p : Pos) (first : Bool) : Except Diagno
   if atByte s (stop-1) == '/' && !isHole s stop then
     return ← syntaxError { p with column := p.column + (stop-i) - 1 } "path has a trailing slash"
   let text := slice s i stop
+  -- In upstream's initial path chunk, a repeated slash ends the path
+  -- token and starts an extra string fragment. Exactly one such fragment
+  -- is accepted before an interpolation, none before a plain path end.
+  if first && text.contains "//" then
+    if !isHole s stop || text.contains "///" || (text.splitOn "//").length > 2 then
+      return ← syntaxError p "unexpected repeated slash before path interpolation"
   return if first then ⟨stop, some (.pathStart text), .push .path⟩
     else { stop, token := some (.fragment text) }
 
