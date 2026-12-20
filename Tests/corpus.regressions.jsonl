@@ -1,0 +1,46 @@
+{"id": "sharing.pattern-outer", "expr": "let f = x: x; in ({ x ? f }: [ x ] == [ f ]) {}", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pattern-explicit", "expr": "let f = x: x; in ({ x ? f }: [ x ] == [ f ]) { x = f; }", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pattern-previous", "expr": "({ a, b ? a }: [ a ] == [ b ]) { a = x: x; }", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pattern-forward", "expr": "({ b ? a, a }: [ a ] == [ b ]) { a = x: x; }", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pattern-prior", "expr": "let b = null; in ({ a, b ? a }: [ a ] == [ b ]) { a = x: x; }", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.pattern-prior-forward", "expr": "let b = null; in ({ b ? a, a }: [ a ] == [ b ]) { a = x: x; }", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.pattern-chain", "expr": "({ a ? uz, uz ? v, v }: [ a ] == [ v ]) { v = x: x; }", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.pattern-default-shadow", "expr": "let f = x: x; in ({ a ? f, f ? (x: x) }: [ a ] == [ f ]) {}", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pre-interned-x", "expr": "let z = x; x = x: x; in [ z ] == [ x ]", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pre-interned-x-y", "expr": "let y = x; x = x: x; in [ y ] == [ x ]", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pre-interned-x-g", "expr": "let g = x; x = x: x; in [ g ] == [ x ]", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.pre-interned-x-c", "expr": "let c = x; x = x: x; in [ c ] == [ x ]", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.forward-function", "expr": "let z = f; f = x: x; in [ z ] == [ f ]", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.backward-function", "expr": "let f = x: x; z = f; in [ z ] == [ f ]", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.alias-with", "expr": "with { f = x: x; }; [ f ] == [ f ]", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.inherit-source", "expr": "let f = x: x; in { inherit ({ inherit f; }) f; } == { f = f; }", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.elem-at", "expr": "let f = x: x; in builtins.elem (builtins.head [ f ]) [ f ]", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.map", "expr": "let f = x: x; in [ f ] == (map (x: x) [ f ])", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.filter", "expr": "let f = x: x; in [ f ] == (builtins.filter (_: true) [ f ])", "expect": {"exit": 0, "value": true}}
+{"id": "sharing.lazy-error", "expr": "let x = builtins.trace \"same\" (throw \"bad\"); in { inherit x; } == { inherit x; }", "expect": {"exit": 1, "trace": ["same"], "error": "throw"}}
+{"id": "sharing.whnf", "expr": "let x = builtins.trace \"same\" { y = builtins.trace \"child\" 1; }; in [ x ] == [ x ]", "expect": {"exit": 0, "trace": ["same"], "value": true}}
+{"id": "sharing.trace-before", "expr": "let x = builtins.trace \"once\" 42; in builtins.trace [ x ] x", "expect": {"exit": 0, "trace": ["[ «thunk» ]", "once"], "value": 42}}
+{"id": "sharing.trace-after", "expr": "let x = builtins.trace \"once\" 42; in builtins.seq x (builtins.trace [ x ] 1)", "expect": {"exit": 0, "trace": ["once", "[ 42 ]"], "value": 1}}
+{"id": "order.concat-left-error", "expr": "(throw \"L\") ++ (abort \"R\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "order.concat-right-error", "expr": "true ++ (throw \"R\")", "expect": {"exit": 1, "error": "throw"}}
+{"id": "order.concat-trace", "expr": "(builtins.trace \"L\" 1) ++ (builtins.trace \"R\" true)", "expect": {"exit": 1, "trace": ["L", "R"], "error": "type"}}
+{"id": "order.update-errors", "expr": "(throw \"L\") // (abort \"R\")", "expect": {"exit": 1, "error": "abort"}}
+{"id": "order.update-trace", "expr": "(builtins.trace \"L\" {}) // (builtins.trace \"R\" {})", "expect": {"exit": 0, "trace": ["R", "L"], "value": {}}}
+{"id": "order.mixed-comparison", "expr": "(builtins.trace \"L\" 1) > (builtins.trace \"R\" 2)", "expect": {"exit": 0, "trace": ["R", "L"], "value": false}}
+{"id": "order.select", "expr": "(throw \"base\").${abort \"key\"} or 42", "expect": {"exit": 1, "error": "throw"}}
+{"id": "order.has", "expr": "(throw \"base\") ? ${abort \"key\"}", "expect": {"exit": 1, "error": "throw"}}
+{"id": "json.bom", "expr": "builtins.fromJSON \"\ufefftrue\"", "expect": {"exit": 0, "value": true}}
+{"id": "json.bom-before-space", "expr": "builtins.fromJSON \"\ufeff true\"", "expect": {"exit": 0, "value": true}}
+{"id": "json.bom-after-space", "expr": "builtins.fromJSON \" \ufefftrue\"", "expect": {"exit": 1, "error": "serialization"}}
+{"id": "json.bom-twice", "expr": "builtins.fromJSON \"\ufeff\ufefftrue\"", "expect": {"exit": 1, "error": "serialization"}}
+{"id": "json.tab", "expr": "builtins.toJSON \"a\\tb\"", "expect": {"exit": 0, "value": "\"a\\tb\""}}
+{"id": "json.controls", "expr": "builtins.toJSON (builtins.fromJSON \"\\\"\\\\b\\\\f\\\\r\\\\n\\\\t\\\"\")", "expect": {"exit": 0, "value": "\"\\b\\f\\r\\n\\t\""}}
+{"id": "json.escaped-controls", "expr": "builtins.toJSON \"\\\\u0008\\\\u0009\\\\u000c\"", "expect": {"exit": 0, "value": "\"\\\\u0008\\\\u0009\\\\u000c\""}}
+{"id": "json.key", "expr": "builtins.toJSON { \"k\\t\" = 42; }", "expect": {"exit": 0, "value": "{\"k\\t\":42}"}}
+{"id": "json.nul", "expr": "builtins.fromJSON \"\\\"\\\\u0000\\\"\"", "expect": {"exit": 1, "error": "serialization"}}
+{"id": "json.uint64", "expr": "builtins.fromJSON \"9223372036854775808\"", "expect": {"exit": 1, "error": "serialization"}}
+{"id": "round.float-overflow", "expr": "builtins.ceil 9223372036854775807.0", "expect": {"exit": 1, "error": "overflow"}}
+{"id": "round.precision-loss", "expr": "builtins.floor 9007199254740993", "expect": {"exit": 1, "error": "overflow"}}
+{"id": "round.int-overflow", "expr": "builtins.ceil 9223372036854775807", "expect": {"exit": 1, "error": "overflow"}}
+{"id": "sharing.grouped-inherit-alias", "expr": "let alias = z; inherit ({ x = null; z = k: k; }) x z; in [alias] == [z]", "expect": {"exit": 0, "value": false}}
+{"id": "sharing.grouped-inherit-chain", "expr": "let aa = x; bb = aa; cc = z; inherit ({ x = k: k; z = k: k; }) x z; in [ ([aa] == [x]) ([bb] == [x]) ([cc] == [z]) ]", "expect": {"exit": 0, "value": [true, true, false]}}

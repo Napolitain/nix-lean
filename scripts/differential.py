@@ -16,6 +16,10 @@ from nix_fuzz import generate, minimize
 from nix_oracle import Engine, FIXTURES, ROOT, NIX_VERSION, normalized, run, sandbox, snapshot, unique_keys
 
 
+def comparable(observation):
+    return "failure" not in observation and observation.get("error") not in ("unsupported", "resource")
+
+
 def read_cases(name):
     seen = set()
     for line in (ROOT / "Tests" / name).read_text(encoding="utf-8").splitlines():
@@ -29,18 +33,22 @@ def read_cases(name):
         yield case
 
 
-def verify_nixpkgs(nix, root):
-    lock = json.loads((ROOT / "flake.lock").read_text())
-    locked = lock["nodes"]["nixpkgs"]["locked"]
-    if root.parent != Path("/nix/store") or not (root / "lib" / "default.nix").is_file():
-        raise ValueError("--nixpkgs needs the pinned source tree in /nix/store")
+def verify_tree(nix, root, expected_hash):
     cmd = sandbox(nix.binary, root, "nix") + [
         "--extra-experimental-features", "nix-command", "--store", "dummy://", "--offline",
         "hash", "path", "--type", "sha256", "--sri", str(root),
     ]
     proc = run(cmd, root, 120)
-    if proc.exit or proc.out.strip() != locked["narHash"]:
-        raise ValueError(f"nixpkgs hash mismatch. Expected {locked['narHash']}, got {proc}")
+    if proc.exit or proc.failure or proc.out.strip() != expected_hash:
+        raise ValueError(f"source hash mismatch for {root}. Expected {expected_hash}, got {proc}")
+
+
+def verify_nixpkgs(nix, root):
+    lock = json.loads((ROOT / "flake.lock").read_text())
+    locked = lock["nodes"]["nixpkgs"]["locked"]
+    if root.parent != Path("/nix/store") or not (root / "lib" / "default.nix").is_file():
+        raise ValueError("--nixpkgs needs the pinned source tree in /nix/store")
+    verify_tree(nix, root, locked["narHash"])
     return locked["rev"]
 
 
@@ -57,6 +65,9 @@ def cases(args):
     if args.only == "extended" or (args.only is None and args.extended):
         for case in read_cases("corpus.extended.jsonl"):
             yield "extended", case
+    if args.only == "regressions" or (args.only is None and args.regressions):
+        for case in read_cases("corpus.regressions.jsonl"):
+            yield "regressions", case
     if args.only in (None, "nixpkgs") and args.nixpkgs:
         for case in read_cases("corpus.nixpkgs.jsonl"):
             yield "nixpkgs", case
@@ -78,6 +89,8 @@ def engines(args):
                             for name in ("vm-no-fold", "vm-no-prune")]
     if args.lix:
         comparisons.append(Engine("lix", args.lix, args.timeout))
+    if args.snix:
+        comparisons.append(Engine("snix", args.snix, args.timeout))
     return comparisons
 
 
@@ -95,7 +108,7 @@ def shrink(oracle, candidate, case, left, right, budget):
 
     def reproduces(expr):
         ref, _ = oracle.eval(expr)
-        if "failure" in ref or difference(ref, right)[0] != signature[0]:
+        if not comparable(ref) or difference(ref, right)[0] != signature[0]:
             return False
         actual, _ = candidate.eval(expr)
         return ("failure" not in actual and normalized(ref) != normalized(actual)
@@ -132,11 +145,13 @@ class Report:
 
     def record(self, suite, case, engine, actual, proc, expected, ref_proc=None):
         stats = self.count(suite, engine.name, actual)
-        if "failure" not in actual and (expected is None or normalized(actual) == normalized(expected)):
+        if comparable(actual) and (expected is None or normalized(actual) == normalized(expected)):
             stats["observed" if expected is None else "matched"] += 1
             return
         stats["mismatches"] += 1
-        if engine.name != "lix" or self.args.strict_lix or "failure" in actual:
+        if engine.name not in ("lix", "snix") or (engine.name == "lix" and self.args.strict_lix):
+            self.failed = True
+        if "failure" in actual:
             self.failed = True
         print(f"{suite}/{engine.name} {case['id']}  expected {expected}  got {actual}",
               file=sys.stderr, flush=True)
@@ -153,7 +168,7 @@ class Report:
                               "expected": expected, "actual": actual})
         write_json(path, entry)
         if (suite == "generated" and self.args.minimize and not case.get("impure")
-                and engine.name not in ("nix", "lix") and "failure" not in actual):
+                and not engine.upstream and "failure" not in actual):
             short = shrink(self.oracle, engine, case, expected, actual, self.args.minimize)
             if short != case["expr"]:
                 entry["reduced"] = short
@@ -193,6 +208,8 @@ def evaluate(args):
     if any(not e.upstream for e in comparisons):
         report.metadata["nixlean_sha256"] = hashlib.sha256(Path(args.binary).read_bytes()).hexdigest()
     for engine in comparisons:
+        if engine.name == "snix":
+            report.metadata["snix_sha256"] = hashlib.sha256(Path(engine.binary).read_bytes()).hexdigest()
         if engine.version:
             report.metadata[engine.name] = engine.version
             print(f"Secondary {engine.version}", flush=True)
@@ -210,9 +227,16 @@ def evaluate(args):
         params = case["expr"], cwd, case.get("impure", False)
         reference, ref_proc = oracle.eval(*params)
         report.record(suite, case, oracle, reference, ref_proc, case.get("expect"))
-        if "failure" in reference:
+        if not comparable(reference):
             continue
         for engine in comparisons:
+            if engine.name == "snix":
+                reason = ("impure" if case.get("impure") else "error" if "error" in reference
+                          else "trace" if "trace" in reference else None)
+                if reason:
+                    stats = report.suites[suite].setdefault("snix", Counter())
+                    stats["skipped_" + reason] += 1
+                    continue
             if engine.name.startswith("vm") and not case.get("vm"):
                 continue
             actual, proc = engine.eval(*params)
@@ -227,6 +251,7 @@ def parse_args():
     parser.add_argument("--binary", default=ROOT / ".lake/build/bin/nixlean", type=Path)
     parser.add_argument("--nix", default="nix", help=f"upstream Nix {NIX_VERSION} executable")
     parser.add_argument("--lix", metavar="PATH", help="compare Lix as a secondary oracle")
+    parser.add_argument("--snix", metavar="PATH", help="compare snix-eval on pure trace-free values")
     parser.add_argument("--strict-lix", action="store_true", help="fail also on Lix semantic drift")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--oracle-only", action="store_true", help="skip NixLean, audit the oracle")
@@ -235,7 +260,8 @@ def parse_args():
     parser.add_argument("--passes", action="store_true", help="also disable each VM pass separately")
     parser.add_argument("--nixpkgs", type=Path, help="include real lib tests from pinned source path")
     parser.add_argument("--extended", action="store_true", help="add builtin and edge cases")
-    parser.add_argument("--only", choices=["core", "extended", "generated", "nixpkgs"],
+    parser.add_argument("--regressions", action="store_true", help="add discovered discrepancies")
+    parser.add_argument("--only", choices=["core", "extended", "regressions", "generated", "nixpkgs"],
                         help="select one suite")
     parser.add_argument("--case", action="append", metavar="PREFIX", help="filter by test ID prefix")
     parser.add_argument("--replay", type=Path, help="rerun a saved JSON discrepancy")

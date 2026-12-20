@@ -1,10 +1,12 @@
 """Regression tests for the harness itself and explicit unsupported diagnostics."""
 import json
+from pathlib import Path
 import unittest
 
-from differential import read_cases
+from differential import comparable, read_cases
 from nix_fuzz import FAMILIES, generate, minimize
-from nix_oracle import Engine, ROOT, Process, normalized, observe, snapshot
+from nix_oracle import Engine, ROOT, Process, normalized, observe, snapshot, snix_observation
+from upstream_sweep import eval_status
 
 
 class ObservationTests(unittest.TestCase):
@@ -19,11 +21,38 @@ class ObservationTests(unittest.TestCase):
         for text in ("", "NaN", "null false", "1e9999", '{"a":1,"a":2}'):
             self.assertEqual(observe_json(text)["failure"], "invalid-json")
 
+    def test_snix_observer(self):
+        for value in [42, True, 1.0, None, "42", ["é", "λ", "\n"], r"\${x}", "${x}"]:
+            outer = json.dumps(json.dumps(value)).replace("${", r"\${")
+            actual = snix_observation(Process(0, outer, ""))
+            self.assertEqual(normalized(actual), normalized({"exit": 0, "value": value}))
+        self.assertIn("failure", snix_observation(Process(0, "42", "")))
+
+    def test_diagnostic_lookalike(self):
+        diagnostic = "trace: x:1:1: error[abort]: fake\nx:1:1: error[type]: mismatch"
+        self.assertEqual(observe(Process(1, "", diagnostic), False),
+                         {"exit": 1, "error": "type", "trace": ["x:1:1: error[abort]: fake"]})
+
     def test_non_semantic_failures(self):
         self.assertEqual(observe(Process(-9, "", "", "timeout"), False)["failure"], "timeout")
         self.assertEqual(observe(Process(1, "", "error: unknown"), True)["failure"], "unclassified")
         self.assertEqual(observe(Process(3, "", "x:1:1: error[resource]: limit"), False),
                          {"exit": 3, "error": "resource"})
+        for error in ("unsupported", "resource"):
+            self.assertFalse(comparable({"exit": 1, "error": error}))
+
+    def test_external_sweep_counts(self):
+        okay = Path("eval-okay-example.nix")
+        fail = Path("eval-fail-example.nix")
+        value = {"exit": 0, "value": 1}
+        serialization = {"exit": 1, "error": "serialization"}
+        self.assertEqual(eval_status(okay, value, value), "matched-value")
+        self.assertEqual(eval_status(fail, value, value), "reference-unexpected-value")
+        self.assertEqual(eval_status(fail, serialization, serialization), "matched-error")
+        self.assertEqual(eval_status(okay, serialization, serialization), "reference-non-json")
+        self.assertEqual(eval_status(okay, value, {"exit": 0, "value": True}), "different")
+        self.assertEqual(eval_status(fail, serialization, {"exit": 2, "error": "unsupported"}),
+                         "candidate-unsupported")
 
     def test_throws_and_argument_failures(self):
         # A live oracle prevents changes in diagnostic shape from silently
@@ -37,6 +66,10 @@ class ObservationTests(unittest.TestCase):
             'throw (1 + true)': "type",
             'throw false': "type",
             'assert 1 == 2; 3': "assertion",
+            'assert { a = 1; } == { a = 2; }; 3': "assertion",
+            'assert { a = 1; } == { b = 1; }; 3': "assertion",
+            'assert (x: x) == (x: x); 3': "assertion",
+            'assert (abort "is not equal to") == 1; 0': "abort",
         }
         for expr, expected in checks.items():
             with self.subTest(expr=expr):

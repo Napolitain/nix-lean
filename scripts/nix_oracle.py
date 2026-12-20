@@ -62,8 +62,8 @@ def sandbox(binary, cwd, engine):
     """No unconfined fallback. The generated grammar never emits IO builtins."""
     if sys.platform == "darwin":
         profile = DARWIN_PROFILE + ("(allow process-fork)" if engine == "lix" else "")
-        return [executable("sandbox-exec"), "-D", f"EXE={binary}", "-D", f"INPUT={cwd}", "-D", f"FIXTURES={FIXTURES}",
-                "-p", profile, binary]
+        return [executable("sandbox-exec"), "-D", f"EXE={binary}", "-D", f"INPUT={cwd}",
+                "-D", f"FIXTURES={FIXTURES}", "-p", profile, binary]
     if sys.platform.startswith("linux"):
         # --unshare-all includes network, IPC, PID and user namespaces.
         command = [executable("bwrap"), "--unshare-all", "--die-with-parent",
@@ -129,7 +129,8 @@ class Process:
 def run(command, cwd, timeout):
     env = {
         "HOME": str(FIXTURES), "TMPDIR": str(FIXTURES), "USER": "nixlean", "LOGNAME": "nixlean",
-        "NIX_STATE_DIR": str(FIXTURES), "NIX_CONF_DIR": str(FIXTURES), "NIX_USER_CONF_FILES": "/dev/null", "NIX_PATH": "",
+        "NIX_STATE_DIR": str(FIXTURES), "NIX_CONF_DIR": str(FIXTURES),
+        "NIX_USER_CONF_FILES": "/dev/null", "NIX_PATH": "",
         "PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC", "NO_COLOR": "1",
     }
     # Parent-owned, unlinked files also bound the amount of output we buffer.
@@ -145,27 +146,37 @@ def run(command, cwd, timeout):
                     failure = "signal"
             out.seek(0)
             err.seek(0)
-            return Process(code, out.read(MAX_OUTPUT).decode("utf-8", "replace"),
-                           err.read(MAX_OUTPUT).decode("utf-8", "replace"), failure)
+            stdout = out.read(MAX_OUTPUT)
+            try:
+                text = stdout.decode("utf-8")
+            except UnicodeDecodeError:
+                failure = failure or "invalid-utf8"
+                text = stdout.decode("utf-8", "replace")
+            return Process(code, text, err.read(MAX_OUTPUT).decode("utf-8", "replace"), failure)
 
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 CATEGORIES = [
     ("unsupported", r"shadowing symbol .* used in internal expressions is not allowed"),
-    ("serialization", r"cannot convert .* to json|json\.exception|cannot seriali[sz]e"),
+    ("serialization", r"cannot convert .* to json|json\.exception|cannot seriali[sz]e|"
+                      r"unsigned json number .* outside of nix integer range|"
+                      r"cannot be represented as nix string because it contains null bytes"),
     ("duplicate", r"already defined|duplicate formal|duplicate attribute"),
-    ("syntax", r"syntax error|invalid integer|invalid float|unexpected (?:end|character)"),
+    ("syntax", r"syntax error|invalid integer|invalid float|unexpected (?:end|character)|"
+               r"dynamic attributes not allowed in (?:inherit|let)|path has a trailing slash"),
     ("undefined", r"undefined variable"),
     ("missing", r"attribute .* missing|attribute .* not found"),
-    ("recursion", r"infinite recursion|stack overflow"),
-    ("overflow", r"integer overflow"),
+    ("recursion", r"infinite recursion"),
+    ("overflow", r"integer overflow|nixfloat argument .* is not in the range of nixint|"
+                 r"nixint argument .* (?:was rounded to|caused undefined behavior)"),
     ("division", r"division by zero"),
     ("assertion", r"assertion .*failed"),
     ("abort", r"evaluation aborted"),
     ("argument", r"called (?:without required|with unexpected) argument|have different lengths"),
     ("index", r"called on an empty list|called with index|index .* out of bounds|"
               r"negative start position|cannot create list of size"),
-    ("io", r"does not exist|no such file or directory|cannot read file"),
+    ("io", r"does not exist|no such file or directory|cannot read file|"
+           r"doesn't represent an absolute path"),
     ("type", r"requires a function|expected |cannot (?:add|coerce|compare|concatenate|subtract|multiply|divide)|"
              r"not a function|cannot update|not comparable|cannot convert"),
 ]
@@ -189,10 +200,15 @@ def nix_messages(stderr):
             # message contents and outer frames for this decision.
             frames = entry.get("trace", [])
             frame = ANSI.sub("", frames[0]["raw_msg"]) if frames else ""
-            if entry.get("line") is None and frame in (
+            if "stack overflow" in text and "throw" not in frame:
+                error = "resource"
+            elif entry.get("line") is None and frame in (
                     "while calling the 'throw' builtin", "caused by explicit throw"):
                 error = "throw"
-            elif "is not equal to" in text and "condition of the assertion" in frame:
+            elif (re.search(r"is not equal to|differs from attribute set|compare as unequal|"
+                            r"attribute name .* is contained in .* but not in", text)
+                  and any(f["raw_msg"].startswith("while evaluating the condition of the assertion")
+                          for f in frames)):
                 error = "assertion"
             else:
                 error = next((name for name, regex in CATEGORIES if re.search(regex, text)), "other")
@@ -201,7 +217,7 @@ def nix_messages(stderr):
 
 def nixlean_messages(stderr):
     traces = re.findall(r"^trace: (.*)$", stderr, re.MULTILINE)
-    found = re.findall(r"error\[([a-z-]+)\]:", stderr)
+    found = re.findall(r"^(?!trace: ).*?:\d+:\d+: error\[([a-z-]+)\]:", stderr, re.MULTILINE)
     return traces, found[0] if found else "other"
 
 
@@ -237,12 +253,30 @@ def observe(proc, upstream):
     return observation
 
 
+def snix_observation(proc):
+    """The Snix --raw printer still applies Nix string quoting to toJSON."""
+    if proc.failure or proc.exit not in (0, 1):
+        return {"exit": proc.exit, "failure": proc.failure or "unexpected-exit"}
+    if proc.exit:
+        # Only successful reference values are submitted to Snix.
+        return {"exit": proc.exit, "error": "snix-evaluation"}
+    try:
+        # Display's sole additional escape over JSON for these inputs is
+        # a backslash before a dollar followed by a left brace.
+        inner = json.loads(proc.out.replace(r"\${", "${"))
+        if not isinstance(inner, str):
+            raise ValueError("Snix did not print a quoted string")
+    except (ValueError, RecursionError):
+        return {"exit": proc.exit, "failure": "invalid-snix-output"}
+    return observe(Process(proc.exit, inner, proc.err), False)
+
+
 class Engine:
     def __init__(self, name, path, timeout):
         self.name = name
         self.binary = executable(path)
         self.timeout = timeout
-        self.upstream = name in ("nix", "lix")
+        self.upstream = name in ("nix", "lix", "snix")
         self.version = ""
         if self.upstream:
             proc = run(sandbox(self.binary, FIXTURES, name) + ["--version"], FIXTURES, timeout)
@@ -251,11 +285,19 @@ class Engine:
             self.version = proc.out.splitlines()[0]
             if name == "nix" and self.version != f"nix (Nix) {NIX_VERSION}":
                 raise ValueError(f"expected upstream Nix {NIX_VERSION}, got {self.version}")
+            if name == "snix" and "snix" not in self.version.lower():
+                raise ValueError(f"expected snix-eval, got {self.version}")
             if name == "lix" and "Lix" not in self.version:
                 raise ValueError(f"expected Lix, got {self.version}")
 
-    def eval(self, expr, cwd=FIXTURES, impure=False):
+    def eval(self, expr, cwd=FIXTURES, impure=False, *, from_file=False):
         command = sandbox(self.binary, cwd, self.name)
+        if self.name == "snix":
+            if from_file:
+                raise ValueError("the Snix adapter only handles pure expressions")
+            command += ["--no-warnings", "--raw", "--expr", f"builtins.toJSON (\n{expr}\n)"]
+            proc = run(command, cwd, self.timeout)
+            return snix_observation(proc), proc
         if self.upstream:
             command += ["--extra-experimental-features", "nix-command flakes",
                         "--store", "dummy://", "--offline", "--show-trace", "--log-format", "internal-json",
@@ -266,5 +308,7 @@ class Engine:
             command += ["eval", "--json", "--engine", self.name.split("-")[0]]
             if self.name in ("vm-no-opt", "vm-no-fold", "vm-no-prune"):
                 command += ["--" + self.name[3:]]
-        proc = run(command + ["--expr", expr], cwd, self.timeout)
+            if from_file:
+                command += ["--root", str(cwd)]
+        proc = run(command + ["--file" if from_file else "--expr", expr], cwd, self.timeout)
         return observe(proc, self.upstream), proc
