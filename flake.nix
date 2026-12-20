@@ -28,6 +28,8 @@
               ./NixLean.lean
               ./Main.lean
               ./Benchmarks/Checkpoint.lean
+              ./Benchmarks/modules.nix
+              ./examples
               ./Tests
               ./scripts
             ];

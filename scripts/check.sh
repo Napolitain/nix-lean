@@ -5,6 +5,8 @@ expected=$(sed 's/leanprover\/lean4:v//' lean-toolchain)
 lean --version | grep -F "version $expected,"
 lake build nixlean checkpoint
 python3 scripts/audit.py
+python3 scripts/test_cli.py -v
+python3 scripts/bench_test.py -v
 for suite in Tests/Parser.lean Tests/Compiler.lean; do
   lake env lean -DwarningAsError=true --run "$suite"
 done

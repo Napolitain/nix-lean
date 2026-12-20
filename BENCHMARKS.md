@@ -1,0 +1,160 @@
+# NixLean benchmarks
+
+[Early interpreter checkpoint](Benchmarks/Checkpoint.md) ·
+[Workloads](scripts/bench_cases.py) · [Runner](scripts/benchmark.py) ·
+[Summary](Benchmarks/results/final.summary.csv) · [Raw samples](Benchmarks/results/final.csv) ·
+[Environment and counters](Benchmarks/results/final.json)
+
+## Reproduction
+
+Run from the repository root. The locked development shell supplies Lean,
+Lake, Python, the upstream Nix oracle, Lix and the pinned nixpkgs sources.
+
+```sh
+nix develop
+lake build nixlean
+python3 scripts/bench_test.py -v
+python3 scripts/benchmark.py --smoke
+python3 scripts/benchmark.py --trials 9 --output .work/benchmarks/local
+python3 scripts/bench_report.py --check .work/benchmarks/local
+```
+
+For the four-way run, first [build the pinned Snix CLI](docs/DIFFERENTIAL.md#reproducing-the-snix-comparison).
+The benchmark harness checks the clean Snix checkout and logs an independent
+executable digest. The runner trusts the operator to build that binary from
+the checkout.
+
+```sh
+python3 scripts/benchmark.py --snix .work/snix-target/release/snix-eval \
+  --trials 9 --shuffle 7321 --output .work/benchmarks/four
+python3 scripts/bench_report.py --check .work/benchmarks/four
+python3 scripts/bench_report.py --check Benchmarks/results/final
+```
+
+`--case NAME` restricts the run and can be repeated. Inspect the literal input
+with `python3 scripts/bench_cases.py NAME`. The edit pair always runs together.
+`--smoke` runs one short trial and exercises both optimization switches. It
+provides no evidence of a speed increase. Python 3.9+ on macOS and Linux
+supports the runner's POSIX accounting. No third-party Python packages are needed.
+
+## Build and host
+
+The reference environment is an Apple M4 with 10 logical CPUs and 16 GiB RAM,
+macOS 27.3 (26C62), arm64. Lake uses Lean 4.35.0 and Clang 21.1.8 in the
+development shell. Native release compilation uses `-O3 -DNDEBUG` and
+`-ffp-contract=off`. The runner reads the non-path compiler switches from
+Lake's generated `Main` trace. The metadata includes the executable digests,
+Lean source digest, Python version, script hashes and measured host details.
+
+The two prebuilt binaries come from the locked nixpkgs revision. The
+[Nix 2.35.6 recipe](https://github.com/NixOS/nixpkgs/blob/1e69be93f90631933f1b6cb823bc985c152d2575/pkgs/tools/package-management/nix/modular/packaging/components.nix#L112-L135)
+selects Meson release and LTO on this platform. The
+[Lix 2.95.4 recipe](https://github.com/NixOS/nixpkgs/blob/1e69be93f90631933f1b6cb823bc985c152d2575/pkgs/tools/package-management/lix/common-lix.nix#L386-L399)
+selects `debugoptimized` and disables LTO on Darwin. The Snix comparison
+uses revision `a05e4a25ebd76e6995d4fe43f204157c63e114f4`, Rust and Cargo
+1.99.1, `--release --locked --no-default-features --features mimalloc`.
+
+## What was forced
+
+The same expression goes to each selected evaluator. Every invocation must
+succeed and produce its own independently specified answer. JSON comparison
+checks types, duplicate keys and every list element. Nix, Lix and NixLean
+use `eval --json`. At the pinned revision Snix `--no-warnings --raw` prints
+integers directly and still quotes strings. For `serialize`, `lib-mix` and `lib-modules`,
+**all** engines evaluate `builtins.toJSON` in the workload. The runner
+decodes the outer string and verifies the entire structured result.
+Serialization and printing remain inside process timings.
+
+| Workload | Demand |
+| --- | --- |
+| `literal` | Evaluate and print 42 |
+| `arithmetic` | Sum 512 multiply/subtract expressions in a balanced tree |
+| `dead-arms` | Sum 256 constant branches, each with a dormant throw |
+| `functions` | Apply 256 immediate lambdas with value-dependent branches |
+| `forward-refs` | Follow a chain of 193 let bindings, then use its first value twice |
+| `closures-2500`, `closures-5000`, `closures-10000` | Generate capturing functions, apply each to 7, sum all results |
+| `selection` | Select a deeply nested attribute 10,000 times and sum it |
+| `merge` | Make 10,000 right-biased updates and read the overriding field |
+| `recursion` | Recursively sum 1 through 150 |
+| `map-filter` | Double 16,000 integers, keep values over 5,000, sum the survivors |
+| `thunks` | Sum 10,000 pairs of references to one local computation per pair. Its unused neighbor throws |
+| `interpolate` | Render 4,000 integers inside strings, join and measure byte length |
+| `serialize` | Force both fields in all 1,024 generated sets and encode the list |
+| `parse-list` | Parse 59,239 bytes, then ask for the length of a list of 2,048 sets. Elements stay lazy |
+| `lib-range` | Import pinned `./lib`, generate 1 through 8,000 and strictly fold the sum |
+| `lib-mix` | Force `lib.fix`, `lib.pipe` via a second import and `lib.filterAttrs` with an excluded throw |
+| [`lib-modules`](Benchmarks/modules.nix) | Run `lib.evalModules` on 256 generated modules, a declaration and a limit override. Check every element of the merged list in descending order |
+| `before-edit`, `after-edit` | Import `seed.nix`, sum 4,096 shifted integers, change one byte in the file from `10` to `11` and run again |
+
+The library cases use the `flake.lock` tree after checking its NAR hash.
+Only the import workloads pass `--impure` to Nix and Lix. Every edit pair
+uses the same path and checks that the result changes by 4,096. Writing
+the file is outside the timer. These fresh runs provide a baseline for
+future incremental evaluation. No evaluator result cache persists between
+NixLean processes. The suite does not evaluate packages, generate derivations,
+contact the system daemon or activate configurations.
+
+The module example uses two synthetic options. A fixed point determines
+which definitions survive `mkIf` and `mkOrder` specifies merge order. The
+declaration sets a default limit of 64 and a separate module overrides it
+to 128. To see the output, pass the expression from the root of nixpkgs
+so `./lib` resolves to the same pinned library.
+
+```sh
+expr=$(python3 scripts/bench_cases.py lib-modules)
+exe="$PWD/.lake/build/bin/nixlean"
+(cd "$NIXLEAN_NIXPKGS" && "$exe" eval --raw --expr "$expr")
+```
+
+## Measurement protocol
+
+The runner uses a clean temporary home and configuration, an empty Nix
+search path and fixed locale. Nix and Lix use `--offline --store dummy://`
+and `--no-eval-cache`. Snix runs its default in-memory stores. Only fixed,
+reviewable programs run here. Use the separate
+[sandboxed differential harness](docs/DIFFERENTIAL.md) for fuzzing.
+
+Each engine gets an untimed version and evaluation preflight. Nine rounds
+shuffle independent jobs with a fixed seed, keeping the edit pairs adjacent.
+Each sample starts a new process. No OS page-cache flushing, CPU pinning
+or thermal control. This is a cold evaluator with typically warm filesystem
+pages. The matrix omits unsupported VM work by construction. A nonzero
+exit, timeout, malformed timing record, wrong version or different answer
+aborts the run.
+
+| Phase | Boundary |
+| --- | --- |
+| `launch` | `--version` per binary as an approximate startup cost. No subtraction from measured times |
+| `process` | Full invocation through exit, including source, evaluation and output. No diagnostic timing switches |
+| `stages` | Separate NixLean run with `--stats --repeat 1` to inspect first evaluation |
+| `batch` | One parse and compilation per process, then repeated evaluation. Fresh heaps and import maps, shared pure initial globals, preserved AST or VM program |
+| `parse` | NixLean `parse --quiet --stats` on the same `parse-list` expression, with validation timed separately |
+
+Wall time runs from just before `Popen` through `wait4`. Output goes to
+temporary files created before the timer. Child CPU sums user and system
+time. Peak RSS uses `ru_maxrss` in Darwin bytes or Linux KiB and is stored
+in bytes. These figures include CLI and runtime initialization. Small
+process-time differences can reflect the launcher, dynamic loader and timer
+resolution. No result here isolates the other implementations' evaluator
+internals.
+
+NixLean stage timers use a monotonic clock. `parseNs` covers the outer
+source. `validateNs` measures static checking. `compileNs` covers VM
+lowering, optimization, bytecode emission and the resource check.
+`evalNs` includes all loop iterations, imported file work, JSON rendering
+and counters, excluding the final stdout write. For repeated runs the CLI
+checks for errors on every iteration and emits only the last answer, which
+the harness verifies. Dividing by `runs` yields each batch mean, including
+the first iteration. The summary gives medians and inclusive 25th and 75th
+percentiles across processes. For a batch, CPU, RSS and wall time apply
+to the whole process. Only `evalUsPerRun` divides by the iteration count.
+
+Interpreter statistics describe the last iteration. `cells` counts logical
+heap entries including initial globals. `forced` counts transitions out of
+suspension. `readyReads` also counts already evaluated constants.
+`applications` includes primitive and partial applications. Import hit rate
+is `importHits / (imports + importHits)` when the denominator is positive.
+Separate preflight runs use `NIX_SHOW_STATS=1` for Nix and Lix. Their
+`nrThunks` counts thunk creation. The JSON preserves their own allocation
+and call counters separately, with no conversion to Lean heap cells.
+Allocator-level counts for Lean and Snix are unavailable here.
