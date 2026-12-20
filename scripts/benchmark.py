@@ -16,7 +16,7 @@ import sys
 import tempfile
 import time
 
-from bench_cases import suite
+from bench_cases import ExpectedDigest, suite
 from bench_report import regenerate
 from nix_oracle import (NIX_VERSION, ROOT, Process, executable, normalized,
                         snapshot, snix_observation, unique_keys)
@@ -37,6 +37,12 @@ FIELDS = ("trial phase case engine runs wallNs userUs systemUs rssBytes parseNs 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def expected_hash(case):
+    if isinstance(case.expected, ExpectedDigest):
+        return case.expected.sha256
+    return digest(normalized(case.expected).encode())
 
 
 def command_line(*args):
@@ -200,7 +206,12 @@ def check(result, phase, engine, case, runs):
                     raise ValueError("expected a quoted JSON string")
                 value = json.loads(value, object_pairs_hook=unique_keys)
             observed = {"exit": result.exit, "value": value}
-        if normalized(observed) != normalized({"exit": 0, "value": case.expected}):
+        if isinstance(case.expected, ExpectedDigest):
+            matches = (observed.get("exit") == 0 and "value" in observed
+                       and digest(normalized(observed["value"]).encode()) == expected_hash(case))
+        else:
+            matches = normalized(observed) == normalized({"exit": 0, "value": case.expected})
+        if not matches:
             raise ValueError(f"{engine} {case.name} returned a different result: {str(observed)[:300]}")
     if phase not in ("stages", "batch", "parse"):
         return {}
@@ -279,6 +290,7 @@ def run(args, binaries, tmp):
     sources = source_hash()
     meta = {
         "timestampUTC": datetime.now(timezone.utc).isoformat(),
+        "loadAverageStart": os.getloadavg(),
         "machine": machine(), "toolchain": toolchain(), "trials": args.trials,
         "smoke": args.smoke, "shuffleSeed": args.shuffle, "timeoutSeconds": args.timeout,
         "versions": {e: VERSIONS[e] for e in binaries}, "binarySha256": hashes_before,
@@ -286,7 +298,7 @@ def run(args, binaries, tmp):
         "sourceSha256": sources, "sourceCommit": source_commit(),
         "scripts": script_hashes(),
         "cases": {c.name: dict(bytes=len(c.expr.encode()), sha256=digest(c.expr.encode()),
-                               expectedSha256=digest(normalized(c.expected).encode()), vm=c.vm,
+                               expectedSha256=expected_hash(c), vm=c.vm,
                                seed=c.seed, lib=c.lib, encoded=c.encoded) for c in cases},
         "cache": "fresh processes, one preflight, no cache flush or CPU isolation, "
                  "no Nix/Lix eval cache, NixLean batch reuses parse and VM program",
@@ -333,6 +345,7 @@ def run(args, binaries, tmp):
         print(f"{'preflight' if not trial else f'trial {trial}/{args.trials}'} OK", flush=True)
     if hashes(binaries) != hashes_before or sources != source_hash() or script_hashes() != meta["scripts"]:
         raise RuntimeError("benchmark binary, scripts or evaluator sources changed during run")
+    meta["loadAverageEnd"] = os.getloadavg()
     return rows, meta
 
 

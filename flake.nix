@@ -31,6 +31,7 @@
               ./Benchmarks/Checkpoint.lean
               ./Benchmarks/modules.nix
               ./Benchmarks/hello.nix
+              ./Benchmarks/nixos-ids.nix
               ./examples
               ./Tests
               ./scripts

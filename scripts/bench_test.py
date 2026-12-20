@@ -7,9 +7,9 @@ import sys
 import tempfile
 import unittest
 
-from bench_cases import Case, suite
+from bench_cases import Case, ExpectedDigest, suite
 from bench_report import summary
-from benchmark import (VM_FLAGS, Process, check, command, environment,
+from benchmark import (VM_FLAGS, Process, check, command, environment, expected_hash,
                        measure, on_timeout, plan)
 
 
@@ -30,6 +30,14 @@ class Integrity(unittest.TestCase):
             for value in ('{"x":0}', '{"x":0,"x":1}', "{}", '{"x":true}'):
                 with self.assertRaises(ValueError):
                     check(Process(0, json.dumps(value), ""), "process", engine, case, 1)
+
+    def test_digest_observes_every_field(self):
+        full = Case("set", "{}", {"a": 42, "b": [0]}, 1)
+        pinned = Case("set", "{}", ExpectedDigest(expected_hash(full)), 1)
+        check(Process(0, '{"b":[0],"a":42}', ""), "process", "nix", pinned, 1)
+        for text in ('{"a":42,"b":[false]}', '{"a":42}', '{"a":42,"b":[1]}'):
+            with self.assertRaises(ValueError):
+                check(Process(0, text, ""), "process", "nix", pinned, 1)
 
     def test_stats_and_switches(self):
         stats = dict(runs=10, engine="vm", fold=True, prune=False,

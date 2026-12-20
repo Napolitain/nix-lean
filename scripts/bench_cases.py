@@ -6,6 +6,12 @@ from typing import Optional
 
 
 @dataclass(frozen=True)
+class ExpectedDigest:
+    """SHA-256 of the entire normalized value for a large pinned fixture."""
+    sha256: str
+
+
+@dataclass(frozen=True)
 class Case:
     name: str
     expr: str
@@ -92,6 +98,12 @@ def suite():
     modules = Path(__file__).resolve().parents[1] / "Benchmarks/modules.nix"
     yield Case("lib-modules", modules.read_text().rstrip(), list(range(127, -1, -1)), 3,
                lib=True, encoded=True)
+
+    # Force all 194 UID and 212 GID definitions from an unmodified NixOS module.
+    ids = modules.with_name("nixos-ids.nix")
+    yield Case("nixos-ids", ids.read_text().rstrip(),
+               ExpectedDigest("a2245cd2959743f81766e8df8744dfa4e574293e8ba49f5156a4d5ae909fbd02"),
+               3, lib=True, encoded=True)
 
     # Use the package entry directly. No store operation or drvPath demand
     # is part of this workload. Every engine serializes the same nine fields.
