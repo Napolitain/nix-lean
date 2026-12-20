@@ -22,6 +22,7 @@
             root = ./.;
             fileset = pkgs.lib.fileset.unions [
               ./lean-toolchain
+              ./builtins.json
               ./lake-manifest.json
               ./lakefile.toml
               ./NixLean
@@ -29,6 +30,7 @@
               ./Main.lean
               ./Benchmarks/Checkpoint.lean
               ./Benchmarks/modules.nix
+              ./Benchmarks/hello.nix
               ./examples
               ./Tests
               ./scripts

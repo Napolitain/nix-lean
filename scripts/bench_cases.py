@@ -86,6 +86,17 @@ def suite():
     yield Case("lib-modules", modules.read_text().rstrip(), list(range(127, -1, -1)), 3,
                lib=True, encoded=True)
 
+    # Use the package entry directly. No store operation or drvPath demand
+    # is part of this workload. Every engine serializes the same nine fields.
+    package = Path(__file__).resolve().parents[1] / "Benchmarks" / "hello.nix"
+    for system in ("x86_64-linux", "aarch64-darwin"):
+        metadata = dict(name="hello-2.12.3", pname="hello", version="2.12.3",
+                        homepage="https://www.gnu.org/software/hello/manual/",
+                        description="Program that produces a familiar, friendly greeting",
+                        outputName="out", outputs=["out"], system=system, type="derivation")
+        yield Case("hello-" + system, f'({package.read_text()}) "{system}"', metadata,
+                   2, lib=True, encoded=True)
+
     # The runner always pairs these cases in order, at the same path.
     for name, seed in [("before-edit", 10), ("after-edit", 11)]:
         yield Case(name, "let seed = import ./seed.nix; in " + fold("n + seed", 4096),
