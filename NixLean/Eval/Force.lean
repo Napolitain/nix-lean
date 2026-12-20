@@ -6,7 +6,7 @@ def requireField (p : Pos) (attrs : Attrs) (name : String) : EvalM Addr := do
   let some a := attrs.get? name | failAt p "missing" s!"attribute '{name}' missing"
   return a
 
-private def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
+def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
   | .expr env term => ops.eval env term
   | .call fn args => do appMany ops p (← ops.force p fn) args
   | .field source name => do

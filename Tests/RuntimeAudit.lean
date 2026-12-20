@@ -1,3 +1,4 @@
+import NixLean.Proofs.ForceExamples
 import NixLean.Eval.Catalogue
 import NixLean.Proofs.Context
 import NixLean.Proofs.LazyExamples
@@ -33,3 +34,11 @@ open NixLean
 #print axioms Lazy.failed_thunk_shared
 #print axioms Lazy.successful_thunk_shared
 #print axioms Lazy.recursive_call_diverges
+#print axioms Runtime.force_cached
+#print axioms Runtime.force_reentry
+#print axioms Runtime.force_suspended
+#print axioms Runtime.force_once
+#print axioms Runtime.force_retry
+#print axioms Runtime.force_self
+#print axioms Runtime.conditional_lazy
+#print axioms Runtime.captured_thunk

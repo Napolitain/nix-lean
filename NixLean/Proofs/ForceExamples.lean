@@ -1,0 +1,46 @@
+import NixLean.Eval.Interpreter
+import NixLean.Proofs.Force
+
+namespace NixLean.Runtime
+
+private def selfJob : Work :=
+  .expr { frames := [(.ofList [("x", 0)])] } (.var "x")
+
+private def selfMachine (files : Files) : Machine :=
+  { config := { files }, heap := #[.suspended selfJob] }
+
+private def loopError : Diagnostic := ⟨"recursion", "infinite recursion encountered", {}⟩
+
+theorem force_self (files : Files) (prim : Primitives) :
+    (force (operations prim 4) {} 0).run.run (selfMachine files) =
+      pure (.error loopError, { selfMachine files with
+        heap := #[.evaluated (.error loopError)]
+        stats := { forced := 1, expressions := 1 } }) := by
+  rfl
+
+/-- A witness using the very closure environment installed by the interpreter.
+    The unused branch is arbitrary. No validation of that branch is claimed. -/
+theorem conditional_lazy (files : Files) (prim : Primitives) (unused : Expr) :
+    let env : Env := { frames := [(.ofList [("b", 0)])] }
+    let s : Machine := { config := { files }, heap := #[.evaluated (.ok (.bool true))] }
+    let test := Expr.ifThenElse (.var "b") (.int 42) unused
+    ((operations prim 5).eval env test).run.run s =
+      pure (.ok (.int 42), { s with stats := { expressions := 3, hits := 1 } }) := by
+  rfl
+
+set_option maxRecDepth 8192 in
+/-- Two occurrences of the same delayed application share its one result.
+    The captured variable x comes from the outer closure. -/
+theorem captured_thunk (files : Files) (prim : Primitives) :
+    let add := Expr.lambda (.simple "x") (.lambda (.simple "y") (.binary .add (.var "x") (.var "y")))
+    let call := Expr.app (.app add (.int 20)) (.int 1)
+    let twice := Expr.lambda (.simple "z") (.binary .add (.var "z") (.var "z"))
+    let program := Expr.app twice call
+    let s : Machine := { config := { files } }
+    ((operations prim 20).eval {} program).run.run s =
+      pure (.ok (.int 42), { s with
+        heap := #[.evaluated (.ok (.int 21)), .evaluated (.ok (.int 20)), .evaluated (.ok (.int 1))]
+        stats := { expressions := 12, forced := 1, hits := 3, applications := 3 } }) := by
+  rfl
+
+end NixLean.Runtime
