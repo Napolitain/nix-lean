@@ -11,7 +11,7 @@ lake build nixlean
 python3 scripts/test_differential.py -v
 python3 scripts/differential.py
 python3 scripts/differential.py --vm --passes --extended --regressions --primitives \
-  --nixpkgs "$NIXLEAN_NIXPKGS" --lix "$LIX" --fuzz 192 --seed 42 \
+  --nixpkgs "$NIXLEAN_NIXPKGS" --lix "$LIX" --fuzz 1024 --seed 42 --timeout 20 \
   --report .work/compatibility.json
 ```
 
@@ -22,6 +22,27 @@ The last command expands the comparison. Each invocation snapshots the
 executable before evaluating it, allowing Lake to relink during a run.
 The optional report includes the snapshot SHA-256, oracle versions, selected
 seed, timeout, per-suite counts and observed discrepancies.
+
+## Reproducing the full reports
+
+After following the [Snix setup](#reproducing-the-snix-comparison) and
+obtaining the pinned Nix source, run these commands inside `nix develop`.
+
+```sh
+nix build --out-link .work/nix-src .#nix-source
+bash scripts/compare.sh
+python3 scripts/evidence.py --check
+```
+
+[The full script](../scripts/compare.sh) runs the four-way harness,
+[sharing](SHARING.md), [contexts](CONTEXTS.md), external fixtures and
+focused suites. It creates a new local directory under `.work`. Its
+[export step](../scripts/evidence.py) checks for the same executable,
+oracle and platform across reports, verifies denominators, and retains
+case IDs and differences in category, value or trace without copying raw
+process logs. The last command checks the [committed reports](results).
+It works offline and needs no Snix executable. An export check validates
+record structure and consistency, independently of rerunning the oracle.
 
 ## Inputs and denominators
 
@@ -109,14 +130,14 @@ It uses the original expression inside `builtins.toJSON (…)`. The
 adapter decodes that outer string before parsing the inner JSON. It runs
 only successful, pure and trace-free reference values. The selection rule
 is independent of Snix results, yielding 169 eligible core records,
-95 extended records, 27 regressions and 61 primitives. Skips are reported as impure, error
+95 extended records, 29 regressions and 92 primitives. Skips are reported as impure, error
 or trace in that order. Snix value differences are informational. The report records its
 CLI version and executable digest, and does not infer a Git revision from
-the binary. Never use these wrapped executions for timing comparisons.
+the binary. The [timing runner](../BENCHMARKS.md) uses a separate protocol with identical workload sources.
 
 ### Reproducing the Snix comparison
 
-The comparison build used Rust and Cargo 1.99.1 from the locked nixpkgs
+The comparison build used rustc 1.99.1 and Cargo 1.99.0 from the locked nixpkgs
 source, a native compiler and `protoc` 36.2. On Apple silicon use the command
 line developer tools for the SDK and linker. Cloning and Cargo dependency
 resolution need network access during setup. The evaluator runs offline.
@@ -141,11 +162,11 @@ git -C .work/snix checkout --detach a05e4a25ebd76e6995d4fe43f204157c63e114f4
 )
 python3 scripts/differential.py --oracle-only \
   --snix .work/snix-target/release/snix-eval --extended --regressions --primitives \
-  --fuzz 192 --seed 42 --report .work/snix-observations.json
+  --fuzz 1024 --seed 42 --timeout 20 --report .work/snix-observations.json
 ```
 
 On macOS this build matched 169/169 eligible core, 85/95 extended,
-15/27 regression, 51/61 primitive and 143/143 generated reference values.
+15/29 regression, 71/92 primitive and 762/762 generated reference values.
 The differences included nested function identity, strictness on empty
 lists, numeric conversions and JSON decoding. The Snix CLI also exposes
 the harness environment for `getEnv`, while pure Nix redacts it. These samples overlap in subject matter
@@ -163,7 +184,7 @@ mkdir -p .work
 nix build --out-link .work/nix-src .#nix-source
 # Use the Snix checkout above or omit --snix-source.
 python3 scripts/upstream_sweep.py --nix-source .work/nix-src \
-  --snix-source .work/snix --report .work/upstream.json
+  --snix-source .work/snix --timeout 15 --report .work/upstream.json
 python3 scripts/upstream_sweep.py --nix-source .work/nix-src \
   --case parse- --strict
 ```
@@ -189,19 +210,18 @@ each file, even when the reference observation could not be classified.
 By default the command is an exploratory report. Use `--strict` to fail on any attempted case
 outside a matching status.
 
-### Example sweep results
+### External sweep results
 
-A macOS run on the native interpreter with executable SHA-256 prefix
-`29ebd7d6444d2e40` gave the following counts. This snapshot preceded the
-path-existence corrections and the dedicated regular expression diagnostic.
-These counts illustrate the scope of the sweep and can change with the
-implementation or diagnostic classifier.
+The [file-level report](results/upstream.json) records the source hashes,
+native binary digest, case classifications and unsupported features.
+The comparison ran on macOS with a 15-second wall limit per process.
 
 | Fixture source | Files | Matching JSON values | Matching errors | Parse decisions only | Different | Unsupported | Reference unavailable | Skipped |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Nix language | 483 | 94 | 202 | 54 | 2 | 53 | 37 | 41 |
-| Snix native | 251 | 213 | 14 | 0 | 1 | 8 | 8 | 7 |
-| Snix Nix 2.3 | 106 | 46 | 7 | 25 | 1 | 10 | 2 | 15 |
+| Nix language | 483 | 107 | 210 | 54 | 1 | 36 | 34 | 41 |
+| Snix native | 251 | 218 | 14 | 0 | 0 | 4 | 8 | 7 |
+| Snix Nix 2.3 | 106 | 52 | 7 | 25 | 0 | 5 | 2 | 15 |
+| Total | 840 | 377 | 231 | 79 | 1 | 45 | 44 | 63 |
 
 * The 79 parse decisions comprised 24 acceptances and 55 rejections.
 * Skips include helper files, disabled tests, XML output, tests requiring
@@ -210,13 +230,13 @@ implementation or diagnostic classifier.
   environment variables.
 * Unavailable references include five non-JSON values, five outputs over
   the diagnostic limit, three results that disagree with the file's
-  success/failure designation, and 34 unclassified diagnostics. This
+  success/failure designation, and 31 unclassified diagnostics. This
   status takes precedence over an unsupported NixLean outcome.
-* Differences included impure builtin membership and filesystem queries.
-  Focused follow-up checks found and confirmed fixes for dangling symlink
-  existence and trailing directory separators. The compound upstream path
-  fixture still queries outside the allowed root. The test keeps that
-  boundary in place.
+* [The differing path fixture](https://github.com/NixOS/nix/blob/2.35.6/tests/functional/lang/eval-okay-pathexists.nix)
+  asks about the parent of the test directory and the store root. Nix
+  returns true. NixLean reports a read-root violation. Repeating the
+  trusted fixture locally with the broader `--root /nix/store` returned
+  true. The report retains the original difference.
 
 ## Generated tests and reproductions
 

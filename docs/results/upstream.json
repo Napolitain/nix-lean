@@ -1,0 +1,5084 @@
+{
+  "nix": "nix (Nix) 2.35.6",
+  "sandbox": "darwin",
+  "timeout_seconds": 15.0,
+  "nixlean_sha256": "8c6131998fb852ea43bb3f2087b91f460aafa195c2dc55d1b926aa97b0fc0d22",
+  "suites": {
+    "nix-lang": {
+      "narHash": "sha256-zy3nFndFDX1VcE0kF2rsbRNxHgtIAfgFFhLP2+1NgE4=",
+      "counts": {
+        "skip-fixture": 16,
+        "matched-error": 210,
+        "skip-flags": 19,
+        "reference-unclassified": 30,
+        "reference-output-limit": 3,
+        "skip-postprocess": 1,
+        "candidate-unsupported": 36,
+        "skip-non-utf8": 1,
+        "matched-value": 107,
+        "skip-exp.xml": 3,
+        "different": 1,
+        "reference-non-json": 1,
+        "skip-exp-disabled": 1,
+        "parse-reject": 41,
+        "parse-accept": 13
+      },
+      "files": [
+        {
+          "file": "dir1/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir2/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir2/b.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir3/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir3/b.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir3/c.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir4/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir4/c.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "eval-fail-abort.nix",
+          "status": "matched-error",
+          "nix": "abort",
+          "interpreter": "abort"
+        },
+        {
+          "file": "eval-fail-abs-path-fatal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-fail-add-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-add-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-addDrvOutputDependencies-empty-context.nix",
+          "status": "matched-error",
+          "nix": "context",
+          "interpreter": "context"
+        },
+        {
+          "file": "eval-fail-addDrvOutputDependencies-multi-elem-context.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-addDrvOutputDependencies-wrong-element-kind.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-addErrorContext-example.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-fail-all-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-all-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-all-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-any-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-any-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-any-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-assert-equal-attrs-names-2.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-attrs-names.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-derivations-extra.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-derivations.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-floats.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-function-direct.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-int-float.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-ints.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-list-length.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-paths.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-type-nested.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-equal-type.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert-nested-bool.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-assert.nix",
+          "status": "matched-error",
+          "nix": "assertion",
+          "interpreter": "assertion"
+        },
+        {
+          "file": "eval-fail-attr-name-type.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-attrNames-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-attrValues-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-attrset-merge-drops-later-rec.nix",
+          "status": "matched-error",
+          "nix": "undefined",
+          "interpreter": "undefined"
+        },
+        {
+          "file": "eval-fail-bad-string-interpolation-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bad-string-interpolation-2.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "store-copy"
+        },
+        {
+          "file": "eval-fail-bad-string-interpolation-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bad-string-interpolation-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-baseNameOf-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bitAnd-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bitAnd-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bitOr-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bitOr-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bitXor-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-bitXor-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-blackhole.nix",
+          "status": "matched-error",
+          "nix": "recursion",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "eval-fail-call-primop.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-catAttrs-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-catAttrs-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-catAttrs-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-catAttrs-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-ceil-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-compareVersions-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-compareVersions-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatLists-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatLists-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatLists-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatMap-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatMap-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatMap-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatMap-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatStringsSep-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatStringsSep-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-concatStringsSep-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-deepseq-list-attr.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-deepseq-stack-overflow.nix",
+          "status": "reference-output-limit",
+          "nix": "output-limit",
+          "interpreter": "resource"
+        },
+        {
+          "file": "eval-fail-deepseq.nix",
+          "status": "matched-error",
+          "nix": "abort",
+          "interpreter": "abort"
+        },
+        {
+          "file": "eval-fail-derivation-name.nix",
+          "status": "skip-postprocess"
+        },
+        {
+          "file": "eval-fail-derivation-structuredAttrs-stack-overflow.nix",
+          "status": "reference-output-limit",
+          "nix": "output-limit",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-1.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-10.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-11.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-12.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-13.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-14.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-15.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-16.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-17.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-19.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-2.nix",
+          "status": "candidate-unsupported",
+          "nix": "missing",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-20.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-21.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-22.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-3.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-4.nix",
+          "status": "candidate-unsupported",
+          "nix": "missing",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-5.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-6.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-7.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-8.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-derivationStrict-9.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-fail-div-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-div-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-div-3.nix",
+          "status": "matched-error",
+          "nix": "division",
+          "interpreter": "division"
+        },
+        {
+          "file": "eval-fail-dup-dynamic-attrs.nix",
+          "status": "matched-error",
+          "nix": "duplicate",
+          "interpreter": "duplicate"
+        },
+        {
+          "file": "eval-fail-duplicate-traces.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-dynamic-attrs-inherit-2.nix",
+          "status": "matched-error",
+          "nix": "syntax",
+          "interpreter": "syntax"
+        },
+        {
+          "file": "eval-fail-dynamic-attrs-inherit.nix",
+          "status": "matched-error",
+          "nix": "syntax",
+          "interpreter": "syntax"
+        },
+        {
+          "file": "eval-fail-dynamic-attrs-let-2.nix",
+          "status": "matched-error",
+          "nix": "syntax",
+          "interpreter": "syntax"
+        },
+        {
+          "file": "eval-fail-dynamic-attrs-let-3.nix",
+          "status": "matched-error",
+          "nix": "syntax",
+          "interpreter": "syntax"
+        },
+        {
+          "file": "eval-fail-dynamic-attrs-let.nix",
+          "status": "matched-error",
+          "nix": "syntax",
+          "interpreter": "syntax"
+        },
+        {
+          "file": "eval-fail-elem-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-elemAt-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-elemAt-2.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-elemAt-3.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-empty-formals.nix",
+          "status": "matched-error",
+          "nix": "argument",
+          "interpreter": "argument"
+        },
+        {
+          "file": "eval-fail-eol-1.nix",
+          "status": "matched-error",
+          "nix": "undefined",
+          "interpreter": "undefined"
+        },
+        {
+          "file": "eval-fail-eol-2.nix",
+          "status": "matched-error",
+          "nix": "undefined",
+          "interpreter": "undefined"
+        },
+        {
+          "file": "eval-fail-eol-3.nix",
+          "status": "matched-error",
+          "nix": "undefined",
+          "interpreter": "undefined"
+        },
+        {
+          "file": "eval-fail-fetchTree-negative.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fetchTree"
+        },
+        {
+          "file": "eval-fail-fetchTree-relative-path.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fetchTree"
+        },
+        {
+          "file": "eval-fail-fetchurl-baseName-attrs-name.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fetchurl"
+        },
+        {
+          "file": "eval-fail-fetchurl-baseName-attrs.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fetchurl"
+        },
+        {
+          "file": "eval-fail-fetchurl-baseName.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fetchurl"
+        },
+        {
+          "file": "eval-fail-filter-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-filter-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-filter-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-filterSource-1.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.filterSource"
+        },
+        {
+          "file": "eval-fail-filterSource-2.nix",
+          "status": "candidate-unsupported",
+          "nix": "io",
+          "interpreter": "unsupported",
+          "feature": "builtins.filterSource"
+        },
+        {
+          "file": "eval-fail-filterSource-3.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.filterSource"
+        },
+        {
+          "file": "eval-fail-filterSource-4.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.filterSource"
+        },
+        {
+          "file": "eval-fail-filterSource-5.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.filterSource"
+        },
+        {
+          "file": "eval-fail-flake-ref-to-string-negative-integer.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.flakeRefToString"
+        },
+        {
+          "file": "eval-fail-floor-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-foldlPrime-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-foldlPrime-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-foldlPrime-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-foldlPrime-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-foldlStrict-strict-op-application.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-fromJSON-keyWithNullByte.nix",
+          "status": "matched-error",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-fail-fromJSON-overflowing.nix",
+          "status": "matched-error",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-fail-fromJSON-valueWithNullByte.nix",
+          "status": "matched-error",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-fail-fromTOML-keyWithNullByte.nix",
+          "status": "candidate-unsupported",
+          "nix": "serialization",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "eval-fail-fromTOML-overflow.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "eval-fail-fromTOML-timestamps.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "eval-fail-fromTOML-underflow.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "eval-fail-fromTOML-valueWithNullByte.nix",
+          "status": "candidate-unsupported",
+          "nix": "serialization",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "eval-fail-functionArgs-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genList-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genList-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genList-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genList-4.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-genericClosure-deeply-nested-element.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-genericClosure-element-missing-key.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-genericClosure-element-not-attrset.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genericClosure-keys-incompatible-types.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genericClosure-keys-uncomparable.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genericClosure-missing-operator.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-genericClosure-missing-startSet.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-genericClosure-not-attrset.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genericClosure-operator-not-function.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genericClosure-operator-not-list.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-genericClosure-startSet-not-list.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-getAttr-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-getAttr-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-getAttr-3.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-getEnv-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-groupBy-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-groupBy-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-groupBy-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-hasAttr-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-hasAttr-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-hashString-1.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "eval-fail-hashString-2.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "eval-fail-hashString-3.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "eval-fail-hashfile-missing.nix",
+          "status": "candidate-unsupported",
+          "nix": "io",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashFile"
+        },
+        {
+          "file": "eval-fail-head-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-head-2.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-home-path-fatal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-fail-infinite-recursion-lambda.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-fail-intersectAttrs-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-intersectAttrs-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-length-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-length-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-lessThan-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-lessThan-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-lessThan-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-list.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-listToAttrs-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-listToAttrs-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-listToAttrs-3.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-listToAttrs-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-listToAttrs-5.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-map-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-map-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-mapAttrs-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-mapAttrs-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-mapAttrs-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-mapAttrs-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-match-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-match-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-match-3.nix",
+          "status": "matched-error",
+          "nix": "regex",
+          "interpreter": "regex"
+        },
+        {
+          "file": "eval-fail-memoised-error-trace-not-mutated.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-missing-arg-import.nix",
+          "status": "matched-error",
+          "nix": "argument",
+          "interpreter": "argument"
+        },
+        {
+          "file": "eval-fail-missing-arg.nix",
+          "status": "matched-error",
+          "nix": "argument",
+          "interpreter": "argument"
+        },
+        {
+          "file": "eval-fail-mul-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-mul-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-mutual-recursion.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-nested-list-items.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-nonexist-path.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "store-copy"
+        },
+        {
+          "file": "eval-fail-not-throws.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-overflowing-add.nix",
+          "status": "matched-error",
+          "nix": "overflow",
+          "interpreter": "overflow"
+        },
+        {
+          "file": "eval-fail-overflowing-div.nix",
+          "status": "matched-error",
+          "nix": "overflow",
+          "interpreter": "overflow"
+        },
+        {
+          "file": "eval-fail-overflowing-mul.nix",
+          "status": "matched-error",
+          "nix": "overflow",
+          "interpreter": "overflow"
+        },
+        {
+          "file": "eval-fail-overflowing-sub.nix",
+          "status": "matched-error",
+          "nix": "overflow",
+          "interpreter": "overflow"
+        },
+        {
+          "file": "eval-fail-parseDrvName-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-partition-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-partition-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-partition-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-path-slash.nix",
+          "status": "matched-error",
+          "nix": "syntax",
+          "interpreter": "syntax"
+        },
+        {
+          "file": "eval-fail-pathExists-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-pathExists-2.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-fail-pipe-operators.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "pipe-operator"
+        },
+        {
+          "file": "eval-fail-placeholder-1.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.placeholder"
+        },
+        {
+          "file": "eval-fail-readDir-nonexistent-1.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-fail-readDir-nonexistent-2.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-fail-readDir-not-a-directory-1.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-fail-readDir-not-a-directory-2.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-fail-recursion.nix",
+          "status": "matched-error",
+          "nix": "recursion",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "eval-fail-remove.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-removeAttrs-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-removeAttrs-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-removeAttrs-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-replaceStrings-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-replaceStrings-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-replaceStrings-3.nix",
+          "status": "matched-error",
+          "nix": "argument",
+          "interpreter": "argument"
+        },
+        {
+          "file": "eval-fail-replaceStrings-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-replaceStrings-5.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-replaceStrings-6.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-scope-5.nix",
+          "status": "matched-error",
+          "nix": "recursion",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "eval-fail-seq.nix",
+          "status": "matched-error",
+          "nix": "abort",
+          "interpreter": "abort"
+        },
+        {
+          "file": "eval-fail-set-override.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-set.nix",
+          "status": "matched-error",
+          "nix": "undefined",
+          "interpreter": "undefined"
+        },
+        {
+          "file": "eval-fail-short-path-literal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-fail-sort-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-sort-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-sort-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-sort-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-sort-5.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-sort-6.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-split-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-split-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-split-3.nix",
+          "status": "matched-error",
+          "nix": "regex",
+          "interpreter": "regex"
+        },
+        {
+          "file": "eval-fail-splitVersion-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-storePath-1.nix",
+          "status": "candidate-unsupported",
+          "nix": "type",
+          "interpreter": "unsupported",
+          "feature": "builtins.storePath"
+        },
+        {
+          "file": "eval-fail-string-nul-1.nix",
+          "status": "matched-error",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-fail-string-nul-2.nix",
+          "status": "matched-error",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-fail-stringLength-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-sub-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-sub-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-substring-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-substring-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-substring-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-substring-4.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-substring.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-tail-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-tail-2.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-to-path.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-fail-toJSON-non-utf-8.nix",
+          "status": "skip-non-utf8"
+        },
+        {
+          "file": "eval-fail-toJSON-stack-overflow.nix",
+          "status": "reference-output-limit",
+          "nix": "output-limit",
+          "interpreter": "resource"
+        },
+        {
+          "file": "eval-fail-toJSON.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-toPath-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-toPath-2.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-fail-toString-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-undeclared-arg-import.nix",
+          "status": "matched-error",
+          "nix": "argument",
+          "interpreter": "argument"
+        },
+        {
+          "file": "eval-fail-undeclared-arg.nix",
+          "status": "matched-error",
+          "nix": "argument",
+          "interpreter": "argument"
+        },
+        {
+          "file": "eval-fail-url-literal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-fail-using-set-as-attr-name.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-zipAttrsWith-1.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-zipAttrsWith-2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-zipAttrsWith-3.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-zipAttrsWith-4.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-okay-abs-path-default.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-abs-path-warn.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-any-all.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-arithmetic.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attrnames.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attrs2.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attrs3.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attrs4.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attrs5.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attrs6.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-autoargs.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-backslash-newline-1.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-backslash-newline-2.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-baseNameOf.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-break.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.break"
+        },
+        {
+          "file": "eval-okay-builtins-add.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-dirOf.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-callable-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-catattrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-closure.nix",
+          "status": "skip-exp.xml"
+        },
+        {
+          "file": "eval-okay-comments.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-concat.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-concatmap.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-concatstringssep.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-context-introspection.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "store-copy"
+        },
+        {
+          "file": "eval-okay-context.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "store-copy"
+        },
+        {
+          "file": "eval-okay-convertHash.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.convertHash"
+        },
+        {
+          "file": "eval-okay-curpos.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deepseq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-delayed-with-inherit.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-delayed-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deprecate-cursed-or.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-derivation-legacy.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-okay-dotdotslash-abs-fatal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-dotdotslash-path-fatal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-dotslash-abs-fatal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-dotslash-path-fatal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-dynamic-attrs-2.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-dynamic-attrs-3.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-dynamic-attrs-bare.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-dynamic-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-elem.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-empty-args.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-eq-derivations.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-okay-eq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-equal-function-attrset-distinct-similar.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-equal-function-attrset-identical.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-equal-function-direct-distinct-similar.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-equal-function-direct-identical.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-equal-function-list-distinct-similar.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-equal-function-list-identical.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-filter.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-flake-ref-to-string.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.flakeRefToString"
+        },
+        {
+          "file": "eval-okay-flatten.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-float.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-floor-ceil.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-foldlStrict-lazy-elements.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-foldlStrict-lazy-initial-accumulator.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-foldlStrict.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-fromTOML-timestamps.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-fromTOML.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "eval-okay-fromjson-escapes.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-fromjson.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-functionargs.nix",
+          "status": "skip-exp.xml"
+        },
+        {
+          "file": "eval-okay-getattrpos-functionargs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-getattrpos-undefined.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-getattrpos.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-getenv.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-groupBy.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "eval-okay-hashfile.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashFile"
+        },
+        {
+          "file": "eval-okay-hashstring.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "eval-okay-home-path-warn.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-if.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-import.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-ind-string.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-inherit-attr-pos.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-inherit-from.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-intersectAttrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-listtoattrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-logic.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-map.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-mapattrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-merge-dynamic-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-new-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-null-dynamic-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-overrides.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-parse-flake-ref.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.parseFlakeRef"
+        },
+        {
+          "file": "eval-okay-partition.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-path-string-interpolation.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "home-path"
+        },
+        {
+          "file": "eval-okay-path.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.path"
+        },
+        {
+          "file": "eval-okay-pathexists.nix",
+          "status": "different",
+          "nix": "value",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-okay-patterns.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-print.nix",
+          "status": "reference-non-json",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-okay-readDir-symlinked-directory.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-readDir.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-readFileType.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-readfile.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-redefine-builtin.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regex-match.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regex-match2.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regex-split.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regression-20220122.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regression-20220125.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regrettable-rec-attrset-merge.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-remove.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-repeated-empty-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-repeated-empty-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-replacestrings.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-1.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-2.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-3.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-4.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-6.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-7.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-search-path.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-seq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-short-path-literal-warn.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-short-path-variation.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-sort.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-splitversion.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-string.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-strings-as-attrs-names.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-substring-context.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.derivationStrict"
+        },
+        {
+          "file": "eval-okay-substring.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-symlink-resolution.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-tail-call-1.nix",
+          "status": "skip-exp-disabled"
+        },
+        {
+          "file": "eval-okay-tojson.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-toxml.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.toXML"
+        },
+        {
+          "file": "eval-okay-toxml2.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.toXML"
+        },
+        {
+          "file": "eval-okay-tryeval-failed-thunk-reeval.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-tryeval.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-types.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-url-literal-default.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-url-literal-quoted-fatal.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-url-literal-warn.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "eval-okay-versions.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-xml.nix",
+          "status": "skip-exp.xml"
+        },
+        {
+          "file": "eval-okay-zipAttrsWith.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "imported.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "imported2.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "infinite-nesting.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "lib.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "non-eval-fail-bad-drvPath.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "non-eval-trivial-lambda-formals.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "parse-fail-dup-attrs-1.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-2.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-3.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-4.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-7.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-formals.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-eof-in-string.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-eof-pos.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-mixed-nested-attrs1.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-mixed-nested-attrs2.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-patterns-1.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-regression-20060610.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-undef-var-2.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-undef-var.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-and.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-assert.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-concat.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-ellipsis.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-else.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-eq.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-float.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-geq.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-hpath.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-if.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-impl.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-in.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-ind-string.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-inherit.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-int.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-leq.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-let.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-neq.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-or.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-path.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-rec.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-spath.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-then.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-update.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-uri.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-unexpected-with.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-utf8.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-okay-1.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-crlf.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-dup-attrs-5.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-dup-attrs-6.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-ind-string.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-inherits.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-mixed-nested-attrs-1.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-mixed-nested-attrs-2.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-mixed-nested-attrs-3.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-regression-20041027.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-regression-751.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-subversion.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-url.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "symlink-resolution/foo/lib/default.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "symlink-resolution/overlays/overlay.nix",
+          "status": "skip-fixture"
+        }
+      ],
+      "unsupported_features": {
+        "builtins.derivationStrict": 27,
+        "builtins.fromTOML": 6,
+        "builtins.hashString": 6,
+        "builtins.filterSource": 5,
+        "store-copy": 4,
+        "builtins.fetchurl": 3,
+        "builtins.fetchTree": 2,
+        "builtins.flakeRefToString": 2,
+        "builtins.hashFile": 2,
+        "builtins.toXML": 2,
+        "pipe-operator": 1,
+        "builtins.placeholder": 1,
+        "builtins.storePath": 1,
+        "builtins.break": 1,
+        "builtins.convertHash": 1,
+        "builtins.parseFlakeRef": 1,
+        "home-path": 1,
+        "builtins.path": 1
+      }
+    },
+    "snix/snix_tests": {
+      "narHash": "sha256-9rOvZnjG+/j8kO28qrV89n8liRhdSZ2MHju6lixXDW4=",
+      "counts": {
+        "skip-fixture": 5,
+        "matched-error": 14,
+        "reference-unexpected-value": 1,
+        "matched-value": 218,
+        "candidate-unsupported": 4,
+        "reference-unexpected-error": 2,
+        "reference-non-json": 4,
+        "skip-exp.xml": 2,
+        "reference-output-limit": 1
+      },
+      "files": [
+        {
+          "file": "directory/default.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "eval-fail-builtins-substring-negative-start.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-builtins-thunk-error.nix",
+          "status": "matched-error",
+          "nix": "missing",
+          "interpreter": "missing"
+        },
+        {
+          "file": "eval-fail-closed-formals.nix",
+          "status": "matched-error",
+          "nix": "argument",
+          "interpreter": "argument"
+        },
+        {
+          "file": "eval-fail-deep-forced-thunk-error.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-division-by-zero-float.nix",
+          "status": "matched-error",
+          "nix": "division",
+          "interpreter": "division"
+        },
+        {
+          "file": "eval-fail-division-by-zero-int.nix",
+          "status": "matched-error",
+          "nix": "division",
+          "interpreter": "division"
+        },
+        {
+          "file": "eval-fail-foldlStrict-strict-op-application.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-force-before-value-pointer-equality.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-function-formals-typecheck.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-fail-infinite-recursion.nix",
+          "status": "matched-error",
+          "nix": "recursion",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "eval-fail-match-invalid-regex.nix",
+          "status": "reference-unexpected-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-fail-outer-value-never-pointer-equal.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-parsedrvname-coerce.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "eval-okay-access-strange-identifier.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-add-paths.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-arithmetic-float.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-arithmetic-int.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-assert-thunk-condition.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-attempt-to-call-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-basenameof-propagate-catchables.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-basenameof.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-add.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-attrnames.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-attrvalues-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-attrvalues.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-bitand.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-bitor.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-bitxor.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-builtins.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.path"
+        },
+        {
+          "file": "eval-okay-builtins-compareVersions.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-concat-lists-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-concat-lists.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-div.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-elemAt-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-elemat.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-foldl-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-gen-list-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-genList-function-strictness.nix",
+          "status": "reference-unexpected-error",
+          "nix": "recursion",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "eval-okay-builtins-genericClosure-pointer-equality.nix",
+          "status": "reference-non-json",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-okay-builtins-genericClosure-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-getAttr-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-getContext-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-getattr.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-hasContext-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-hasattr.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-hashString.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "eval-okay-builtins-head-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-head.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-isType-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-length-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-length.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-lessThan.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-list-to-attrs-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-map-function-strictness.nix",
+          "status": "reference-unexpected-error",
+          "nix": "recursion",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "eval-okay-builtins-map-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-map.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-mapAttrs-function-strictness.nix",
+          "status": "reference-non-json",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-okay-builtins-match-propagate-catchables.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-mul.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-parse-drv-name-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-replace-strings-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-replaceStrings.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-sort-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-split-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-split.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-splitVersion.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-splitversion-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-string-length-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-string-length.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-sub.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-substring-coerce.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-substring-negative-length.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-substring.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-tail-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-tail.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-thunked-function-calls.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-to-path-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-type-of-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-type-of.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-type-predicates.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-unsafe-discard-string-context-propagate-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-catchable-double-throw.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-catchable-in-attrNames.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-catchable-in-inequality.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-catchable-in-update-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-catchable-passed-to-function-with-formals.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-ceil.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-closure-pointer-compare.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-closure-self.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-closure-with-shadowing.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-float-false.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-float-true.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-int-false.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-int-true.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-num-false.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-num-true.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-str-false.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-cmp-str-true.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-coerce-opadd.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-compare-lists.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-compare-ordering-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-concat-lists.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-contains-nested-non-set.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-contains-non-set.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deeply-nested-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deeply-nested-with-closure.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deeply-nested-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deepseq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deferred-unary-formals.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deferred-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-dirof.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-empty-rec-inherit.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-eq-float.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-eq-int.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-eq-nested-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-equality-tolerate-catchable-in-type-field.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-escapify-integer-keys.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-fib.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-fix.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-float-repr.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-floor.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-foldlStrict.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-formals-miscompilation-b-261-regression.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-functor-call.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-genlist.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-hasattr-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-identifier-formatting.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-import-display.nix",
+          "status": "reference-non-json",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-okay-import.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-inherit-string-ident.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-internal-formals-deferred.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-internal-formals.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-lambda-identity.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-late-binding-closure.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-late-binding.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-lazy-assert.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-lazy-equality.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-lazy-with-nested.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-lazy-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-legacy-let-fix.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-legacy-let-in-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-legacy-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let-identifiers.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let-inherit-from-later-bound.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let-inherit.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let-sibling-access.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let-useful-plain-inherit-mixed.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let-useful-plain-inherit.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-list-comparison.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-listtoattrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-logical-and-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-logical-or-catchable.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-manual-rec.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-merge-nested-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-merge-nested-rec-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-multiple-nested-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-mutually-recursive-let-binding.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-ne-int.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-ne-string.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-assertions.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-closure.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-deferred-upvalue.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-has-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-keys-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-keys-rec.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-let-slots.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-poisoning.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-set-thunks.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-siblings.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-thunks.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nix-version-cmp.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.nixVersion"
+        },
+        {
+          "file": "eval-okay-observable-eval-cache.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-observe-infinite-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-optimised-bools.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-or-operator-default.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-or-operator-nested-default.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-or-operator-nested.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-or-operator-non-set.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-or-operator.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-overlapping-nested-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-parsedrvname.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-poisoned-scopes.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-rec-nested-access.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-recursive-attrs-all-features.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regex-match.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-repeated-list-to-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-seq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-simple-closure.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-simple-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-simple-nested-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-simple-recursive-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-simple-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-stable-sort.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-substring-propagate-catchables.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-test-catchables-in-implications.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-thunked-functor.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-thunked-if.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-thunked-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-toplevel-finaliser.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-toxml-empty.nix",
+          "status": "skip-exp.xml"
+        },
+        {
+          "file": "eval-okay-tryeval-thunk-twice.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-tryeval.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-unpoison-scope.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-useless-inherit-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-value-display.nix",
+          "status": "reference-non-json",
+          "nix": "serialization",
+          "interpreter": "serialization"
+        },
+        {
+          "file": "eval-okay-value-pointer-compare.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-value-pointer-equality.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-with-closure.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-with-in-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-xml.nix",
+          "status": "skip-exp.xml"
+        },
+        {
+          "file": "eval-okay-zipAttrsWith.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-bool-false.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-bool-true.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-dollar-escape.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-empty-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-empty-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-flat-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-float.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-heterogeneous-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-homogeneous-float-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-homogeneous-int-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-homogeneous-string-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-int.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-kv-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-nested-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-null.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-assert.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-else.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-if.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-in.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-inherit.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-rec.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-then.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-quoted-attrname-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-signed-float.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-signed-int.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "identity-string.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "lib.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "notyetpassing/eval-fail-builtins-genericClosure-uncomparable-keys.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "notyetpassing/eval-fail-builtins-genericClosure-uncomparable-keys2.nix",
+          "status": "matched-error",
+          "nix": "type",
+          "interpreter": "type"
+        },
+        {
+          "file": "notyetpassing/eval-okay-builtins-set-pointer-equality.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.path"
+        },
+        {
+          "file": "notyetpassing/eval-okay-cycle-display-cpp-nix-2.13.nix",
+          "status": "reference-output-limit",
+          "nix": "output-limit",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "notyetpassing/eval-okay-minimal-2.3-builtins.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "notyetpassing/eval-okay-non-identifier-pointer-inequality.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "observable-eval-cache1.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "observable-eval-cache2.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "observable-eval-cache3.nix",
+          "status": "skip-fixture"
+        }
+      ],
+      "unsupported_features": {
+        "builtins.path": 2,
+        "builtins.hashString": 1,
+        "builtins.nixVersion": 1
+      }
+    },
+    "snix/nix_tests": {
+      "narHash": "sha256-9rOvZnjG+/j8kO28qrV89n8liRhdSZ2MHju6lixXDW4=",
+      "counts": {
+        "skip-fixture": 11,
+        "matched-error": 7,
+        "candidate-unsupported": 5,
+        "matched-value": 52,
+        "skip-exp.xml": 2,
+        "reference-output-limit": 1,
+        "reference-unclassified": 1,
+        "skip-flags": 2,
+        "parse-reject": 14,
+        "parse-accept": 11
+      },
+      "files": [
+        {
+          "file": "dir1/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir2/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir2/b.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir3/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir3/b.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir3/c.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir4/a.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "dir4/c.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "eval-fail-blackhole.nix",
+          "status": "matched-error",
+          "nix": "recursion",
+          "interpreter": "recursion"
+        },
+        {
+          "file": "eval-fail-deepseq.nix",
+          "status": "matched-error",
+          "nix": "abort",
+          "interpreter": "abort"
+        },
+        {
+          "file": "eval-fail-foldlStrict-strict-op-application.nix",
+          "status": "matched-error",
+          "nix": "throw",
+          "interpreter": "throw"
+        },
+        {
+          "file": "eval-fail-hashfile-missing.nix",
+          "status": "candidate-unsupported",
+          "nix": "io",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashFile"
+        },
+        {
+          "file": "eval-fail-path-slash.nix",
+          "status": "matched-error",
+          "nix": "syntax",
+          "interpreter": "syntax"
+        },
+        {
+          "file": "eval-fail-seq.nix",
+          "status": "matched-error",
+          "nix": "abort",
+          "interpreter": "abort"
+        },
+        {
+          "file": "eval-fail-substring.nix",
+          "status": "matched-error",
+          "nix": "index",
+          "interpreter": "index"
+        },
+        {
+          "file": "eval-fail-to-path.nix",
+          "status": "matched-error",
+          "nix": "io",
+          "interpreter": "io"
+        },
+        {
+          "file": "eval-okay-attrnames.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-backslash-newline-1.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-backslash-newline-2.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins-add.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-builtins.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-callable-attrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-closure.nix",
+          "status": "skip-exp.xml"
+        },
+        {
+          "file": "eval-okay-comments.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-concat.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-deepseq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-delayed-with-inherit.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-elem.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-eq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-flatten.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-float.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-foldlStrict-lazy-elements.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-foldlStrict-lazy-initial-accumulator.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-foldlStrict.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-fromTOML.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "eval-okay-hashfile.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashFile"
+        },
+        {
+          "file": "eval-okay-hashstring.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "eval-okay-if.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-list.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-listtoattrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-logic.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-map.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-mapattrs.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-nested-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-new-let.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-patterns.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-readfile.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-redefine-builtin.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regex-match.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regex-split.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-regression-20220122.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-1.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-2.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-3.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-4.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-6.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-scope-7.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-seq.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-sort.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-splitversion.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-strings-as-attrs-names.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-substring.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-tail-call-1.nix",
+          "status": "reference-output-limit",
+          "nix": "output-limit",
+          "interpreter": "resource"
+        },
+        {
+          "file": "eval-okay-tryeval.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-types.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-versions.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-with.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "eval-okay-xml.nix",
+          "status": "skip-exp.xml"
+        },
+        {
+          "file": "eval-okay-zipAttrsWith.nix",
+          "status": "candidate-unsupported",
+          "nix": "value",
+          "interpreter": "unsupported",
+          "feature": "builtins.hashString"
+        },
+        {
+          "file": "imported.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "imported2.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "lib.nix",
+          "status": "skip-fixture"
+        },
+        {
+          "file": "notyetpassing/eval-fail-fromTOML-timestamps.nix",
+          "status": "reference-unclassified",
+          "nix": "unclassified",
+          "interpreter": "unsupported",
+          "feature": "builtins.fromTOML"
+        },
+        {
+          "file": "notyetpassing/eval-okay-attrs6.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "notyetpassing/eval-okay-autoargs.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "notyetpassing/eval-okay-floor-ceil.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "notyetpassing/eval-okay-fromTOML-timestamps.nix",
+          "status": "skip-flags"
+        },
+        {
+          "file": "notyetpassing/eval-okay-import.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "notyetpassing/eval-okay-overrides.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "notyetpassing/eval-okay-replacestrings.nix",
+          "status": "matched-value",
+          "nix": "value",
+          "interpreter": "value"
+        },
+        {
+          "file": "parse-fail-dup-attrs-1.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-2.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-3.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-4.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-attrs-7.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-dup-formals.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-eof-in-string.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-mixed-nested-attrs1.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-mixed-nested-attrs2.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-patterns-1.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-regression-20060610.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-uft8.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-undef-var-2.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-fail-undef-var.nix",
+          "status": "parse-reject",
+          "nix": "reject",
+          "interpreter": "reject"
+        },
+        {
+          "file": "parse-okay-1.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-crlf.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-dup-attrs-5.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-dup-attrs-6.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-mixed-nested-attrs-1.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-mixed-nested-attrs-2.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-mixed-nested-attrs-3.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-regression-20041027.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-regression-751.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-subversion.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        },
+        {
+          "file": "parse-okay-url.nix",
+          "status": "parse-accept",
+          "nix": "accept",
+          "interpreter": "accept"
+        }
+      ],
+      "unsupported_features": {
+        "builtins.hashFile": 2,
+        "builtins.fromTOML": 2,
+        "builtins.hashString": 2
+      }
+    }
+  }
+}

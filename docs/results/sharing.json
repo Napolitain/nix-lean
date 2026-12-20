@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "nix": "nix (Nix) 2.35.6",
+    "sandbox": "darwin",
+    "nixlean_sha256": "8c6131998fb852ea43bb3f2087b91f460aafa195c2dc55d1b926aa97b0fc0d22"
+  },
+  "counts": {
+    "matched": 274,
+    "cases": 274
+  },
+  "groups": {
+    "matrix": {
+      "matched": 210
+    },
+    "repeated": {
+      "matched": 12
+    },
+    "assert": {
+      "matched": 8
+    },
+    "sort": {
+      "matched": 14
+    },
+    "render": {
+      "matched": 30
+    }
+  },
+  "differences": {}
+}

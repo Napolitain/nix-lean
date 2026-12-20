@@ -1,0 +1,1021 @@
+{
+  "metadata": {
+    "nix": "nix (Nix) 2.35.6",
+    "seed": 42,
+    "fuzz": 1024,
+    "timeout_seconds": 20.0,
+    "sandbox": "darwin",
+    "nixpkgs": "1e69be93f90631933f1b6cb823bc985c152d2575",
+    "nixlean_sha256": "8c6131998fb852ea43bb3f2087b91f460aafa195c2dc55d1b926aa97b0fc0d22",
+    "lix": "nix (Lix, like Nix) 2.95.4",
+    "snix_sha256": "67a21e3d7a155a7a6b9d95bb9d4c41da8783258506a00253d87a7dc790bc3788",
+    "snix": "snix-cli-eval 0.1.0"
+  },
+  "suites": {
+    "core": {
+      "nix": {
+        "total": 256,
+        "values": 184,
+        "matched": 256,
+        "errors": 72
+      },
+      "interpreter": {
+        "total": 256,
+        "values": 184,
+        "matched": 256,
+        "errors": 72
+      },
+      "vm": {
+        "total": 86,
+        "values": 61,
+        "matched": 86,
+        "errors": 25
+      },
+      "vm-no-opt": {
+        "total": 86,
+        "values": 61,
+        "matched": 86,
+        "errors": 25
+      },
+      "vm-no-fold": {
+        "total": 86,
+        "values": 61,
+        "matched": 86,
+        "errors": 25
+      },
+      "vm-no-prune": {
+        "total": 86,
+        "values": 61,
+        "matched": 86,
+        "errors": 25
+      },
+      "lix": {
+        "total": 256,
+        "values": 182,
+        "matched": 252,
+        "errors": 72,
+        "mismatches": 4,
+        "unsupported": 2
+      },
+      "snix": {
+        "total": 169,
+        "values": 169,
+        "matched": 169,
+        "skipped_error": 70,
+        "skipped_trace": 6,
+        "skipped_impure": 11
+      }
+    },
+    "extended": {
+      "nix": {
+        "total": 165,
+        "errors": 52,
+        "matched": 165,
+        "values": 113
+      },
+      "interpreter": {
+        "total": 165,
+        "errors": 52,
+        "matched": 165,
+        "values": 113
+      },
+      "vm": {
+        "total": 10,
+        "errors": 9,
+        "matched": 10,
+        "values": 1
+      },
+      "vm-no-opt": {
+        "total": 10,
+        "errors": 9,
+        "matched": 10,
+        "values": 1
+      },
+      "vm-no-fold": {
+        "total": 10,
+        "errors": 9,
+        "matched": 10,
+        "values": 1
+      },
+      "vm-no-prune": {
+        "total": 10,
+        "errors": 9,
+        "matched": 10,
+        "values": 1
+      },
+      "lix": {
+        "total": 165,
+        "errors": 52,
+        "matched": 165,
+        "values": 113
+      },
+      "snix": {
+        "skipped_error": 51,
+        "total": 95,
+        "values": 87,
+        "matched": 85,
+        "mismatches": 10,
+        "skipped_impure": 18,
+        "skipped_trace": 1,
+        "errors": 8
+      }
+    },
+    "regressions": {
+      "nix": {
+        "total": 60,
+        "values": 44,
+        "matched": 60,
+        "errors": 16
+      },
+      "interpreter": {
+        "total": 60,
+        "values": 44,
+        "matched": 60,
+        "errors": 16
+      },
+      "lix": {
+        "total": 60,
+        "values": 49,
+        "matched": 40,
+        "mismatches": 20,
+        "errors": 11
+      },
+      "snix": {
+        "total": 29,
+        "values": 26,
+        "matched": 15,
+        "mismatches": 14,
+        "skipped_error": 16,
+        "skipped_trace": 13,
+        "errors": 3,
+        "skipped_impure": 2
+      }
+    },
+    "primitives": {
+      "nix": {
+        "total": 206,
+        "values": 142,
+        "matched": 206,
+        "errors": 64
+      },
+      "interpreter": {
+        "total": 206,
+        "values": 142,
+        "matched": 206,
+        "errors": 64
+      },
+      "lix": {
+        "total": 206,
+        "values": 131,
+        "matched": 192,
+        "errors": 62,
+        "unsupported": 13,
+        "mismatches": 14
+      },
+      "snix": {
+        "total": 92,
+        "values": 82,
+        "matched": 71,
+        "skipped_error": 41,
+        "skipped_trace": 3,
+        "mismatches": 21,
+        "errors": 10,
+        "skipped_impure": 70
+      }
+    },
+    "nixpkgs": {
+      "nix": {
+        "total": 16,
+        "values": 16,
+        "matched": 16
+      },
+      "interpreter": {
+        "total": 16,
+        "values": 16,
+        "matched": 16
+      },
+      "lix": {
+        "total": 16,
+        "values": 16,
+        "matched": 16
+      },
+      "snix": {
+        "skipped_impure": 16
+      }
+    },
+    "generated": {
+      "nix": {
+        "total": 1024,
+        "values": 826,
+        "observed": 1024,
+        "errors": 198
+      },
+      "interpreter": {
+        "total": 1024,
+        "values": 826,
+        "matched": 1024,
+        "errors": 198
+      },
+      "vm": {
+        "total": 512,
+        "values": 378,
+        "matched": 512,
+        "errors": 134
+      },
+      "vm-no-opt": {
+        "total": 512,
+        "values": 378,
+        "matched": 512,
+        "errors": 134
+      },
+      "vm-no-fold": {
+        "total": 512,
+        "values": 378,
+        "matched": 512,
+        "errors": 134
+      },
+      "vm-no-prune": {
+        "total": 512,
+        "values": 378,
+        "matched": 512,
+        "errors": 134
+      },
+      "lix": {
+        "total": 1024,
+        "values": 826,
+        "matched": 1024,
+        "errors": 198
+      },
+      "snix": {
+        "total": 762,
+        "values": 762,
+        "matched": 762,
+        "skipped_error": 198,
+        "skipped_trace": 64
+      }
+    }
+  },
+  "mismatches": [
+    {
+      "suite": "core",
+      "case": "comparison.function-identity",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "core",
+      "case": "lazy.failed-force",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": true,
+      "different_value": false
+    },
+    {
+      "suite": "core",
+      "case": "scope.shadow-constants",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "core",
+      "case": "scope.self-shadow-default",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "error.tryEval-deep",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "lists.filter-empty",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "lists.elem-empty",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "lists.sort-empty",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "number.floor-int",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "number.ceil-int",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "number.to-string-negative-zero",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "sets.list-to-attrs-duplicate",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "text.replace-unused",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "extended",
+      "case": "text.from-json-duplicate",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.pattern-prior",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.pattern-prior",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.pattern-prior-forward",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.pattern-prior-forward",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.pattern-chain",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.pattern-chain",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.forward-function",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.forward-function",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.alias-with",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.alias-with",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.inherit-source",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.inherit-source",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.elem-at",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.elem-at",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.map",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.map",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "order.concat-right-error",
+      "engine": "lix",
+      "nix": "throw",
+      "actual": "type",
+      "different_trace": false,
+      "different_value": false
+    },
+    {
+      "suite": "regressions",
+      "case": "order.concat-trace",
+      "engine": "lix",
+      "nix": "type",
+      "actual": "type",
+      "different_trace": true,
+      "different_value": false
+    },
+    {
+      "suite": "regressions",
+      "case": "order.update-errors",
+      "engine": "lix",
+      "nix": "abort",
+      "actual": "throw",
+      "different_trace": false,
+      "different_value": false
+    },
+    {
+      "suite": "regressions",
+      "case": "order.update-trace",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": true,
+      "different_value": false
+    },
+    {
+      "suite": "regressions",
+      "case": "json.bom",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "json.bom-before-space",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "json.nul",
+      "engine": "lix",
+      "nix": "serialization",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "json.uint64",
+      "engine": "lix",
+      "nix": "serialization",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "round.float-overflow",
+      "engine": "lix",
+      "nix": "overflow",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "round.precision-loss",
+      "engine": "lix",
+      "nix": "overflow",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "round.int-overflow",
+      "engine": "lix",
+      "nix": "overflow",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.grouped-inherit-alias",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.grouped-inherit-alias",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.grouped-inherit-chain",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.grouped-inherit-chain",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.intersection",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "sharing.intersection",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "regressions",
+      "case": "order.eq-static",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "version.compare-long",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "version.compare-very-long",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "bits.xor-global",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "environment.redact",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "environment.path",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "environment.nixpath",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "environment.global",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "closure.empty",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "search.try-pure",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "search.shadow-find",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.replace",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.replace",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.extra",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.extra",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.lazy",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.lazy",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.strict",
+      "engine": "lix",
+      "nix": "abort",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": false
+    },
+    {
+      "suite": "primitives",
+      "case": "override.invalid",
+      "engine": "lix",
+      "nix": "type",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": false
+    },
+    {
+      "suite": "primitives",
+      "case": "override.closure",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.closure",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.inherit",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.inherit",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.early",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.early",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.captured",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.captured",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.dynamic",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.dynamic",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "snix-evaluation",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.unbound",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.select",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.select",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.alias",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "unsupported",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "override.alias",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "profile.pure",
+      "engine": "snix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    },
+    {
+      "suite": "primitives",
+      "case": "profile.inventory",
+      "engine": "lix",
+      "nix": "value",
+      "actual": "value",
+      "different_trace": false,
+      "different_value": true
+    }
+  ],
+  "passed": true,
+  "sha256": {
+    "Tests/corpus.jsonl": "19a40d65e30546406ea80a7dec1830c72d49f0f0176f68e84f9024c222d29050",
+    "Tests/corpus.extended.jsonl": "8acd32601ea9a1c61adba826b9e993dc5fd5df5720dab065e00b0d1df33292b2",
+    "Tests/corpus.regressions.jsonl": "4c96cd0e04b5f90389971072e16b07a84076fd87d7899b25343d2b62c71ca665",
+    "Tests/corpus.primitives.jsonl": "31227043b40d9fe6c9cd2fd7466eb7652e05435de73d9748b81eab5fb5ae2e13",
+    "Tests/corpus.nixpkgs.jsonl": "404d2d45f8883e57abefb23516d7a403d0716136d46f98ccbd2a3006a5daf29a",
+    "scripts/nix_fuzz.py": "b422eee677d53e449b1a7af9c3acb3a89287f6ee296095b3432c9388180978f4",
+    "scripts/differential.py": "52147e5acfbe1e77745d003c6801bd3afe4984dc4edfac081897b791ecac32c7",
+    "scripts/nix_oracle.py": "2e6c88f1d23b053c99bc76c1f134db6895eac6c1dac23f8f037c6e1a4cfa7824",
+    "scripts/upstream_sweep.py": "72f43a713ddd8b41c90bec7ef5d5843980fbf49232bfcf8c81be5926cce4eb16",
+    "Tests/Contexts.py": "ba44cb35e2e33415691f1d8fb8df147f035d5a1b92eaa3ac3c858e780c35a2ed",
+    "Tests/Sharing.py": "ed7f927b7683b4ea5d15ca5a395e7ce118a06fa85ef67e168b1b31bc055ba14b"
+  }
+}
