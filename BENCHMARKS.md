@@ -47,6 +47,34 @@ with `python3 scripts/bench_cases.py NAME`. The edit pair always runs together.
 provides no evidence of a speed increase. Python 3.9+ on macOS and Linux
 supports the runner's POSIX accounting. No third-party Python packages are needed.
 
+## Rebuild the measured executables
+
+On Apple silicon macOS, run `bash scripts/reproduce-native.sh` from a
+clone containing [the measured commit](https://github.com/Napolitain/nix-lean/tree/44de6762bfc5b0fa0f98083a674c9f51a7d0c7f6).
+The [script](scripts/reproduce-native.sh) exports that revision into a
+fresh temporary directory, builds with an empty environment and compares
+both programs with the [recorded SHA-256 digests](Benchmarks/results/native.sha256).
+It leaves the working tree and the local Lake cache alone.
+
+To retain the programs for a new comparison, start in a fresh checkout of
+that revision, outside a development shell, and run
+
+```sh
+pkgs=$(nix eval --raw .#devShells.aarch64-darwin.default.NIXLEAN_NIXPKGS)
+nix shell --ignore-env --set-env-var HOME "$PWD" "$pkgs#lean4" "$pkgs#stdenv.cc" \
+  --command lake build nixlean incremental
+shasum -a 256 .lake/build/bin/nixlean .lake/build/bin/incremental
+nix develop
+```
+
+The timing harness ran in the development shell with previously built
+objects. On the measurement host, a clean `nix develop` build generated
+the same Lean object files and C source, but different native objects.
+The shell adds compiler wrapper settings. The command above reproduced
+both measured executables byte for byte. The flake package has a separate
+build and fixup phase. Its own `nix build --rebuild --no-link .#default`
+check also passed on this host. Compare digests within each build mode.
+
 ## Build and host
 
 The reference environment is an Apple M4 with 10 logical CPUs and 16 GiB RAM,

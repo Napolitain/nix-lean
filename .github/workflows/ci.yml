@@ -36,6 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The measurements are keyed to a specific historical commit.
+          fetch-depth: 0
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Build the reference interpreter and VM
@@ -44,6 +46,8 @@ jobs:
         run: |
           nix develop --command python3 scripts/evidence.py --check
           nix develop --command python3 scripts/performance_report.py --check
+      - name: Reproduce both measured Apple silicon binaries from their original commit
+        run: bash scripts/reproduce-native.sh
       - name: Check benchmark observations and timing records
         run: nix develop --command python3 scripts/benchmark.py --smoke
       - name: Check sandbox, observations and unsupported diagnostics

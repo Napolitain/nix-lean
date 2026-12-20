@@ -21,7 +21,8 @@ unavailable entries.
 
 The [comparison run](docs/results/comparison.json) and
 [timed run](Benchmarks/results/final.json) used the same executable,
-identified by its SHA-256 digest. The measured source is
+identified by its SHA-256 digest. [Rebuild both measured programs](BENCHMARKS.md#rebuild-the-measured-executables)
+on Apple silicon. The measured source is
 [44de676](https://github.com/Napolitain/nix-lean/tree/44de6762bfc5b0fa0f98083a674c9f51a7d0c7f6).
 The oracle was Nix 2.35.6. Lix 2.95.4 and the pinned Snix build provided
 independent comparisons.
