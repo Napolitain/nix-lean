@@ -28,6 +28,7 @@
               ./NixLean.lean
               ./Main.lean
               ./Benchmarks/Checkpoint.lean
+              ./Benchmarks/Incremental.lean
               ./Benchmarks/modules.nix
               ./Benchmarks/hello.nix
               ./Benchmarks/nixos-ids.nix

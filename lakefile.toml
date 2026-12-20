@@ -17,3 +17,7 @@ root = "Benchmarks.Checkpoint"
 [[lean_exe]]
 name = "parse-corpus"
 root = "Tests.ParseCorpus"
+
+[[lean_exe]]
+name = "incremental"
+root = "Benchmarks.Incremental"

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 expected=$(sed 's/leanprover\/lean4:v//' lean-toolchain)
 lean --version | grep -F "version $expected,"
-lake build nixlean checkpoint
+lake build nixlean checkpoint incremental
 python3 scripts/audit.py
 python3 scripts/builtin_matrix.py --check
 python3 scripts/test_cli.py -v
@@ -12,5 +12,6 @@ for suite in Tests/Parser.lean Tests/Compiler.lean Tests/Cache.lean Tests/Runtim
   lake env lean -DwarningAsError=true --run "$suite"
 done
 .lake/build/bin/checkpoint 5
+.lake/build/bin/incremental --smoke > /dev/null
 test "$(.lake/build/bin/nixlean eval --json --expr 'let f = x: x + 1; in f 41')" = 42
 test "$(.lake/build/bin/nixlean eval --engine vm --expr 'let x = 20; in x + 22')" = 42
