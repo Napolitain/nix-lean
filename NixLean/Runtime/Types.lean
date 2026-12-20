@@ -59,6 +59,7 @@ inductive Work where
   | expr (env : Env) (term : Expr)
   | call (fn : Addr) (args : List Addr)
   | field (source : Addr) (name : String)
+  | lookupPath
   | unavailable (name : String)
   deriving Inhabited
 
@@ -77,6 +78,9 @@ structure Stats where
 structure Files where
   resolve : String → Bool → IO (Except String (Option String))
   read : String → IO (Except String String)
+  fileType : String → IO (Except String (Option String)) := fun _ => pure (.error "metadata disabled")
+  readDir : String → IO (Except String (Array (String × String))) :=
+    fun _ => pure (.error "directory reads disabled")
   parse : String → String → Except Diagnostic Expr
 
 structure Config where
@@ -84,6 +88,8 @@ structure Config where
   maxSteps : Nat := 2000000
   maxCells : Nat := 1000000
   cacheGlobals : Bool := true
+  cwd : String := "/"
+  lookupPath : List (String × String) := []
 
 structure Machine where
   config : Config

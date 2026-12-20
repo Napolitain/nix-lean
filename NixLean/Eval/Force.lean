@@ -12,6 +12,13 @@ private def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
   | .field source name => do
     let m ← asAttrs p (← ops.force p source)
     ops.force p (← requireField p m name)
+  | .lookupPath => do
+    let mut entries := #[]
+    for (name, path) in (← get).config.lookupPath do
+      let k ← ready (.string name)
+      let v ← ready (.string path)
+      entries := entries.push (← ready (.attrs (.ofList [("prefix", k), ("path", v)])))
+    return .list entries
   | .unavailable name => failAt p "unsupported" s!"builtins.{name} is not implemented"
 
 def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do

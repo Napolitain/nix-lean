@@ -2,6 +2,7 @@ import NixLean.Eval.Interpreter
 import NixLean.Eval.Files
 import NixLean.Eval.Builtins.Strings
 import NixLean.Eval.Builtins.Json
+import NixLean.Eval.Builtins.Versions
 
 namespace NixLean.Runtime
 
@@ -10,7 +11,7 @@ private def attempt (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
       discard <| ops.force p a
       pure true
     catch err =>
-      if err.category == "throw" || err.category == "assertion" then pure false else throw err
+      if err.category == "throw" || err.category == "assertion" || err.category == "search" then pure false else throw err
   let flag ← ready (.bool success)
   return .attrs (.ofList [("success", flag), ("value", if success then a else flag)])
 
@@ -22,7 +23,26 @@ private def traceValue (ops : Ops) (p : Pos) (v : Value) : EvalM Unit := do
 
 def builtins : Primitives := fun ops p name args => do
   match name, args with
-  | "import", [a] | "readFile", [a] | "pathExists", [a] => fileOp ops p name a
+  | "import", [a] | "readFile", [a] | "pathExists", [a] | "readDir", [a] | "readFileType", [a] =>
+    fileOp ops p name a
+  | "scopedImport", [scope, path] => fileOp ops p "import" path (some scope)
+  | "findFile", [a,b] => findFile ops p a b
+  | "compareVersions", [a,b] => compareVersions ops p a b
+  | "splitVersion", [a] => splitVersion ops p a
+  | "parseDrvName", [a] => parseDrvName ops p a
+  | "bitAnd", [a,b] => bitwise ops p .and a b
+  | "bitOr", [a,b] => bitwise ops p .or a b
+  | "bitXor", [a,b] => bitwise ops p .xor a b
+  | "genericClosure", [a] => genericClosure ops p a
+  | "zipAttrsWith", [a,b] => zipAttrsWith ops p a b
+  | "getEnv", [a] =>
+    -- The pure evaluation profile has no ambient environment variables.
+    discard <| asName p (← ops.force p a)
+    return .string ""
+  | "toPath", [a] =>
+    let s ← ops.coerce p false false (← ops.force p a)
+    unless s.text.startsWith "/" do failAt p "io" "expected an absolute path"
+    return .str { s with text := normalize "/" s.text }
   | "tryEval", [a] => attempt ops p a
   | "throw", [a] | "abort", [a] =>
     let s ← ops.coerce p false true (← ops.force p a)

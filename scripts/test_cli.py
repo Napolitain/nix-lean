@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Exercise the installed command boundary with private, disposable fixtures."""
+
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = ROOT / ".lake/build/bin/nixlean"
+
+
+class CLI(unittest.TestCase):
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory()
+        self.addCleanup(fixture.cleanup)
+        self.parent = Path(fixture.name).resolve()
+        self.root = self.parent / "tree"
+        self.root.mkdir()
+
+    def cli(self, *args, status=0, category=None):
+        proc = subprocess.run([str(BINARY), *args], cwd=self.root, timeout=10,
+                              text=True, capture_output=True)
+        self.assertEqual(proc.returncode, status, (args, proc.stderr))
+        if category:
+            self.assertIn(f"error[{category}]", proc.stderr)
+            self.assertEqual(proc.stdout, "")
+        return proc
+
+    def expr(self, source, *args, **kwargs):
+        return self.cli("eval", "--expr", source, *args, **kwargs)
+
+    def test_examples(self):
+        self.assertEqual(self.cli("--version").stdout.strip(), "nixlean 0.1.0")
+        self.assertIn("--no-globals-cache", self.cli("--help").stdout)
+        example = ROOT / "examples/answer.nix"
+        self.assertEqual(self.cli("eval", "--json", "--file", str(example)).stdout,
+                         '{"answer":42}\n')
+        self.assertIn("letIn", self.cli("parse", str(example)).stdout)
+        self.assertEqual(self.cli("parse", "--quiet", str(example)).stdout, "")
+        self.assertEqual(self.expr('"x\\nλ"', "--raw").stdout, "x\nλ")
+
+    def test_invalid_args(self):
+        for args in [[], ["--raw", "--json", "--expr", "1"],
+                     ["--engine", "fake", "--expr", "null"], ["--no-opt", "--expr", "1"],
+                     ["--expr", "2", "--file", "missing"], ["--expr", "2", "--repeat", "0"],
+                     ["--engine", "vm", "--no-globals-cache", "--expr", "1"],
+                     ["--expr", "2", "--max-depth", "9999"]]:
+            with self.subTest(args=args):
+                self.cli("eval", *args, status=2)
+
+    def test_vm(self):
+        text = 'let x = 20; in if true then (y: x + y) 22 else throw "bad"'
+        (self.root / "example.nix").write_text(text)
+        dump = self.cli("compile", "--dump-bytecode", "--no-opt", "example.nix")
+        self.assertIn("LOAD", dump.stdout)
+        self.assertIn("BIND_THUNK", dump.stdout)
+        for option in ([], ["--no-fold"], ["--no-prune"], ["--no-opt"]):
+            observed = self.expr(text, "--engine", "vm", "--json", "--stats", "--repeat",
+                                 "5", *option)
+            self.assertEqual(observed.stdout, "42\n")
+            stats = json.loads(observed.stderr)
+            self.assertEqual(stats["runs"], 5)
+            self.assertEqual(stats["engine"], "vm")
+            self.assertEqual(stats["fold"], not set(option).intersection(["--no-fold", "--no-opt"]))
+            self.assertEqual(stats["prune"], not set(option).intersection(["--no-prune", "--no-opt"]))
+        self.expr("rec { x = 42; }", "--engine", "vm", status=2, category="unsupported")
+        self.expr("42", "--engine", "vm", "--fuel", "0", status=3, category="resource")
+
+    def test_positions(self):
+        text = "\n  __curPos"
+        path = self.root / "where.nix"
+        path.write_text(text)
+        expected = {"line": 2, "column": 3, "file": str(path)}
+        self.assertEqual(json.loads(self.cli("eval", "--file", str(path), "--json").stdout),
+                         expected)
+        self.assertEqual(self.expr(text, "--json").stdout, "null\n")
+        path.write_text("let x = 42; in\n  missing")
+        self.assertIn(f"{path}:2:3:", self.cli("eval", "--file", str(path), status=1,
+                                              category="undefined").stderr)
+        path.write_bytes(b'"a\0b"')
+        self.cli("eval", "--file", str(path), status=1, category="serialization")
+        self.expr("builtins.readFile ./where.nix", status=1, category="serialization")
+
+    def test_distinct_limits(self):
+        self.expr("let x = x; in x", status=1, category="recursion")
+        self.expr("let f = x: f x; in f 1", "--max-depth", "64", status=3, category="resource")
+        self.expr("42", "--fuel", "0", status=3, category="resource")
+        self.expr("42", "--max-cells", "0", status=3, category="resource")
+        self.expr("42", "--no-globals-cache", "--max-cells", "0", status=3, category="resource")
+        self.expr("builtins.tryEval (builtins.genList (x: x) 65536)", "--max-cells", "256",
+                  status=3, category="resource")
+        self.expr("builtins.getFlake", status=2, category="unsupported")
+        self.expr("builtins.tryEval (abort \"stop\")", status=1, category="abort")
+        self.expr("if true then 42 else missing", status=1, category="undefined")
+
+    def test_globals_and_memoization(self):
+        source = 'let x = builtins.trace "once" (20 + 1); in x + x'
+        for flags in ([], ["--no-globals-cache"]):
+            result = self.expr(source, "--stats", "--repeat", "3", *flags)
+            self.assertEqual(result.stdout, "42\n")
+            lines = result.stderr.splitlines()
+            self.assertEqual(lines[:-1], ["trace: once"] * 3)
+            metrics = json.loads(lines[-1])
+            self.assertEqual(metrics["globalsCache"], not flags)
+            self.assertGreater(metrics["forced"], 0)
+            self.assertGreater(metrics["readyReads"], 0)
+            self.assertGreaterEqual(metrics["applications"], 2)
+
+    def test_import_identity(self):
+        (self.root / "default.nix").write_text('builtins.trace "import" {a=21;}')
+        result = self.expr("(import ./.).a + (import ./default.nix).a", "--stats")
+        self.assertEqual(result.stdout, "42\n")
+        lines = result.stderr.splitlines()
+        self.assertEqual(lines[:-1], ["trace: import"])
+        stats = json.loads(lines[-1])
+        self.assertEqual((stats["imports"], stats["importHits"]), (1, 1))
+        (self.root / "loop.nix").write_text("import ./loop.nix")
+        self.expr("import ./loop.nix", status=1, category="recursion")
+
+    def test_scoped_imports(self):
+        (self.root / "inc.nix").write_text("x + 1")
+        self.expr("let x = 41; in import ./inc.nix", status=1, category="undefined")
+        src = "[ (scopedImport {x=20;} ./inc.nix) (scopedImport {x=41;} ./inc.nix) ]"
+        result = self.expr(src, "--stats", "--json")
+        self.assertEqual(result.stdout, "[21,42]\n")
+        self.assertEqual(json.loads(result.stderr)["importHits"], 0)
+
+    def test_search_paths(self):
+        (self.root / "nix").mkdir()
+        (self.root / "nix/default.nix").write_text("42")
+        self.assertEqual(self.expr("import <a>", "-I", "a=./absent", "-I", "a=./nix").stdout, "42\n")
+        self.assertEqual(self.expr("import <nix>", "-I", ".").stdout, "42\n")
+        self.expr("<missing>", status=1, category="search")
+        self.expr("<abc>", "-I", "a=./nix", status=1, category="search")
+        self.assertEqual(self.expr("builtins.nixPath", "--json").stdout, "[]\n")
+        self.assertEqual(self.expr("if true then 1 else <missing>").stdout, "1\n")
+        self.expr("<pkgs>", "-I", "pkgs=https://example.invalid/nix", status=2,
+                  category="unsupported")
+
+    def test_symlinks(self):
+        syms = self.root / "aliases"
+        syms.mkdir()
+        (self.root / "modules").mkdir()
+        (self.root / "modules/one.nix").write_text("import ../lib.nix")
+        (syms / "modules").symlink_to("../modules")
+        (syms / "lib.nix").write_text("42")
+        (self.root / "lib.nix").write_text("7")
+        self.assertEqual(self.expr("import ./aliases/modules/one.nix").stdout, "42\n")
+        (self.root / "one.nix").symlink_to("modules/one.nix")
+        self.assertEqual(self.expr("import ./one.nix").stdout, "7\n")
+        (self.parent / "outside.nix").write_text("13")
+        (self.root / "leak").symlink_to("../outside.nix")
+        (self.root / "outside").symlink_to("..")
+        (self.root / "d").mkdir()
+        (self.root / "d/default.nix").symlink_to("../../outside.nix")
+        for source in ["import ./leak", "import ./d", "import ../outside.nix",
+                       "builtins.readFile ./leak", "builtins.readDir ./outside",
+                       "builtins.readFileType ./outside/outside.nix",
+                       "builtins.pathExists ./outside/outside.nix"]:
+            with self.subTest(source=source):
+                self.expr(source, status=1, category="io")
+        (self.root / "dangling").symlink_to("missing")
+        self.assertEqual(self.expr("builtins.pathExists ./dangling").stdout, "true\n")
+        self.assertEqual(self.expr("builtins.pathExists ./leak").stdout, "true\n")
+        self.assertEqual(self.expr('builtins.pathExists (toString ./dangling + "/")').stdout, "false\n")
+        self.assertEqual(self.expr('builtins.pathExists (toString ./lib.nix + "/.")').stdout, "false\n")
+        self.assertEqual(self.expr("builtins.readFileType ./leak", "--raw").stdout, "symlink")
+        self.assertEqual(self.expr("import ../outside.nix", "--root", "..").stdout, "13\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

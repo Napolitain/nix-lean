@@ -42,11 +42,48 @@ def readSource (path : String) : IO (Except String String) := do
     return .ok text
   catch err => return .error (toString err)
 
+private def typeName : IO.FS.FileType → String
+  | .dir => "directory"
+  | .file => "regular"
+  | .symlink => "symlink"
+  | .other => "unknown"
+
+-- Query the link itself. Only its parent must be followed to read this
+-- metadata. Even dangling links can be observed through this operation.
+private def fileType (root path : String) : IO (Except String (Option String)) := do
+  if !inside root path || path.contains '\x00' then return .error "path outside the read root"
+  try
+    let file : System.FilePath := path
+    if path != root then
+      let parent ← IO.FS.realPath (file.parent.getD "/")
+      unless inside root parent.toString do return .error "symlink escapes the read root"
+    return .ok (some (typeName (← file.symlinkMetadata).type))
+  catch err =>
+    match err with
+    | .noFileOrDirectory .. | .inappropriateType .. => return .ok none
+    | _ => return .error (toString err)
+
+private def readDir (root path : String) : IO (Except String (Array (String × String))) := do
+  match ← resolve root path false with
+  | .ok (some dir) =>
+    try
+      let entries ← (System.FilePath.mk dir).readDir
+      let mut result := #[]
+      for entry in entries do
+        let kind := typeName (← entry.path.symlinkMetadata).type
+        result := result.push (entry.fileName, kind)
+      return .ok result
+    catch err => return .error (toString err)
+  | .ok none => return .error s!"directory not found: {path}"
+  | .error msg => return .error msg
+
 /-- Both resolution and reading check the canonical root. The host tree must
     remain stable across checks and reads. This is not a process sandbox. -/
 def hostFiles (root : String) : Files where
   parse := fun s src => NixLean.parse s src
   resolve := resolve root
+  fileType := fileType root
+  readDir := readDir root
   read := fun path => do
     match ← resolve root path false with
     | .ok (some file) => readSource file

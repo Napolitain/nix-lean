@@ -72,6 +72,9 @@ private def check : Nat → Scope → Expr → Except Diagnostic Unit
       for key in keys do
         if let .dynamic value := key then go value
 
+def validateScoped (e : Expr) (names : List String) : Except Diagnostic Unit :=
+  check 2048 (({} : Scope).add names) e
+
 def validate (e : Expr) (depth : Nat := 2048) : Except Diagnostic Unit :=
   check depth {} e
 

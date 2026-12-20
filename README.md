@@ -42,8 +42,8 @@ nixlean --help
 Run a real library expression from the locked nixpkgs input.
 
 ```sh
-nixlean eval --json --root "$NIXLEAN_NIXPKGS" \
-  --expr "let lib = import $NIXLEAN_NIXPKGS/lib; in lib.range 1 5"
+nixlean eval --json --root "$NIXLEAN_NIXPKGS" -I "nixpkgs=$NIXLEAN_NIXPKGS" \
+  --expr 'let lib = import <nixpkgs/lib>; in lib.range 1 5'
 ```
 
 The file interface reads a stable, trusted tree. The default read root for

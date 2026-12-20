@@ -64,9 +64,12 @@ change IDs. The probe suite targets the pinned pure CLI invocation.
 ## Scope and limits
 
 The tree intentionally discards comments and redundant parentheses.
-The frontend expects UTF-8 and rejects NULs. Search paths, home-relative
-paths and experimental pipes report `unsupported`. A path used where an
-attribute name is required, as in `a.<nixpkgs>`, is a syntax error.
+The frontend expects UTF-8. NUL bytes within a string report
+`serialization`. A lookup path such as `<nixpkgs/lib>` expands to the
+shadowable call `__findFile __nixPath "nixpkgs/lib"`. Missing search entries
+fail only when forced. Home-relative paths and experimental pipes report
+`unsupported`. A path used where an attribute name is required, as in
+`a.<nixpkgs>`, is a syntax error.
 The grammar uses structural recursion and token-counted loops. A shared
 limit of 512 nested parser calls and a separate limit of 512 recursive
 attribute merges protect the host stack. Reaching a limit reports
@@ -123,11 +126,10 @@ error. It counts explicitly unsupported syntax separately.
 At nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, the sweep produced
 
 ```text
-files=45956 accepted=45913 unsupported=43 rejected=0 unreadable=0
+files=45956 accepted=45955 unsupported=1 rejected=0 unreadable=0
 ```
 
-The exceptions were 42 files with search paths and one with a home-relative
-path. This measures **syntax acceptance only**. It does not compare trees
+The one exception used a home-relative path. This measures **syntax acceptance only**. It does not compare trees
 with the upstream parser, resolve free variables, force values or establish
 a parser correctness theorem. A syntactically valid but incorrectly grouped
 tree can pass this sweep.

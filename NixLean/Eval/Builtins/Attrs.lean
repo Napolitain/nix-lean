@@ -48,4 +48,65 @@ def functionArgs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   | _ => typeError p "function" f
   return .attrs m
 
+/-- Force the combining function and input sets, but defer the application
+    for each name. Preserve the order and addresses of the original fields. -/
+def zipAttrsWith (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
+  let f ← ops.force p a
+  unless f.callable do typeError p "function" f
+  let mut groups : Std.TreeMap String (List Addr) := {}
+  let mut fields := 0
+  let limit := (← get).config.maxCells
+  for x in ← listArg ops p b do
+    let m ← attrsArg ops p x
+    fields := fields + m.size
+    if fields > limit then failAt p "resource" "too many fields in zipAttrsWith"
+    for (name, value) in m do
+      groups := groups.insert name (value :: groups.getD name [])
+  let mut out : Attrs := {}
+  for (name, xs) in groups do
+    let k ← ready (.string name)
+    let values ← ready (.list xs.reverse.toArray)
+    out := out.insert name (← alloc (.suspended (.call a [k, values])) p)
+  return .attrs out
+
+/-- Nix orders keys, which can include lists of delayed elements. The
+    comparison may force a thunk or fail. A pure map comparator cannot
+    perform those effects. Search before inserting in the sorted array. -/
+private def keyIndex (ops : Ops) (p : Pos) (keys : Array Value) (key : Value) :
+    EvalM (Option Nat) := do
+  let mut lo := 0
+  let mut hi := keys.size
+  for _ in [:keys.size.log2 + 1] do
+    if lo ≥ hi then break
+    let mid := (lo + hi) / 2
+    let some other := keys[mid]? | failAt p "internal" "invalid closure key index"
+    if ← ops.less p key other then hi := mid
+    else if ← ops.less p other key then lo := mid + 1
+    else return none
+  return some lo
+
+def genericClosure (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
+  let m ← attrsArg ops p a
+  let mut queue ← listArg ops p (← requireField p m "startSet")
+  if queue.isEmpty then return .list #[]
+  let op ← ops.force p (← requireField p m "operator")
+  unless op.callable do typeError p "function" op
+  let mut keys := #[]
+  let mut result := #[]
+  let limit := (← get).config.maxCells
+  for i in [:limit] do
+    let some item := queue[i]? | break
+    let fields ← attrsArg ops p item
+    let key ← ops.force p (← requireField p fields "key")
+    let some idx ← keyIndex ops p keys key | continue
+    keys := keys.insertIdx! idx key
+    result := result.push item
+    let next ← asList p (← ops.apply p op item)
+    if queue.size + next.size > limit then failAt p "resource" "genericClosure queue limit exceeded"
+    for x in next do
+      discard <| ops.force p x
+      queue := queue.push x
+  if queue.size > limit then failAt p "resource" "genericClosure queue limit exceeded"
+  return .list result
+
 end NixLean.Runtime

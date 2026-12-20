@@ -68,6 +68,8 @@ private def execute (o : Options) : IO UInt32 := do
   else
     let config : Config := {
       files := hostFiles root.toString
+      cwd := cwd
+      lookupPath := o.entries.reverse
       maxSteps := o.fuel
       maxCells := o.cells
       cacheGlobals := o.cacheGlobals }

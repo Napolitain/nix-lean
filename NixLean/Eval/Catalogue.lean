@@ -14,6 +14,7 @@ structure GlobalsImage where
 
 private def entryCell (e : Entry) : Cell :=
   match e.name, e.arity with
+  | "nixPath", _ => .suspended .lookupPath
   | "true", _ => .evaluated (.ok (.bool true))
   | "false", _ => .evaluated (.ok (.bool false))
   | "null", _ => .evaluated (.ok .null)

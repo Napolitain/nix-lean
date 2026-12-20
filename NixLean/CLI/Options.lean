@@ -11,6 +11,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --engine interpreter|vm   choose the evaluator (default interpreter)\n" ++
   "  --no-opt | --no-fold | --no-prune   disable VM optimizations\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
+  "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
   "  --root DIR                read root (default source directory)\n" ++
   "  --stats                   write a JSON timing record to stderr\n" ++
   "  --repeat N                reuse parsed input, run N fresh evaluations\n" ++
@@ -23,6 +24,7 @@ structure Options where
   input : Option String := none
   file : Option String := none
   root : Option String := none
+  entries : List (String × String) := []
   output : Runtime.Format := .nix
   stats : Bool := false
   dump : Bool := false
@@ -61,6 +63,12 @@ private def flags (o : Options) : List String → Except String Options
     flags { o with file := some f } xs
   | "--engine" :: e :: xs => flags { o with engine := e } xs
   | "--root" :: d :: xs => flags { o with root := some d } xs
+  | "-I" :: entry :: xs | "--include" :: entry :: xs => do
+    let pair := match entry.splitOn "=" with
+      | name :: value :: rest => (name, String.intercalate "=" (value :: rest))
+      | _ => ("", entry)
+    if pair.2.isEmpty then throw "provide a search path"
+    flags { o with entries := pair :: o.entries } xs
   | "--stats" :: xs => flags { o with stats := true } xs
   | "--quiet" :: xs => flags { o with quiet := true } xs
   | "--dump-bytecode" :: xs => flags { o with dump := true } xs

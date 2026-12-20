@@ -174,7 +174,7 @@ private def normal (s : String) (i slash colon : Nat) (p : Pos) : Except Diagnos
   if c == '<' && pathChar d then
     let j := skipWhile s (i+1) fun x => pathChar x || x == '/'
     if atByte s j == '>' && atByte s (j-1) != '/' && !(slice s i j).contains "//" then
-      return { stop := j+1, token := some (.unsupportedPath "Nix search paths") }
+      return { stop := j+1, token := some (.searchPath (slice s (i+1) j)) }
   if c == '/' || pathChar c then
     if atByte s slash == '/' && (pathChar (atByte s (slash+1)) || isHole s (slash+1)) then
       return ← path s i p true

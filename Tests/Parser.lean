@@ -30,7 +30,7 @@ private def malformed : List String := [
 ]
 
 private def examples : List String := [
-  "9223372036854775807", "0.5", ".5", "1.", "2.e+3", "3.14E-2", "true", "false", "null",
+  "<nixpkgs>", "import <nixpkgs/lib>", "9223372036854775807", "0.5", ".5", "1.", "2.e+3", "3.14E-2", "true", "false", "null",
   "let in 42", "let { body = 42; }", "let ${\"a\"} = 42; in a",
   "let x = { y = 42; }; in { inherit (x) y; }", "a: b: a b", "f (x: x) 42",
   "a@{ v ? 42, ... }: a.v or v", "{ v ? 42, }@a: a.v or v", "{}: 42", "{...}: 42",
@@ -138,7 +138,7 @@ def main : IO Unit := do
   reject "\"\x00\"" "serialization"
   reject "''\x00''" "serialization"
   for source in duplicates do reject source "duplicate"
-  for source in ["<nixpkgs>", "~/file", "~/${key}", "x |> f", "f <| x"] do reject source "unsupported"
+  for source in ["~/file", "~/${key}", "x |> f", "f <| x"] do reject source "unsupported"
   reject (String.ofList (List.replicate 513 '(') ++ "1" ++ String.ofList (List.replicate 513 ')'))
     "resource"
   let start := String.ofList (List.replicate 300 '[')
