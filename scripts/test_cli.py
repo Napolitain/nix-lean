@@ -149,6 +149,19 @@ in
         self.expr("builtins.tryEval (abort \"stop\")", status=1, category="abort")
         self.expr("if true then 42 else missing", status=1, category="undefined")
 
+    def test_aggregate_limits(self):
+        # Shared input remains small while the flattened output exceeds 16 MiB.
+        source = 'let s = "' + ("é" * 4096) + '"; xs = builtins.genList (_: s) 2049; in '
+        for expr in ['builtins.concatStringsSep "" xs', 'toString xs', 'builtins.toJSON xs',
+                     'builtins.concatStringsSep s (builtins.genList (_: "") 2050)']:
+            with self.subTest(expr=expr):
+                self.expr(source + expr, status=3, category="resource")
+        self.expr('let x = "' + ("0" * 8192) + '"; in "' + ('${x}' * 2049) + '"',
+                  status=3, category="resource")
+        self.expr("builtins.genList (n: n) 9223372036854775807",
+                  "--max-cells", "9223372036854775807", status=3, category="resource")
+        self.expr("1." + ("2" * 4096), status=3, category="resource")
+
     def test_globals_and_memoization(self):
         source = 'let x = builtins.trace "once" (20 + 1); in x + x'
         for flags in ([], ["--no-globals-cache"]):

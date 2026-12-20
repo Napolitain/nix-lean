@@ -77,6 +77,7 @@ private def number (s : String) (i : Nat) (p : Pos) : Except Diagnostic Step := 
     let start := stop + (if sign == '-' || sign == '+' then 2 else 1)
     if (atByte s start).isDigit then
       stop := skipWhile s start Char.isDigit
+  if stop - i > 4096 then throw ⟨"resource", "floating literal exceeds 4096 bytes", p⟩
   let some n := parseDecimal (slice s i stop)
     | return ← syntaxError p "invalid float, number out of range"
   return { stop, token := some (.decimal n) }

@@ -1,3 +1,4 @@
+import NixLean.Runtime.Pieces
 import NixLean.Eval.Bindings
 
 namespace NixLean.Runtime
@@ -94,6 +95,7 @@ private def add (ops : Ops) (p : Pos) (env : Env) (x : Value) (rhs : Expr) : Eva
   | .path a =>
     let b ← ops.coerce p false false (← ops.eval env rhs)
     unless b.context.isEmpty do failAt p "type" "cannot add a contextual string to a path"
+    checkBytes p (a.utf8ByteSize + b.text.utf8ByteSize)
     return .path (normalize env.dir (a ++ b.text))
   | _ =>
     let a ← ops.coerce p false true x
@@ -145,7 +147,7 @@ def binary (ops : Ops) (p : Pos) (env : Env) (op : BinOp) (a b : Expr) : EvalM V
     let rhs ← ops.eval env b
     let x ← asList a.pos lhs
     let y ← asList b.pos rhs
-    if x.size + y.size > (← get).config.maxCells then
+    if x.size + y.size > (← get).config.maxListLength then
       failAt p "resource" "concatenation exceeds list length limit"
     return .list (x ++ y)
 

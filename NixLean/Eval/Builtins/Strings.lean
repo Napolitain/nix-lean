@@ -22,10 +22,10 @@ def substring (ops : Ops) (p : Pos) (a b c : Addr) : EvalM Value := do
 
 def concatStringsSep (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let sep ← stringArg ops p a
-  let mut parts := #[]
+  let mut parts : Pieces := { sep := sep.text }
   for x in ← listArg ops p b do
-    parts := parts.push (← ops.coerce p false true (← ops.force p x))
-  let s := NixString.join sep.text parts
+    parts ← parts.push p (← ops.coerce p false true (← ops.force p x))
+  let s := parts.finish
   return .str { s with context := (s.context ++ sep.context).eraseDups }
 
 def replaceStrings (ops : Ops) (p : Pos) (a b c : Addr) : EvalM Value := do
@@ -55,6 +55,7 @@ def replaceStrings (ops : Ops) (p : Pos) (a b c : Addr) : EvalM Value := do
       let some ch := remainder.front? | break
       if ch.toNat ≥ 128 && patterns.any (fun (pat, _) => pat.isEmpty) then
         failAt p "unsupported" "empty replacement pattern on multibyte text"
+      checkBytes p (out.utf8ByteSize + ch.utf8Size)
       out := out.push ch
       remainder := remainder.drop 1
   return .str ⟨out, context⟩

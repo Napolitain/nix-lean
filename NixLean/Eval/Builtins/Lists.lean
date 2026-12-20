@@ -39,7 +39,7 @@ def genList (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let n ← asInt p (← ops.force p b)
   if n < 0 then failAt p "index" "negative list length"
   discard <| functionArg ops p a
-  if n.toNat > (← get).config.maxCells then failAt p "resource" "list length exceeds heap limit"
+  if n.toNat > (← get).config.maxListLength then failAt p "resource" "list length limit exceeded"
   let mut xs := Array.emptyWithCapacity n.toNat
   for i in [:n.toNat] do
     let x ← ready (.int i)
@@ -69,7 +69,7 @@ def concatLists (ops : Ops) (p : Pos) (fn : Option Addr) (a : Addr) : EvalM Valu
     let part ← match f with
       | none => listArg ops p x
       | some g => do asList p (← ops.apply p g x)
-    if out.size + part.size > (← get).config.maxCells then
+    if out.size + part.size > (← get).config.maxListLength then
       failAt p "resource" "concatenation exceeds list length limit"
     out := out ++ part
   return .list out

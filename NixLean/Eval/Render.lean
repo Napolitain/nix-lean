@@ -1,3 +1,4 @@
+import NixLean.Runtime.Pieces
 import NixLean.Eval.Force
 import Lean.Data.Json
 
@@ -23,14 +24,14 @@ def coerce (ops : Ops) (p : Pos) (more copyToStore : Bool) (v : Value) : EvalM N
     | .int n => return .plain (toString n)
     | .float n => return .plain (toString n)
     | .list items =>
-      let mut parts := #[]
+      let mut parts : Pieces := {}
       for a in items, i in [:items.size] do
         let x ← ops.force p a
-        parts := parts.push (← ops.coerce p more copyToStore x)
+        parts ← parts.push p (← ops.coerce p more copyToStore x)
         if let .list xs := x then
           if xs.isEmpty then continue
-        if i + 1 < items.size then parts := parts.push (.plain " ")
-      return NixString.join "" parts
+        if i + 1 < items.size then parts ← parts.push p (.plain " ")
+      return parts.finish
     | _ => pure ()
   typeError p "string-coercible value" v
 
@@ -85,8 +86,9 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
     if fmt == .toJSON then failAt p "unsupported" "builtins.toJSON on a path needs a store copy"
     return .plain (if json then quote true s else s)
   | .list items =>
-    let parts ← items.mapM (renderField ops p fmt parents)
-    let content := NixString.join (if json then "," else " ") parts
+    let mut parts : Pieces := { sep := if json then "," else " ", bytes := if json then 2 else 4 }
+    for a in items do parts ← parts.push p (← renderField ops p fmt parents a)
+    let content := parts.finish
     return { content with text := if json then "[" ++ content.text ++ "]"
       else "[ " ++ content.text ++ " ]" }
   | .attrs m _ =>
@@ -96,13 +98,13 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
         return { s with text := quote true s.text }
       if let some a := m.get? "outPath" then
         return ← renderField ops p fmt parents a
-    let mut parts := #[]
+    let mut parts : Pieces := { sep := if json then "," else " ", bytes := if json then 2 else 4 }
     for (key, a) in m.toList do
       let part ← renderField ops p fmt parents a
       let text := if json then quote true key ++ ":" ++ part.text
         else fieldName key ++ " = " ++ part.text ++ ";"
-      parts := parts.push { part with text }
-    let content := NixString.join (if json then "," else " ") parts
+      parts ← parts.push p { part with text }
+    let content := parts.finish
     return { content with text := if json then "{" ++ content.text ++ "}"
       else "{ " ++ content.text ++ " }" }
   | .closure .. | .prim .. =>

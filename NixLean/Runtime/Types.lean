@@ -91,6 +91,10 @@ structure Config where
   cwd : String := "/"
   lookupPath : List (String × String) := []
 
+/-- A user may increase the heap allowance for many small structures without
+    authorizing an unbounded allocation for one list. -/
+def Config.maxListLength (config : Config) := min config.maxCells 1000000
+
 structure Machine where
   config : Config
   heap : Array Cell := #[]

@@ -23,15 +23,15 @@ private def apply (prim : Primitives) (ops : Ops) (p : Pos) (f : Value) (a : Add
 
 private def interpolate (ops : Ops) (env : Env) (parts : List Expr) (path : Bool) :
     EvalM Value := do
-  let mut chunks := #[]
+  let mut chunks : Pieces := {}
   for part in parts do
     match part with
-    | .str text => chunks := chunks.push (NixString.plain text)
+    | .str text => chunks ← chunks.push part.pos (.plain text)
     | _ =>
       let s ← ops.coerce part.pos false (!path) (← ops.eval env part)
       if path && !s.context.isEmpty then failAt part.pos "type" "a path cannot carry string context"
-      chunks := chunks.push s
-  let s := NixString.join "" chunks
+      chunks ← chunks.push part.pos s
+  let s := chunks.finish
   if path then return .path (normalize env.dir s.text)
   return .str s
 
