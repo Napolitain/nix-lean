@@ -1,4 +1,4 @@
-import NixLean.Proofs.Compiler
+import NixLean.Proofs.Surface
 
 open NixLean.Core NixLean.Compiler
 
@@ -22,3 +22,64 @@ open NixLean.Core NixLean.Compiler
 #print axioms compile_group_correct
 #print axioms NixLean.VM.check_exact
 #print axioms checked_compile_correct
+#print axioms NixLean.Pipeline.lowerBinary_correct
+#print axioms NixLean.Pipeline.lowerGroup_correct
+#print axioms NixLean.Pipeline.lowerExpr_correct
+#print axioms NixLean.Pipeline.surface_correct
+#print axioms NixLean.Pipeline.parsed_correct
+
+namespace NixLean.Examples
+
+private def returnsInt (e : Expr) (n : Int64) : Bool :=
+  match Pipeline.lower e with
+  | .error _ => false
+  | .ok t =>
+    match Core.eval t [] with
+    | .ok (.int x) => decide (x = n)
+    | _ => false
+
+private theorem returnsInt_sound {e : Expr} {n : Int64} (h : returnsInt e n) :
+    ∃ t, Pipeline.lower e = .ok t ∧ Surface.Observes e [] {} [] (.ok (.int n)) ∧
+      ∀ opts, VM.execute (Pipeline.compileWith t opts) = .ok (.int n) := by
+  unfold returnsInt at h
+  split at h
+  · contradiction
+  · rename_i t ht
+    split at h
+    · rename_i x hx
+      have he := of_decide_eq_true h
+      subst x
+      have obs := (Pipeline.lowerExpr_correct ht [] _).mpr hx
+      exact ⟨t, ht, obs, fun opts => (Pipeline.surface_correct ht opts _).mp obs⟩
+    · contradiction
+
+/-- Kernel reduction of the parser and lowerer witnesses the executable
+    premise of the general theorem on actual input, including a lazy error. -/
+theorem conditional_text :
+    ∃ e t, parse "if true then 42 else throw \"bad\"" = .ok e ∧
+      Pipeline.lower e = .ok t ∧ Surface.Observes e [] {} [] (.ok (.int 42)) ∧
+      ∀ opts, VM.execute (Pipeline.compileWith t opts) = .ok (.int 42) := by
+  have h : (match parse "if true then 42 else throw \"bad\"" with
+      | .error _ => false
+      | .ok e => returnsInt e 42) = true := by decide +kernel
+  split at h
+  · contradiction
+  · rename_i e he
+    obtain ⟨t, ht, more⟩ := returnsInt_sound h
+    exact ⟨e, t, he, ht, more⟩
+
+/-- Surface tree for `let x = 20; in (y: x + y) 22`. -/
+def lexical : Expr :=
+  .letIn [.assign (.named "x") (.int 20)]
+    (.app (.lambda (.simple "y") (.binary .add (.var "x") (.var "y"))) (.int 22))
+
+theorem lexical_application :
+    ∃ t, Pipeline.lower lexical = .ok t ∧
+      Surface.Observes lexical [] {} [] (.ok (.int 42)) ∧
+      ∀ opts, VM.execute (Pipeline.compileWith t opts) = .ok (.int 42) :=
+  returnsInt_sound (by decide +kernel)
+
+#print axioms conditional_text
+#print axioms lexical_application
+
+end NixLean.Examples

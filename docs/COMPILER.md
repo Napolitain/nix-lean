@@ -5,7 +5,7 @@ runs its own bytecode. It never falls back to the wider interpreter.
 
 ```sh
 nix develop
-lake build nixlean NixLean.Proofs.Compiler
+lake build nixlean NixLean.Proofs.Surface
 lake env lean Tests/CompilerAudit.lean
 lake env lean --run Tests/Compiler.lean
 .lake/build/bin/nixlean eval --engine vm --json \
@@ -38,8 +38,8 @@ and error functions selected from unshadowed `builtins`.
 * `let x = x; in 42` is outside the subset even though the interpreter can
   return 42. The dependency check counts references inside unused branches.
   The VM rejects all cycles before execution.
-* `true`, `false` and `null` follow lexical shadowing. `__curPos` has special
-  syntax upstream and is rejected, including when a binder has that spelling.
+* `true`, `false` and `null` follow lexical shadowing. References to `__curPos`
+  are rejected even under a binder with that spelling.
   Rebinding a primitive such as `__sub` used by an operator is unsupported.
 * The [upstream grammar](https://github.com/NixOS/nix/blob/2.35.6/src/libexpr/parser.y)
   implements `x <= y` as `!(y < x)`. This forces the right operand first.
@@ -52,7 +52,16 @@ and error functions selected from unshadowed `builtins`.
 
 ## Machine and specification
 
-The independent [scalar denotation](../NixLean/Semantics/Scalar.lean) maps a
+The [surface relation](../NixLean/Semantics/Surface.lean) describes an
+observation of a parsed expression. It keeps simultaneous groups, lexical
+applications and Boolean syntax. A group must satisfy its equations in one
+final environment. For a logical operator the truth table determines whether
+the right operand matters. If both right-hand truth values give the same
+answer, even a right-hand error is unobservable. The relation shares the
+scalar domain, primitive operations and named lookup below. It has no
+dependency on lowering, scheduling, optimization or the machine.
+
+The [scalar denotation](../NixLean/Semantics/Scalar.lean) maps a
 term and a name-based environment to a scalar or a diagnostic. A binding
 maps its name to a delayed outcome in the environment where the expression
 was defined. Evaluation is structurally recursive on this finite language.
@@ -81,7 +90,20 @@ physical execution.
 
 ## Proof boundary
 
-The central theorem is [`NixLean.Compiler.compile_correct`](../NixLean/Proofs/Compiler.lean).
+The [surface preservation theorem](../NixLean/Proofs/Surface.lean) covers
+every expression tree accepted by the executable subset check.
+
+```lean
+theorem surface_correct {e : Expr} {t : Term} (h : lower e = .ok t)
+    (opts : Optimizations) (out : Outcome) :
+    Surface.Observes e [] {} [] out ↔ VM.execute (compileWith t opts) = out
+```
+
+The equivalence establishes existence and uniqueness of the specified
+outcome on that domain. Its hypothesis concerns conversion alone. It does
+not require successful evaluation, agreement with upstream or a particular
+choice of optimizer flags. The proof uses
+[`NixLean.Compiler.compile_correct`](../NixLean/Proofs/Compiler.lean).
 
 ```lean
 theorem compile_correct (t : Term) (opts : Optimizations) :
@@ -98,6 +120,8 @@ top of that stack to the continuation.
 
 | Checked property | Evidence |
 | --- | --- |
+| All successfully lowered surface trees agree with the scalar denotation in every lexical environment | [`lowerExpr_correct`](../NixLean/Proofs/Surface.lean), [`lowerGroup_correct`](../NixLean/Proofs/SurfaceGroups.lean), [`lowerBinary_correct`](../NixLean/Proofs/SurfaceOps.lean) |
+| The observations of the returned parser tree agree with emitted bytecode for successful parse and lowering | [`parsed_correct`, `surface_correct`](../NixLean/Proofs/Surface.lean) |
 | Representable integers retain their exact signed value, all others overflow, and successful division gives the truncating quotient | [`checked_exact`, `checked_overflow`, `div_exact`](../NixLean/Proofs/Scalar.lean) |
 | Agreement on all free names suffices for equal observations, including under shadowing | [`eval_congr`, `unused_let`](../NixLean/Proofs/Scalar.lean) |
 | The hash-set dependency test agrees with the free-variable definition | [`independent_iff`](../NixLean/Proofs/Bindings.lean) |
@@ -107,13 +131,24 @@ top of that stack to the continuation.
 | Static resource checks accept exactly the programs within the declared limits | [`check_exact`](../NixLean/Proofs/Limits.lean) |
 | The guarded API returns the serialized semantic outcome for code within its default limits | [`checked_compile_correct`](../NixLean/Proofs/Compiler.lean) |
 
-The shared parser, static validation and general conversion from its surface
-tree into scalar terms remain outside the compiler preservation theorem.
-The scheduling theorem starts with already lowered right-hand sides. The
-serialized-result theorem uses the same JSON printer on both sides. Correct
-JSON escaping and compatibility with upstream Nix need separate tests.
-The unrestricted interpreter, recursive heap, closures, string contexts,
-filesystem and store operations are outside these theorems.
+The source theorem starts with a tree and assumes successful lowering.
+`parsed_correct` composes it with the actual parser and specifies the tree
+that the parser returns. Neither theorem establishes that the parser implements
+the upstream grammar, that every semantically valid scalar input is accepted,
+or that the surface specification matches upstream on every input. Static
+validation in the CLI is separate. The serialized-result theorem uses the
+same JSON printer on both sides. Correct JSON escaping and compatibility
+with upstream Nix need separate tests. The wider interpreter, recursive heap,
+closures, string contexts, filesystem and store operations are outside
+these theorems.
+
+Two [non-vacuity witnesses](../Tests/CompilerAudit.lean) exercise the
+preconditions. `conditional_text` reduces the actual parse and lowering of
+`if true then 42 else throw "bad"`. `lexical_application` starts with the
+tree of `let x = 20; in (y: x + y) 22`. Each proves that the input lowers,
+that its observation is 42, and that every optimizer configuration returns
+42. These finite checks use Lean’s `decide +kernel` reduction inside a proof.
+They rely on the kernel and do not invoke native evaluation as a proof rule.
 
 ## Resource behavior
 

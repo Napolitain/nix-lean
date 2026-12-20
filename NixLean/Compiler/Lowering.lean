@@ -3,16 +3,16 @@ import NixLean.Compiler.Bindings
 namespace NixLean.Pipeline
 open Core
 
-private def unsupported (p : Pos) (what : String) : Except Diagnostic α :=
+def unsupported (p : Pos) (what : String) : Except Diagnostic α :=
   .error ⟨"unsupported", s!"VM scalar subset does not support {what}", p⟩
 
-private def requireGlobal (p : Pos) (scope : List String) (name : String) :
+def requireGlobal (p : Pos) (scope : List String) (name : String) :
     Except Diagnostic Unit :=
   if scope.contains name then unsupported p s!"shadowed intrinsic '{name}'" else .ok ()
 
 /-- Mirrors operand demand in the pinned parser. For instance, x <= y is
     !(y < x), which first observes a failure on the right. -/
-private def lowerBinary (p : Pos) (scope : List String) (op : BinOp) (a b : Term) :
+def lowerBinary (p : Pos) (scope : List String) (op : BinOp) (a b : Term) :
     Except Diagnostic Term := do
   match op with
   | .add => return .binary p .add (.unary p .requireAddend a) b
@@ -30,14 +30,14 @@ private def lowerBinary (p : Pos) (scope : List String) (op : BinOp) (a b : Term
   | .impl => return .branch p a (.unary p .requireBool b) (.literal (.bool true))
   | .concat | .update => unsupported p "lists or attribute sets"
 
-private def constant (p : Pos) (name : String) : Except Diagnostic Term :=
+def constant (p : Pos) (name : String) : Except Diagnostic Term :=
   match name with
   | "true" => .ok (.literal (.bool true))
   | "false" => .ok (.literal (.bool false))
   | "null" => .ok (.literal .null)
   | _ => unsupported p s!"global '{name}' as a scalar"
 
-private def builtinApp (p : Pos) (name : String) (a : Term) : Except Diagnostic Term :=
+def builtinApp (p : Pos) (name : String) (a : Term) : Except Diagnostic Term :=
   match name with
   | "throw" => .ok (.unary p .throwMsg a)
   | "abort" => .ok (.unary p .abortMsg a)
