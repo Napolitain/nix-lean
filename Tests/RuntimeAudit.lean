@@ -1,0 +1,30 @@
+import NixLean.Proofs.Context
+import NixLean.Proofs.LazyExamples
+
+open NixLean
+
+#print axioms NixString.append_dependencies
+#print axioms NixString.join_dependencies
+#print axioms Runtime.update_lookup
+#print axioms Runtime.lookup_extended
+#print axioms Runtime.lookup_shadowed
+#print axioms Runtime.lookup_unshadowed
+#print axioms Heap.History.trans
+#print axioms Heap.History.size
+#print axioms Heap.History.stable
+#print axioms Heap.start_marks_reentry
+#print axioms Heap.complete_legal
+#print axioms Heap.completion_persists
+#print axioms Heap.retry_restores
+#print axioms Lazy.Step.deterministic
+#print axioms Lazy.progress
+#print axioms Lazy.tick_iff
+#print axioms Lazy.run_iff
+#print axioms Lazy.diverges_iff
+#print axioms Lazy.Evaluates.history
+#print axioms Lazy.run_shares
+#print axioms Lazy.ignores_argument
+#print axioms Lazy.self_reference
+#print axioms Lazy.failed_thunk_shared
+#print axioms Lazy.successful_thunk_shared
+#print axioms Lazy.recursive_call_diverges

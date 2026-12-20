@@ -26,11 +26,11 @@ def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
     bump fun s => { s with forced := s.forced + 1 }
     try
       let v ← runWork ops p work
-      putCell a (.evaluated (.ok v))
+      putCell a (Heap.complete (·.category == "resource") work (.ok v))
       return v
     catch err =>
       -- A fuel limit is a property of the run. Never memoize it as a Nix exception.
-      putCell a (if err.category == "resource" then .suspended work else .evaluated (.error err))
+      putCell a (Heap.complete (·.category == "resource") work (.error err))
       throw err
 
 def deep (ops : Ops) (p : Pos) (seen : Std.HashSet Addr) (a : Addr) :
