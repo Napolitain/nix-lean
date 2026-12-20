@@ -1,0 +1,10 @@
+name = "nixlean"
+version = "0.1.0"
+defaultTargets = ["nixlean"]
+
+[[lean_lib]]
+name = "NixLean"
+
+[[lean_exe]]
+name = "nixlean"
+root = "Main"

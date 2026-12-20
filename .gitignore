@@ -1,0 +1,7 @@
+.lake/
+.work/
+.DS_Store
+result
+result-*
+__pycache__/
+*.pyc
