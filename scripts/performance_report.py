@@ -5,6 +5,8 @@ from collections import Counter, defaultdict
 import csv
 import json
 from pathlib import Path
+import random
+import re
 import sys
 
 from bench_cases import suite
@@ -31,25 +33,33 @@ def verify_process(directory):
     trials = meta["trials"]
     require(not meta["smoke"] and trials >= 3, "need repeated trials")
     require(meta["versions"] == VERSIONS and meta["snixSource"] == SNIX_REV, "wrong engines")
-    require(meta["sourceCommit"] and len(meta["sourceCommit"]) == 40, "missing clean revision")
+    require(re.fullmatch("[0-9a-f]{40}", meta["sourceCommit"] or ""), "missing clean revision")
+    lock = json.loads((ROOT / "flake.lock").read_text())["nodes"]["nixpkgs"]["locked"]
+    require(meta["nixpkgs"] == {k: lock[k] for k in ("rev", "narHash")}, "wrong package source")
+    require(set(meta["binarySha256"]) == set(VERSIONS) and
+            all(re.fullmatch("[0-9a-f]{64}", v) for v in meta["binarySha256"].values()),
+            "missing executable digests")
     require(set(meta["cases"]) == {c.name for c in cases}, "workload set changed")
     for case in cases:
         row = meta["cases"][case.name]
-        require(row["sha256"] == digest(case.expr.encode()) and
+        require(row["bytes"] == len(case.expr.encode()) and row["sha256"] == digest(case.expr.encode()) and
                 row["expectedSha256"] == expected_hash(case), f"{case.name} has changed")
         require((row["vm"], row["encoded"], row["lib"], row["seed"]) ==
                 (case.vm, case.encoded, case.lib, case.seed), f"{case.name} flags changed")
 
     raw = csv_rows(directory / "final.csv")
-    wanted = Counter()
+    wanted = []
+    rng = random.Random(meta["shuffleSeed"])
+    jobs = list(plan(VERSIONS, cases))
     for trial in range(1, trials + 1):
-        for phase, engine, group in plan(VERSIONS, cases):
+        rng.shuffle(jobs)
+        for phase, engine, group in jobs:
             for case in group:
                 runs = batch_size(engine, case) if phase == "batch" else 1
-                wanted[trial, phase, case.name if case else "version", engine, runs] += 1
-    actual = Counter((int(r["trial"]), r["phase"], r["case"], r["engine"], int(r["runs"]))
-                     for r in raw)
-    require(actual == wanted, "missing, extra or incorrectly repeated measurements")
+                wanted.append((trial, phase, case.name if case else "version", engine, runs))
+    actual = [(int(r["trial"]), r["phase"], r["case"], r["engine"], int(r["runs"]))
+              for r in raw]
+    require(actual == wanted, "missing, extra or reordered measurements")
     for i, r in enumerate(raw):
         require(int(r["wallNs"]) > 0 and int(r["rssBytes"]) > 0, "missing wall time or memory")
         if r["case"] == "after-edit":

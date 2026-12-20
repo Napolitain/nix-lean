@@ -1,7 +1,8 @@
 # First lazy interpreter checkpoint
 
-This is a historical baseline before the VM, recorded with the original code
-in this commit. At the repository root run
+This is a historical baseline before the VM. For the original implementation
+use [the checkpoint revision](https://github.com/Napolitain/nix-lean/tree/41510b0a0b8e017b337b4b4ba029b18ab06b2195).
+Run from the root of that checkout.
 
 ```sh
 nix develop

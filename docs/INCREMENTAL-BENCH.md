@@ -70,6 +70,20 @@ blank for direct evaluation and zero for a fresh cache. Compare medians
 and interquartile ranges of `elapsed_ns` per whole batch by stage and
 invalidation percentage. Pair trials by sample and edited symbol.
 
+## Results on Apple M4
+
+The [published samples](../Benchmarks/results/incremental.csv) show a
+median of 41 µs to refresh all 1,024 results when every entry was reusable.
+Fresh evaluation took 218 µs. With one pool changed, reuse of 768 results
+reduced the median from 221 µs to 169 µs. When every query depended on the
+edited input, refresh took 568 µs, compared with 218 µs for direct evaluation
+and 529 µs for rebuilding the cache. See the [quartiles and sample
+counts](../Benchmarks/results/observations.md).
+
+Building a cache has an initial cost, and checking all dependencies adds
+work to every miss. Reuse paid off here with a pre-existing cache and
+mostly unchanged inputs. A large change could cost more than a fresh run.
+
 This is a warm, in-process measurement of fixed scalar terms. It excludes
 process startup, parsing, compilation, the VM, the production interpreter,
 input discovery, file changes and persistence. Results cannot establish

@@ -40,6 +40,10 @@ jobs:
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Build the reference interpreter and VM
         run: nix develop --command lake build
+      - name: Verify published comparison counts, benchmark samples and summary tables
+        run: |
+          nix develop --command python3 scripts/evidence.py --check
+          nix develop --command python3 scripts/performance_report.py --check
       - name: Check benchmark observations and timing records
         run: nix develop --command python3 scripts/benchmark.py --smoke
       - name: Check sandbox, observations and unsupported diagnostics

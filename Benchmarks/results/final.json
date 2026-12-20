@@ -1,0 +1,1734 @@
+{
+  "binarySha256": {
+    "lix": "ad6bb4a83caa88cfafe870ddf9a1ec190018763328f1acc5ba67a1fba0b440d1",
+    "nix": "f5c0536db92c06ea98444e9d2aed9178d4f21a4b2bc43adbfa484be2705929be",
+    "nixlean": "8c6131998fb852ea43bb3f2087b91f460aafa195c2dc55d1b926aa97b0fc0d22",
+    "snix": "67a21e3d7a155a7a6b9d95bb9d4c41da8783258506a00253d87a7dc790bc3788"
+  },
+  "cache": "fresh processes, one preflight, no cache flush or CPU isolation, no Nix/Lix eval cache, NixLean batch reuses parse and VM program",
+  "cases": {
+    "after-edit": {
+      "bytes": 112,
+      "encoded": false,
+      "expectedSha256": "784f63a5a4484ae4b005b7b0cc279efaa63aa5e296dd8d319378306af7251d53",
+      "lib": false,
+      "seed": 11,
+      "sha256": "340b703d5b34927bfdf3adfe809259427aeeadfbf2edc15aacb813304dd86933",
+      "vm": false
+    },
+    "arithmetic": {
+      "bytes": 9103,
+      "encoded": false,
+      "expectedSha256": "d0f8efef79675302e4953407bfbf34974ccd12de9f6338da3dcaea8fc780380f",
+      "lib": false,
+      "seed": null,
+      "sha256": "dd35d2d7fbc6ed3565788debc3fc87f5af79c979c3401d2f94f0b86833538360",
+      "vm": true
+    },
+    "before-edit": {
+      "bytes": 112,
+      "encoded": false,
+      "expectedSha256": "b72cb5be894120bca015c18bf5e786da38bad86b6124a918d50b2392117977f7",
+      "lib": false,
+      "seed": 10,
+      "sha256": "340b703d5b34927bfdf3adfe809259427aeeadfbf2edc15aacb813304dd86933",
+      "vm": false
+    },
+    "closures-10000": {
+      "bytes": 72,
+      "encoded": false,
+      "expectedSha256": "36982a89e54213c6a077d066797a69699fb3194ef55664164bf21d89562cd965",
+      "lib": false,
+      "seed": null,
+      "sha256": "29c46a9e3b2fea261f927a9ba58bce83cb7878d9a9db7a52bac6db65926b466d",
+      "vm": false
+    },
+    "closures-2500": {
+      "bytes": 71,
+      "encoded": false,
+      "expectedSha256": "a3399e8bea3473ede2942faefc9c314790dac627af8618281551f4491323db49",
+      "lib": false,
+      "seed": null,
+      "sha256": "1051bd6603278c1b4526f24d0570b2d52154cddde0d9a676ee87ed5d98a8feed",
+      "vm": false
+    },
+    "closures-5000": {
+      "bytes": 71,
+      "encoded": false,
+      "expectedSha256": "97be0830a9e178444fd4555c4e55f3af2efcbd6ec2f4a63ce32545d793c99ec1",
+      "lib": false,
+      "seed": null,
+      "sha256": "d6bc26b6afef4082f3edcd5fbbdfb2839546452a28878b143567b1008f631965",
+      "vm": false
+    },
+    "dead-arms": {
+      "bytes": 12173,
+      "encoded": false,
+      "expectedSha256": "d1ad50e1021beb4282dc1dc4d8e150eec5000aaa662b7ab5dee844da8575d39d",
+      "lib": false,
+      "seed": null,
+      "sha256": "db20d9c9fd95df4ab54ceedaef6500c40aa0a84a4fa79ba2cf15b041dbb66c0d",
+      "vm": true
+    },
+    "forward-refs": {
+      "bytes": 3070,
+      "encoded": false,
+      "expectedSha256": "15a26c6fa5151c712acc7ee45a1fd525ab85b801f096847c7d5fdf49efeabb4d",
+      "lib": false,
+      "seed": null,
+      "sha256": "d48fa896e745df37238d8b7f973a978d1879f1d5ae6aab4880d03461836d6118",
+      "vm": true
+    },
+    "functions": {
+      "bytes": 12173,
+      "encoded": false,
+      "expectedSha256": "5f7db5244b16211c1956e2852d0eb5a527f3ac9c8603ed54ec49fa9043405427",
+      "lib": false,
+      "seed": null,
+      "sha256": "5dcfc37de5beb989eac62bb57696669a51d03f63562b426601ce37d5aeab7eae",
+      "vm": true
+    },
+    "hello-aarch64-darwin": {
+      "bytes": 332,
+      "encoded": true,
+      "expectedSha256": "d64593f50b40e268be433a653e96e87fca97a0c84b307ae814c7a27705e9dfcb",
+      "lib": true,
+      "seed": null,
+      "sha256": "0be0979820308fda0995675c373a0007004f79a932f9cda7fa01f11524f24229",
+      "vm": false
+    },
+    "hello-x86_64-linux": {
+      "bytes": 330,
+      "encoded": true,
+      "expectedSha256": "7b18ae9ef42f9d9d0615819c235bd0a430255f2e4a9981430e5c5bf5609ba68d",
+      "lib": true,
+      "seed": null,
+      "sha256": "01baad6148553e7b8e7fdc2116028b3111400f635ae4e5f3857d3dc507c69f4e",
+      "vm": false
+    },
+    "interpolate": {
+      "bytes": 117,
+      "encoded": false,
+      "expectedSha256": "47c75fa0efea8e0cf7972d8e4d59b7dee7866de4c74f0d6ebf6b53e40c50d941",
+      "lib": false,
+      "seed": null,
+      "sha256": "5744ae4fc979aa6da7a8ff707b18c9072d9c279e1286efe226259f529653f0a8",
+      "vm": false
+    },
+    "lib-mix": {
+      "bytes": 250,
+      "encoded": true,
+      "expectedSha256": "113213c2b723b20cf71bf15d1964b3aa87d301ef097dc94c761df94e92b214d0",
+      "lib": true,
+      "seed": null,
+      "sha256": "3c4f1cd6df97efe2cff0facc8656f3e15693b64a5e433687c74dfed8451acb6e",
+      "vm": false
+    },
+    "lib-modules": {
+      "bytes": 515,
+      "encoded": true,
+      "expectedSha256": "fefd30842854c5b8275f1d6d43bd990c1ec218d96258903077654f108e92e844",
+      "lib": true,
+      "seed": null,
+      "sha256": "02a13dd55d91c9c166be4b796dbff073e8478f79fd7fceb508896f4705c29b04",
+      "vm": false
+    },
+    "lib-range": {
+      "bytes": 87,
+      "encoded": false,
+      "expectedSha256": "8058ea0c8441027e86b8a5e5784124f72296cf2074b1f145d1c99bdd8a5c37cc",
+      "lib": true,
+      "seed": null,
+      "sha256": "487c391d2d9aa2bcc6a4c50a4b509cc5a377e253c195a8a70e9f9bbfab790363",
+      "vm": false
+    },
+    "literal": {
+      "bytes": 2,
+      "encoded": false,
+      "expectedSha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+      "lib": false,
+      "seed": null,
+      "sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+      "vm": true
+    },
+    "map-filter": {
+      "bytes": 112,
+      "encoded": false,
+      "expectedSha256": "df778cb7e04443f052d48eb4d7c4cfffc92647abc48bf0e90e370a93acad5c83",
+      "lib": false,
+      "seed": null,
+      "sha256": "69e67ef7914853b2f93134777870b0cb34055634c7074d044bf11a3cc4aa17a4",
+      "vm": false
+    },
+    "merge": {
+      "bytes": 151,
+      "encoded": false,
+      "expectedSha256": "c29fc09266549440122696a9490110be7ed14fb2e52a6bdad7121e5f04fbb4c4",
+      "lib": false,
+      "seed": null,
+      "sha256": "7dbbe175f01d3ba6c52e76a9c56125c56fbcd2f519eb66ea792160a8f54e4128",
+      "vm": false
+    },
+    "nixos-ids": {
+      "bytes": 138,
+      "encoded": true,
+      "expectedSha256": "a2245cd2959743f81766e8df8744dfa4e574293e8ba49f5156a4d5ae909fbd02",
+      "lib": true,
+      "seed": null,
+      "sha256": "eddbfa31636ac520b2619f3914e19104be8cba62161fc51830cb395bf7f10d0a",
+      "vm": false
+    },
+    "parse-list": {
+      "bytes": 59239,
+      "encoded": false,
+      "expectedSha256": "bfa0ec8bdf2946547879d50a68687ea32e2fa628db187357415858b633d194d9",
+      "lib": false,
+      "seed": null,
+      "sha256": "789ef6e8146e563327b20790b728697c2eaeeb96cc5a50ecf575a4dfc717860d",
+      "vm": false
+    },
+    "recursion": {
+      "bytes": 56,
+      "encoded": false,
+      "expectedSha256": "d304b81d23d61f3fcb5b298a34468cd181c08c880d1729037ea462b49036a7dd",
+      "lib": false,
+      "seed": null,
+      "sha256": "96f354eee810a17a371a3c98bee58b5179fbb0ca8a414a9ee9482090ecae35b0",
+      "vm": false
+    },
+    "selection": {
+      "bytes": 135,
+      "encoded": false,
+      "expectedSha256": "265f10e1bf87701b7aa597c197b6a25b0984777f3443a289d7a92aedd31fddcf",
+      "lib": false,
+      "seed": null,
+      "sha256": "d7ce600b2b6eb9c040e67abdec6cf198ea7a752918d06856dd312cbddbb522db",
+      "vm": false
+    },
+    "serialize": {
+      "bytes": 66,
+      "encoded": true,
+      "expectedSha256": "173fed417a485521e373fda96e53035daf8f141a174e9548a221b665abe245d0",
+      "lib": false,
+      "seed": null,
+      "sha256": "6214f28f1b51a054ff00cf3e566659cb33fa5100ea80bd158d06fcd29e6f1066",
+      "vm": false
+    },
+    "sparse-intersection": {
+      "bytes": 276,
+      "encoded": false,
+      "expectedSha256": "81c1812179886a6a517589824ada7f0623cc65cbbb420f5d6c0ab3f9783eaa9c",
+      "lib": false,
+      "seed": null,
+      "sha256": "12ac0c3a8dd461a8cd6228b4099ff62ef829dca8033a50b207c4bd956a4b7fa2",
+      "vm": false
+    },
+    "thunks": {
+      "bytes": 116,
+      "encoded": false,
+      "expectedSha256": "ed5f327e7ec8caaf6deae1af2bdb1a39e15840e7345f7879b5781bf23f79e76c",
+      "lib": false,
+      "seed": null,
+      "sha256": "84154b74738d95ea64e2984f09be4af9c0d70efb86800a2988f4f66fbb775cb3",
+      "vm": false
+    }
+  },
+  "loadAverageEnd": [
+    2.923828125,
+    2.56591796875,
+    3.150390625
+  ],
+  "loadAverageStart": [
+    1.9228515625,
+    2.27099609375,
+    3.18115234375
+  ],
+  "machine": {
+    "arch": "arm64",
+    "build": "26C62",
+    "cpu": "Apple M4",
+    "kernel": "27.3.0",
+    "logicalCPUs": 10,
+    "macOS": "27.3",
+    "os": "Darwin",
+    "python": "3.14.10",
+    "ramBytes": 17179869184
+  },
+  "nixShowStats": {
+    "lix": {
+      "after-edit": {
+        "envs": {
+          "bytes": 197656,
+          "elements": 12417,
+          "number": 12290
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 443200
+        },
+        "list": {
+          "bytes": 32768,
+          "concats": 0,
+          "elements": 4096
+        },
+        "nrFunctionCalls": 12288,
+        "nrPrimOpCalls": 3,
+        "nrThunks": 4,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "arithmetic": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 25328
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 1024,
+        "nrThunks": 512,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "before-edit": {
+        "envs": {
+          "bytes": 197656,
+          "elements": 12417,
+          "number": 12290
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 443200
+        },
+        "list": {
+          "bytes": 32768,
+          "concats": 0,
+          "elements": 4096
+        },
+        "nrFunctionCalls": 12288,
+        "nrPrimOpCalls": 3,
+        "nrThunks": 4,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "closures-10000": {
+        "envs": {
+          "bytes": 641032,
+          "elements": 40128,
+          "number": 40001
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 1375104
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 40000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 3,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "closures-2500": {
+        "envs": {
+          "bytes": 161032,
+          "elements": 10128,
+          "number": 10001
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 352544
+        },
+        "list": {
+          "bytes": 20000,
+          "concats": 0,
+          "elements": 2500
+        },
+        "nrFunctionCalls": 10000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 3,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "closures-5000": {
+        "envs": {
+          "bytes": 321032,
+          "elements": 20128,
+          "number": 20001
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 696128
+        },
+        "list": {
+          "bytes": 40000,
+          "concats": 0,
+          "elements": 5000
+        },
+        "nrFunctionCalls": 20000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 3,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "dead-arms": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 13072
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 256,
+        "nrThunks": 0,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "forward-refs": {
+        "envs": {
+          "bytes": 2584,
+          "elements": 321,
+          "number": 2
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 19184
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 0,
+        "nrThunks": 192,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "functions": {
+        "envs": {
+          "bytes": 5128,
+          "elements": 384,
+          "number": 257
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 25328
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 256,
+        "nrPrimOpCalls": 384,
+        "nrThunks": 0,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "hello-aarch64-darwin": {
+        "envs": {
+          "bytes": 1104576,
+          "elements": 88764,
+          "number": 49308
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 62662448
+        },
+        "list": {
+          "bytes": 656640,
+          "concats": 428,
+          "elements": 82080
+        },
+        "nrFunctionCalls": 43554,
+        "nrPrimOpCalls": 11405,
+        "nrThunks": 167714,
+        "sets": {
+          "bytes": 46726176,
+          "elements": 2900547,
+          "number": 39678
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "hello-x86_64-linux": {
+        "envs": {
+          "bytes": 730184,
+          "elements": 54859,
+          "number": 36414
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 42794496
+        },
+        "list": {
+          "bytes": 611208,
+          "concats": 279,
+          "elements": 76401
+        },
+        "nrFunctionCalls": 33873,
+        "nrPrimOpCalls": 6674,
+        "nrThunks": 101907,
+        "sets": {
+          "bytes": 30283568,
+          "elements": 1876856,
+          "number": 31734
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "interpolate": {
+        "envs": {
+          "bytes": 129032,
+          "elements": 8128,
+          "number": 8001
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 832624
+        },
+        "list": {
+          "bytes": 64000,
+          "concats": 0,
+          "elements": 8000
+        },
+        "nrFunctionCalls": 8000,
+        "nrPrimOpCalls": 4004,
+        "nrThunks": 5,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "lib-mix": {
+        "envs": {
+          "bytes": 3296,
+          "elements": 367,
+          "number": 45
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 59840
+        },
+        "list": {
+          "bytes": 64,
+          "concats": 0,
+          "elements": 8
+        },
+        "nrFunctionCalls": 26,
+        "nrPrimOpCalls": 12,
+        "nrThunks": 793,
+        "sets": {
+          "bytes": 21496,
+          "elements": 1336,
+          "number": 15
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "lib-modules": {
+        "envs": {
+          "bytes": 211048,
+          "elements": 14805,
+          "number": 11576
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 1039520
+        },
+        "list": {
+          "bytes": 38624,
+          "concats": 11,
+          "elements": 4828
+        },
+        "nrFunctionCalls": 10860,
+        "nrPrimOpCalls": 6436,
+        "nrThunks": 14147,
+        "sets": {
+          "bytes": 239288,
+          "elements": 12829,
+          "number": 4253
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "lib-range": {
+        "envs": {
+          "bytes": 386040,
+          "elements": 24239,
+          "number": 24016
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 877664
+        },
+        "list": {
+          "bytes": 64000,
+          "concats": 0,
+          "elements": 8000
+        },
+        "nrFunctionCalls": 24006,
+        "nrPrimOpCalls": 6,
+        "nrThunks": 608,
+        "sets": {
+          "bytes": 19120,
+          "elements": 1192,
+          "number": 6
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "literal": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 13072
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 0,
+        "nrThunks": 0,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "map-filter": {
+        "envs": {
+          "bytes": 1201000,
+          "elements": 75126,
+          "number": 74999
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 2946288
+        },
+        "list": {
+          "bytes": 363992,
+          "concats": 0,
+          "elements": 45499
+        },
+        "nrFunctionCalls": 74998,
+        "nrPrimOpCalls": 32004,
+        "nrThunks": 7,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "merge": {
+        "envs": {
+          "bytes": 481048,
+          "elements": 30129,
+          "number": 30002
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 2182960
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 30000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 5,
+        "sets": {
+          "bytes": 962112,
+          "elements": 50131,
+          "number": 20002
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "nixos-ids": {
+        "envs": {
+          "bytes": 139600,
+          "elements": 10217,
+          "number": 7233
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 572288
+        },
+        "list": {
+          "bytes": 7152,
+          "concats": 9,
+          "elements": 894
+        },
+        "nrFunctionCalls": 6748,
+        "nrPrimOpCalls": 3826,
+        "nrThunks": 6515,
+        "sets": {
+          "bytes": 153560,
+          "elements": 8690,
+          "number": 1815
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "parse-list": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 66304
+        },
+        "list": {
+          "bytes": 16384,
+          "concats": 0,
+          "elements": 2048
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 1,
+        "nrThunks": 2049,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "recursion": {
+        "envs": {
+          "bytes": 3464,
+          "elements": 280,
+          "number": 153
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 21232
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 151,
+        "nrPrimOpCalls": 150,
+        "nrThunks": 151,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "selection": {
+        "envs": {
+          "bytes": 481048,
+          "elements": 30129,
+          "number": 30002
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 1059696
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 30000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 7,
+        "sets": {
+          "bytes": 2144,
+          "elements": 132,
+          "number": 4
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "serialize": {
+        "envs": {
+          "bytes": 17416,
+          "elements": 1152,
+          "number": 1025
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 162768
+        },
+        "list": {
+          "bytes": 8192,
+          "concats": 0,
+          "elements": 1024
+        },
+        "nrFunctionCalls": 1024,
+        "nrPrimOpCalls": 1026,
+        "nrThunks": 1026,
+        "sets": {
+          "bytes": 43016,
+          "elements": 2176,
+          "number": 1025
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "sparse-intersection": {
+        "envs": {
+          "bytes": 138272,
+          "elements": 8706,
+          "number": 8578
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 1688128
+        },
+        "list": {
+          "bytes": 66560,
+          "concats": 0,
+          "elements": 8320
+        },
+        "nrFunctionCalls": 8576,
+        "nrPrimOpCalls": 8324,
+        "nrThunks": 8326,
+        "sets": {
+          "bytes": 475152,
+          "elements": 25472,
+          "number": 8450
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      },
+      "thunks": {
+        "envs": {
+          "bytes": 721032,
+          "elements": 50128,
+          "number": 40001
+        },
+        "gc": {
+          "heapSize": 402915328,
+          "totalBytes": 1694592
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 30000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 20003,
+        "sets": {
+          "bytes": 2056,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 0,
+          "number": 0
+        }
+      }
+    },
+    "nix": {
+      "after-edit": {
+        "envs": {
+          "bytes": 197656,
+          "elements": 12417,
+          "number": 12290
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 456944
+        },
+        "list": {
+          "bytes": 32768,
+          "concats": 0,
+          "elements": 4096
+        },
+        "nrFunctionCalls": 12288,
+        "nrPrimOpCalls": 3,
+        "nrThunks": 4,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 198592,
+          "number": 12412
+        }
+      },
+      "arithmetic": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 34928
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 1024,
+        "nrThunks": 512,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 10112,
+          "number": 632
+        }
+      },
+      "before-edit": {
+        "envs": {
+          "bytes": 197656,
+          "elements": 12417,
+          "number": 12290
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 456944
+        },
+        "list": {
+          "bytes": 32768,
+          "concats": 0,
+          "elements": 4096
+        },
+        "nrFunctionCalls": 12288,
+        "nrPrimOpCalls": 3,
+        "nrThunks": 4,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 198592,
+          "number": 12412
+        }
+      },
+      "closures-10000": {
+        "envs": {
+          "bytes": 641032,
+          "elements": 40128,
+          "number": 40001
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 1229072
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 40000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 3,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 481952,
+          "number": 30122
+        }
+      },
+      "closures-2500": {
+        "envs": {
+          "bytes": 161032,
+          "elements": 10128,
+          "number": 10001
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 329392
+        },
+        "list": {
+          "bytes": 20000,
+          "concats": 0,
+          "elements": 2500
+        },
+        "nrFunctionCalls": 10000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 3,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 121952,
+          "number": 7622
+        }
+      },
+      "closures-5000": {
+        "envs": {
+          "bytes": 321032,
+          "elements": 20128,
+          "number": 20001
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 632016
+        },
+        "list": {
+          "bytes": 40000,
+          "concats": 0,
+          "elements": 5000
+        },
+        "nrFunctionCalls": 20000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 3,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 241952,
+          "number": 15122
+        }
+      },
+      "dead-arms": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 26752
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 256,
+        "nrThunks": 0,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 1920,
+          "number": 120
+        }
+      },
+      "forward-refs": {
+        "envs": {
+          "bytes": 2584,
+          "elements": 321,
+          "number": 2
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 32880
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 0,
+        "nrThunks": 192,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 4992,
+          "number": 312
+        }
+      },
+      "functions": {
+        "envs": {
+          "bytes": 5128,
+          "elements": 384,
+          "number": 257
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 34960
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 256,
+        "nrPrimOpCalls": 384,
+        "nrThunks": 0,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 1920,
+          "number": 120
+        }
+      },
+      "hello-aarch64-darwin": {
+        "envs": {
+          "bytes": 1127552,
+          "elements": 90275,
+          "number": 50669
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 46106176
+        },
+        "list": {
+          "bytes": 659216,
+          "concats": 429,
+          "elements": 82402
+        },
+        "nrFunctionCalls": 44689,
+        "nrPrimOpCalls": 12025,
+        "nrThunks": 168778,
+        "sets": {
+          "bytes": 32250936,
+          "elements": 1955733,
+          "number": 39967
+        },
+        "values": {
+          "bytes": 11150608,
+          "number": 696913
+        }
+      },
+      "hello-x86_64-linux": {
+        "envs": {
+          "bytes": 747232,
+          "elements": 55994,
+          "number": 37410
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 31118320
+        },
+        "list": {
+          "bytes": 613440,
+          "concats": 280,
+          "elements": 76680
+        },
+        "nrFunctionCalls": 34665,
+        "nrPrimOpCalls": 7110,
+        "nrThunks": 102753,
+        "sets": {
+          "bytes": 20323344,
+          "elements": 1222413,
+          "number": 31864
+        },
+        "values": {
+          "bytes": 8724784,
+          "number": 545299
+        }
+      },
+      "interpolate": {
+        "envs": {
+          "bytes": 129032,
+          "elements": 8128,
+          "number": 8001
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 653840
+        },
+        "list": {
+          "bytes": 64000,
+          "concats": 0,
+          "elements": 8000
+        },
+        "nrFunctionCalls": 8000,
+        "nrPrimOpCalls": 4004,
+        "nrThunks": 5,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 194000,
+          "number": 12125
+        }
+      },
+      "lib-mix": {
+        "envs": {
+          "bytes": 3296,
+          "elements": 367,
+          "number": 45
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 58208
+        },
+        "list": {
+          "bytes": 64,
+          "concats": 0,
+          "elements": 8
+        },
+        "nrFunctionCalls": 26,
+        "nrPrimOpCalls": 12,
+        "nrThunks": 793,
+        "sets": {
+          "bytes": 13768,
+          "elements": 838,
+          "number": 15
+        },
+        "values": {
+          "bytes": 14720,
+          "number": 920
+        }
+      },
+      "lib-modules": {
+        "envs": {
+          "bytes": 211080,
+          "elements": 14807,
+          "number": 11578
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 951600
+        },
+        "list": {
+          "bytes": 38624,
+          "concats": 11,
+          "elements": 4828
+        },
+        "nrFunctionCalls": 10862,
+        "nrPrimOpCalls": 6437,
+        "nrThunks": 14149,
+        "sets": {
+          "bytes": 270040,
+          "elements": 10498,
+          "number": 4253
+        },
+        "values": {
+          "bytes": 298192,
+          "number": 18637
+        }
+      },
+      "lib-range": {
+        "envs": {
+          "bytes": 386040,
+          "elements": 24239,
+          "number": 24016
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 879568
+        },
+        "list": {
+          "bytes": 64000,
+          "concats": 0,
+          "elements": 8000
+        },
+        "nrFunctionCalls": 24006,
+        "nrPrimOpCalls": 6,
+        "nrThunks": 608,
+        "sets": {
+          "bytes": 11248,
+          "elements": 694,
+          "number": 6
+        },
+        "values": {
+          "bytes": 395664,
+          "number": 24729
+        }
+      },
+      "literal": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 26752
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 0,
+        "nrThunks": 0,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 1920,
+          "number": 120
+        }
+      },
+      "map-filter": {
+        "envs": {
+          "bytes": 1201000,
+          "elements": 75126,
+          "number": 74999
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 2701936
+        },
+        "list": {
+          "bytes": 363992,
+          "concats": 0,
+          "elements": 45499
+        },
+        "nrFunctionCalls": 74998,
+        "nrPrimOpCalls": 32004,
+        "nrThunks": 7,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 986000,
+          "number": 61625
+        }
+      },
+      "merge": {
+        "envs": {
+          "bytes": 481048,
+          "elements": 30129,
+          "number": 30002
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 2032288
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 30000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 5,
+        "sets": {
+          "bytes": 802144,
+          "elements": 20131,
+          "number": 20002
+        },
+        "values": {
+          "bytes": 481984,
+          "number": 30124
+        }
+      },
+      "nixos-ids": {
+        "envs": {
+          "bytes": 139600,
+          "elements": 10217,
+          "number": 7233
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 572816
+        },
+        "list": {
+          "bytes": 7152,
+          "concats": 9,
+          "elements": 894
+        },
+        "nrFunctionCalls": 6748,
+        "nrPrimOpCalls": 3826,
+        "nrThunks": 6515,
+        "sets": {
+          "bytes": 173064,
+          "elements": 8094,
+          "number": 1815
+        },
+        "values": {
+          "bytes": 154176,
+          "number": 9636
+        }
+      },
+      "parse-list": {
+        "envs": {
+          "bytes": 1032,
+          "elements": 128,
+          "number": 1
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 75888
+        },
+        "list": {
+          "bytes": 16384,
+          "concats": 0,
+          "elements": 2048
+        },
+        "nrFunctionCalls": 0,
+        "nrPrimOpCalls": 1,
+        "nrThunks": 2049,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 34704,
+          "number": 2169
+        }
+      },
+      "recursion": {
+        "envs": {
+          "bytes": 3464,
+          "elements": 280,
+          "number": 153
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 34960
+        },
+        "list": {
+          "bytes": 0,
+          "concats": 0,
+          "elements": 0
+        },
+        "nrFunctionCalls": 151,
+        "nrPrimOpCalls": 150,
+        "nrThunks": 151,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 4336,
+          "number": 271
+        }
+      },
+      "selection": {
+        "envs": {
+          "bytes": 481048,
+          "elements": 30129,
+          "number": 30002
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 1069488
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 30000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 7,
+        "sets": {
+          "bytes": 2208,
+          "elements": 132,
+          "number": 4
+        },
+        "values": {
+          "bytes": 482016,
+          "number": 30126
+        }
+      },
+      "serialize": {
+        "envs": {
+          "bytes": 17416,
+          "elements": 1152,
+          "number": 1025
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 188896
+        },
+        "list": {
+          "bytes": 8192,
+          "concats": 0,
+          "elements": 1024
+        },
+        "nrFunctionCalls": 1024,
+        "nrPrimOpCalls": 1026,
+        "nrThunks": 1026,
+        "sets": {
+          "bytes": 59416,
+          "elements": 2176,
+          "number": 1025
+        },
+        "values": {
+          "bytes": 51104,
+          "number": 3194
+        }
+      },
+      "sparse-intersection": {
+        "envs": {
+          "bytes": 138272,
+          "elements": 8706,
+          "number": 8578
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 1580400
+        },
+        "list": {
+          "bytes": 66560,
+          "concats": 0,
+          "elements": 8320
+        },
+        "nrFunctionCalls": 8576,
+        "nrPrimOpCalls": 8324,
+        "nrThunks": 8326,
+        "sets": {
+          "bytes": 610352,
+          "elements": 25472,
+          "number": 8450
+        },
+        "values": {
+          "bytes": 403408,
+          "number": 25213
+        }
+      },
+      "thunks": {
+        "envs": {
+          "bytes": 721032,
+          "elements": 50128,
+          "number": 40001
+        },
+        "gc": {
+          "cycles": 1,
+          "heapSize": 402915328,
+          "totalBytes": 1712368
+        },
+        "list": {
+          "bytes": 80000,
+          "concats": 0,
+          "elements": 10000
+        },
+        "nrFunctionCalls": 30000,
+        "nrPrimOpCalls": 2,
+        "nrThunks": 20003,
+        "sets": {
+          "bytes": 2072,
+          "elements": 128,
+          "number": 1
+        },
+        "values": {
+          "bytes": 801952,
+          "number": 50122
+        }
+      }
+    }
+  },
+  "nixpkgs": {
+    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575"
+  },
+  "rawSha256": "20bed1f539464497ddd29ae11b943393d161050eabca3042a942cbf33fbf4c45",
+  "samples": 1980,
+  "scripts": {
+    "bench_cases.py": "08f527e53f96b951534332a01e4f8bbdd3e60a338337a47bd32dad8a48a16d95",
+    "bench_report.py": "bf5825b10f1ab4053d60ec65b9e2fd346761c2b18f42303f288a37267340d7e9",
+    "benchmark.py": "397255b4b0cf3ef9d22a95a040885d4487069d66348bb64d7fbe7862e036a489",
+    "nix_oracle.py": "2e6c88f1d23b053c99bc76c1f134db6895eac6c1dac23f8f037c6e1a4cfa7824"
+  },
+  "shuffleSeed": 7321,
+  "smoke": false,
+  "snixSource": "a05e4a25ebd76e6995d4fe43f204157c63e114f4",
+  "sourceCommit": "44de6762bfc5b0fa0f98083a674c9f51a7d0c7f6",
+  "sourceSha256": "5c67fcbfefa5b25d241a68e3f613f83fb555d38e7c3d9bcf36a6c94c9202d63f",
+  "storeBinaries": {
+    "lix": "/nix/store/2i7r05v4xypc3g031yzm1xghq140095m-lix-2.95.4/bin/nix",
+    "nix": "/nix/store/i9crhj2jpwbxv7nx6jk4x9b42gxcdyma-nix-2.35.6/bin/nix"
+  },
+  "timeoutSeconds": 30,
+  "timestampUTC": "2026-12-20T23:14:19.209294+00:00",
+  "toolchain": {
+    "cc": "clang version 21.1.8",
+    "lake": "Lake version 5.0.0-src (Lean version 4.35.0)",
+    "lakeCCFlags": [
+      "-fstack-clash-protection",
+      "-ffp-contract=off",
+      "-fdata-sections",
+      "-ffunction-sections",
+      "-fvisibility=hidden",
+      "-Wno-unused-command-line-argument",
+      "-O3",
+      "-DNDEBUG",
+      "-DLEAN_EXPORTING"
+    ],
+    "lean": "Lean (version 4.35.0, arm64-apple-darwin, Release)"
+  },
+  "trials": 9,
+  "versions": {
+    "lix": "nix (Lix, like Nix) 2.95.4",
+    "nix": "nix (Nix) 2.35.6",
+    "nixlean": "nixlean 0.1.0",
+    "snix": "snix-cli-eval 0.1.0"
+  }
+}

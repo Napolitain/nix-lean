@@ -16,7 +16,9 @@ def audit():
         raise ValueError("no proofs to check")
     # Reject known proof escape hatches throughout the project, even in
     # declarations that the explicit dependency reports do not reach.
-    for path in [*ROOT.glob("*.lean"), *ROOT.glob("NixLean/**/*.lean"), *ROOT.glob("Tests/**/*.lean")]:
+    sources = [*ROOT.glob("*.lean"), *ROOT.glob("NixLean/**/*.lean"),
+               *ROOT.glob("Tests/**/*.lean"), *ROOT.glob("Benchmarks/**/*.lean")]
+    for path in sources:
         for n, line in enumerate(path.read_text().splitlines(), 1):
             if re.search(r"\b(sorry|admit|axiom|native_decide|sorryAx|ofReduceBool|ofReduceNat)\b", line):
                 raise ValueError(f"{path}:{n} contains a forbidden proof mechanism")

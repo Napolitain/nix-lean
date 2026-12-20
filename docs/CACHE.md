@@ -98,8 +98,9 @@ and 1,728 ordered transitions over 12 terms and 12 possible input lists.
 
 ## Limits
 
-The prototype uses list lookups and a static dependency set. It neither
-measures speedups nor establishes cost bounds for large expressions.
+The prototype uses list lookups and a static dependency set. A separate
+[native benchmark](INCREMENTAL-BENCH.md) measures reuse after a single edit.
+The proofs establish no cost bounds for large expressions.
 The formal guarantee assumes a fixed scalar semantics and the supplied
 materialized inputs. It does not cover recursive heaps, closures, imports,
 filesystem state, store paths, string contexts, flake inputs, configuration
