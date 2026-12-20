@@ -47,7 +47,7 @@ def certify : (e : Expr) → Option (Certificate e)
   | .loc p (.assertIn c a) => do
     let ⟨.bool, i, test⟩ ← certify c | none
     let ⟨k, j, body⟩ ← certify a
-    return ⟨k, 1 + i + j, .assertion p test body⟩
+    return ⟨k, 1 + i + max i j, .assertion p test body⟩
   | _ => none
 
 theorem certify_complete {e : Expr} {k : Kind} {budget : Nat} (h : Fragment e k budget) :

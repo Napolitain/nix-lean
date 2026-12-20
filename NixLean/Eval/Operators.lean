@@ -80,15 +80,6 @@ def arithmetic (p : Pos) (op : BinOp) (x y : Value) : EvalM Value := do
     | .div => checkedInt p (a.tdiv b)
     | _ => failAt p "internal" "expected arithmetic opcode"
 
-/-- Lexical POSIX normalization. Resolving symlinks is a separate file operation. -/
-def normalize (dir path : String) : String := Id.run do
-  let absolute := if path.startsWith "/" then path else dir ++ "/" ++ path
-  let mut parts := []
-  for part in absolute.splitOn "/" do
-    if part == "" || part == "." then continue
-    if part == ".." then parts := parts.drop 1 else parts := part :: parts
-  return "/" ++ String.intercalate "/" parts.reverse
-
 private def add (ops : Ops) (p : Pos) (env : Env) (x : Value) (rhs : Expr) : EvalM Value := do
   match x with
   | .int _ | .float _ => arithmetic p .add x (← ops.eval env rhs)

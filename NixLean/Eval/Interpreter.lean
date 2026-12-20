@@ -35,6 +35,18 @@ private def interpolate (ops : Ops) (env : Env) (parts : List Expr) (path : Bool
   if path then return .path (normalize env.dir s.text)
   return .str s
 
+/-- A failed direct equality assertion revisits its operands to explain
+    the difference. Their effects are visible, and earlier thunks stay shared. -/
+def explainsEquality (cond : Expr) : Bool :=
+  match cond.unloc with
+  | .binary .eq _ _ => true
+  | _ => false
+
+def assertionFailure (ops : Ops) (env : Env) (p : Pos) (cond : Expr) : EvalM Value :=
+  if explainsEquality cond then
+    ops.eval env cond >>= fun _ => failAt p "assertion" "assertion failed"
+  else failAt p "assertion" "assertion failed"
+
 def eval (ops : Ops) (env : Env) (expr : Expr) : EvalM Value := do
   let p := expr.pos
   if (← get).stats.expressions ≥ (← get).config.maxSteps then
@@ -61,8 +73,8 @@ def eval (ops : Ops) (env : Env) (expr : Expr) : EvalM Value := do
     let scope ← delay env attrs
     ops.eval { env with scopes := scope :: env.scopes } body
   | .assertIn cond body =>
-    unless ← asBool cond.pos (← ops.eval env cond) do failAt p "assertion" "assertion failed"
-    ops.eval env body
+    if ← asBool cond.pos (← ops.eval env cond) then ops.eval env body
+    else assertionFailure ops env p cond
   | .ifThenElse cond yes no =>
     let b ← asBool cond.pos (← ops.eval env cond)
     ops.eval env (if b then yes else no)
@@ -100,7 +112,7 @@ def run (prim : Primitives) (config : Config) (dir : String) (e : Expr)
   let action : EvalM String := do
     let frame ← installGlobals
     let value ← ops.eval { frames := [frame], dir } e
-    let result ← ops.render e.pos fmt [] value
+    let result ← (ops.render e.pos fmt [] value).run' {}
     return result.text
   let (result, s) ← action.run.run { config }
   return (result, s.stats, s.heap.size)

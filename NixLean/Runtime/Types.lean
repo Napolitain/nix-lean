@@ -135,6 +135,10 @@ inductive Format where
   | json | nix | raw | toJSON | trace
   deriving BEq, Inhabited
 
+/-- Each printed observation has its own set of already printed containers.
+    JSON traversals track ancestors only and never elide shared values. -/
+abbrev RenderM := StateT (Std.HashSet Nat) EvalM
+
 /-- Explicit recursive calls let every operation spend one unit of depth
     without tying proofs to an opaque recursive interpreter. -/
 structure Ops where
@@ -144,7 +148,7 @@ structure Ops where
   equal : Pos → Value → Value → EvalM Bool
   less : Pos → Value → Value → EvalM Bool
   coerce : Pos → Bool → Bool → Value → EvalM NixString
-  render : Pos → Format → List Addr → Value → EvalM NixString
+  render : Pos → Format → List Addr → Value → RenderM NixString
   deep : Pos → Std.HashSet Addr → Addr → EvalM (Std.HashSet Addr)
 
 def failAt (p : Pos) (category message : String) : EvalM α :=
@@ -216,6 +220,30 @@ def resolveSlot (a : Addr) : EvalM Addr := do
   if redirects.isEmpty then return a
   return redirects.getD a a
 
+/-- Lexical POSIX normalization. Resolving symlinks is a separate file operation. -/
+def normalize (dir path : String) : String := Id.run do
+  let absolute := if path.startsWith "/" then path else dir ++ "/" ++ path
+  let mut parts := []
+  for part in absolute.splitOn "/" do
+    if part == "" || part == "." then continue
+    if part == ".." then parts := parts.drop 1 else parts := part :: parts
+  return "/" ++ String.intercalate "/" parts.reverse
+
+/-- Literals with no pending computation are visible to non-forcing traces.
+    Paths here contain a single static fragment. Normalization performs no I/O. -/
+def literalValue (dir : String) : Expr → Option Value
+  | .int n => if inIntRange n then some (.int n) else none
+  | .float n => some (.float n)
+  | .str text => some (.string text)
+  | .list [] => some (.list #[])
+  | .path [.str path] => if path.utf8ByteSize ≤ 16777216 then some (.path (normalize dir path)) else none
+  | _ => none
+
+def initialCell (env : Env) (e : Expr) : Cell :=
+  match literalValue env.dir e.unloc with
+  | some v => .evaluated (.ok v)
+  | none => .suspended (.expr env e)
+
 /-- Reusing the address of a lexical variable is observable when comparing
     nested functions. Do not collapse arbitrary equal expressions. -/
 def delay (env : Env) (e : Expr) : EvalM Addr := do
@@ -223,11 +251,8 @@ def delay (env : Env) (e : Expr) : EvalM Addr := do
   | .var name =>
     if name != "__curPos" then
       if let some a := env.lookup name then return ← resolveSlot a
-  | .int n => return ← ready (← checkedInt e.pos n)
-  | .float n => return ← ready (.float n)
-  | .str s => return ← ready (.string s)
   | _ => pure ()
-  alloc (.suspended (.expr env e)) e.pos
+  alloc (initialCell env e) e.pos
 
 def bump (f : Stats → Stats) : EvalM Unit :=
   modify fun s => { s with stats := f s.stats }

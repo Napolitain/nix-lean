@@ -15,6 +15,8 @@ namespace NixLean.Interpreter
 #print axioms eval_if_error
 #print axioms eval_assert
 #print axioms eval_assert_error
+#print axioms assert_once
+#print axioms assert_recheck
 #print axioms eval_exhausted
 #print axioms globals_frame
 #print axioms fragment_correct

@@ -31,13 +31,12 @@ private def suspend (s : Machine) (env : Env) (arg : Expr) : Machine :=
   {s with heap := s.heap.push (.suspended (.expr env arg))}
 
 private theorem delay_work (env : Env) (arg : Expr) {s : Machine}
+    {budget : Nat} (valid : Fragment arg .int budget)
     (deferred : Deferred arg) (space : s.heap.size < s.config.maxCells) :
     (delay env arg).run.run s = pure (.ok s.heap.size, suspend s env arg) := by
   have work : delay env arg = alloc (.suspended (.expr env arg)) arg.pos := by
-    unfold delay
-    unfold Deferred at deferred
-    generalize arg.unloc = inner at deferred ⊢
-    cases inner <;> first | exact False.elim deferred | rfl
+    generalize Kind.int = k at valid
+    cases valid <;> first | exact False.elim deferred | rfl
   have g : (get : EvalM Machine).run.run s = pure (.ok s, s) := rfl
   rw [work, alloc, bind_ok g, bind_ok (show (pure s.heap.size : EvalM Addr).run.run s =
     pure (.ok s.heap.size, s) from rfl), bind_ok g, ite_eq_right (Nat.not_le.mpr space)]
@@ -47,7 +46,8 @@ private theorem next (prim : Primitives) (depth : Nat) (env : Env) (e : Expr) :
     (operations prim (depth+1)).eval env e = eval (operations prim depth) env e := rfl
 
 private theorem start (prim : Primitives) (depth : Nat) (p : Site) (x : String)
-    (env : Env) (arg : Expr) {s : Machine} (deferred : Deferred arg)
+    (env : Env) (arg : Expr) {s : Machine} {budget : Nat}
+    (valid : Fragment arg .int budget) (deferred : Deferred arg)
     (space : s.heap.size < s.config.maxCells)
     (room : s.stats.expressions + 2 ≤ s.config.maxSteps) :
     ((operations prim (depth+2)).eval env (twice p x arg)).run.run s =
@@ -61,7 +61,7 @@ private theorem start (prim : Primitives) (depth : Nat) (p : Site) (x : String)
     enter p.fn (s := advance s 1) (by simp only [advance]; omega) (pure funVal)
   refine (enter p.app (s := s) (by omega) (do
     ops.apply p.app (← ops.eval env fn) (← delay env arg))).trans ?_
-  rw [bind_ok fn_ok, bind_ok (delay_work env arg (s := advance (advance s 1) 1) deferred space)]
+  rw [bind_ok fn_ok, bind_ok (delay_work env arg (s := advance (advance s 1) 1) valid deferred space)]
   exact apply_simple prim depth p.app x (sum p x) env s.heap.size _
 
 private theorem replace_last (h : Array Cell) (v v' : Cell) :
@@ -215,7 +215,7 @@ theorem shared_argument (p : Site) (x : String) {arg : Expr} {budget : Nat}
     change s.stats.expressions + 2 < s.config.maxSteps
     omega
   rw [Pipeline.compileWith, Compiler.compile_correct, denote p x typed,
-    start prim (depth+3) _ _ _ _ deferred space (by omega), next, sum, eval_binary _ _ _ _ _ _ step]
+    start prim (depth+3) _ _ _ _ valid deferred space (by omega), next, sum, eval_binary _ _ _ _ _ _ step]
   generalize Core.eval t [] = out at typed left ⊢
   cases typed with
   | error d =>

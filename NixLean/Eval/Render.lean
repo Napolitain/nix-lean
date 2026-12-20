@@ -62,23 +62,40 @@ private def fieldName (k : String) : String :=
     k
   else quote false k
 
+/-- Empty sets share one upstream bindings table. Empty lists are never
+    elided. All other containers use their source heap address. -/
+private def displayKey (a : Addr) : Value → Option Nat
+  | .attrs m _ => some (if m.isEmpty then 0 else a + 1)
+  | .list xs => if xs.isEmpty then none else some (a + 1)
+  | _ => none
+
 private def renderField (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr)
-    (a : Addr) : EvalM NixString := do
+    (a : Addr) : RenderM NixString := do
   if parents.contains a then
     if fmt == .nix || fmt == .trace then return .plain "«repeated»"
     failAt p "recursion" "a cyclic value cannot be serialized"
-  if fmt == .trace then
-    let .evaluated (.ok v) ← getCell p a | return .plain "«thunk»"
-    return ← ops.render p fmt (a :: parents) v
-  ops.render p fmt (a :: parents) (← ops.force p a)
+  let value ← if fmt == .trace then do
+      match ← getCell p a with
+      | .evaluated (.ok v) => pure (some v)
+      | .evaluating => pure none
+      | _ => pure none
+    else do pure (some (← ops.force p a))
+  let some v := value | do
+    if let .evaluating ← getCell p a then return .plain "«potential infinite recursion»"
+    return .plain "«thunk»"
+  if fmt == .nix || fmt == .trace then
+    if let some k := displayKey a v then
+      if (← get).contains k then return .plain "«repeated»"
+      modify fun seen => seen.insert k
+  ops.render p fmt (a :: parents) v
 
 def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value) :
-    EvalM NixString := do
+    RenderM NixString := do
   if fmt == .raw then return ← ops.coerce p false true v
   let json := fmt == .json || fmt == .toJSON
   match v with
   | .int i => return .plain (toString i)
-  | .float f => return .plain (Decimal.json f)
+  | .float f => return .plain (if json then Decimal.json f else Decimal.display f)
   | .bool b => return .plain (toString b)
   | .null => return .plain "null"
   | .str s => return { s with text := quote json s.text }
@@ -86,12 +103,14 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
     if fmt == .toJSON then failAt p "unsupported" "builtins.toJSON on a path needs a store copy"
     return .plain (if json then quote true s else s)
   | .list items =>
+    if !json && items.isEmpty then return .plain "[ ]"
     let mut parts : Pieces := { sep := if json then "," else " ", bytes := if json then 2 else 4 }
     for a in items do parts ← parts.push p (← renderField ops p fmt parents a)
     let content := parts.finish
     return { content with text := if json then "[" ++ content.text ++ "]"
       else "[ " ++ content.text ++ " ]" }
   | .attrs m _ =>
+    if !json && m.isEmpty then return .plain "{ }"
     if json then
       if m.contains "__toString" then
         let s ← ops.coerce p false false v
@@ -109,6 +128,9 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
       else "{ " ++ content.text ++ " }" }
   | .closure .. | .prim .. =>
     if json then failAt p "serialization" "cannot convert a function to JSON"
+    if let .prim name _ args := v then
+      let extra := if args.isEmpty then "" else "partially applied "
+      return .plain ("«" ++ extra ++ "primop " ++ name ++ "»")
     return .plain "«lambda»"
 
 end NixLean.Runtime

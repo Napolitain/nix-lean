@@ -71,7 +71,8 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
       locals := locals.insert name slot
   let inner := if recFlag then outer.extend locals else outer
   for (a, e) in pending do
-    putCell a (.suspended (.expr inner e))
+    -- Nix deliberately suspends *all* assignments when overrides exist.
+    putCell a (if hasOverrides then .suspended (.expr inner e) else initialCell inner e)
   for (a, e) in sources do
     putCell a (.suspended (.expr inner e))
   if hasOverrides then
@@ -125,7 +126,7 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
       failAt p "argument" s!"unexpected argument '{extra.getD "?"}'"
     let inner := env.extend frame
     for (a, e) in defaults do
-      putCell a (.suspended (.expr inner e))
+      putCell a (initialCell inner e)
     return inner
 
 private def keyName (ops : Ops) (env : Env) : Key Expr → EvalM String

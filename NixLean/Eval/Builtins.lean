@@ -19,10 +19,10 @@ private def attempt (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   let flag ← ready (.bool success)
   return .attrs (.ofList [("success", flag), ("value", if success then a else flag)])
 
-private def traceValue (ops : Ops) (p : Pos) (v : Value) : EvalM Unit := do
+private def traceValue (ops : Ops) (p : Pos) (root : Addr) (v : Value) : EvalM Unit := do
   let msg ← match v with
     | .str s => pure s
-    | _ => ops.render p .trace [] v
+    | _ => (ops.render p .trace [root] v).run' {}
   IO.eprintln ("trace: " ++ msg.text)
 
 def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => do
@@ -53,7 +53,7 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
     let s ← ops.coerce p false true (← ops.force p a)
     failAt p name s.text
   | "trace", [a,b] =>
-    traceValue ops p (← ops.force p a)
+    traceValue ops p a (← ops.force p a)
     ops.force p b
   | "seq", [a,b] =>
     discard <| ops.force p a
@@ -63,7 +63,7 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
     ops.force p b
   | "typeOf", [a] => return .string (← ops.force p a).kind
   | "toString", [a] => return .str (← ops.coerce p true false (← ops.force p a))
-  | "toJSON", [a] => return .str (← ops.render p .toJSON [] (← ops.force p a))
+  | "toJSON", [a] => return .str (← (ops.render p .toJSON [] (← ops.force p a)).run' {})
   | "length", [a] => return .int (← asList p (← ops.force p a)).size
   | "head", [a] => elemAt ops p (← listArg ops p a) 0
   | "tail", [a] =>

@@ -18,6 +18,7 @@ def result : Core.Binary → Kind
 
 /-- A purely syntactic judgement on the real parser trees. The last index
     bounds expression visits. A conditional charges only the larger arm.
+    A failed equality assertion may repeat its test.
     Negation costs two visits before the operand because it synthesizes zero. -/
 inductive Fragment : Expr → Kind → Nat → Prop where
   | int (p : Pos) (i : Int64) : Fragment (.loc p (.int i.toInt)) .int 1
@@ -31,7 +32,7 @@ inductive Fragment : Expr → Kind → Nat → Prop where
       Fragment (.loc p (.ifThenElse c y n)) k (1 + i + max j l)
   | assertion (p : Pos) {c a : Expr} {k : Kind} {i j : Nat} :
       Fragment c .bool i → Fragment a k j →
-      Fragment (.loc p (.assertIn c a)) k (1 + i + j)
+      Fragment (.loc p (.assertIn c a)) k (1 + i + max i j)
 
 /-- Typed expressions can still fail, including intermediate overflow. -/
 inductive Typed : Kind → Core.Outcome → Prop where
@@ -199,7 +200,7 @@ private theorem conditional (p : Pos) {c y n : Expr} {i j l : Nat} {k : Kind}
 private theorem assertion (p : Pos) {c a : Expr} {i j : Nat} {k : Kind}
     {ct bt : Core.Term}
     (test : Agreement c .bool i (Core.eval ct [])) (body : Agreement a k j (Core.eval bt [])) :
-    Agreement (.loc p (.assertIn c a)) k (1 + i + j)
+    Agreement (.loc p (.assertIn c a)) k (1 + i + max i j)
       (Core.eval (.branch p ct bt (.fail ⟨"assertion", "assertion failed", p⟩)) []) := by
   obtain ⟨_, tc, rc⟩ := test
   rw [Core.eval]
@@ -224,9 +225,17 @@ private theorem assertion (p : Pos) {c a : Expr} {i j : Nat} {k : Kind}
   | bool b =>
     have step := eval_assert (operations prim d) env p c a room (b := b) test
     cases b
-    · refine ⟨1 + u, by omega, by omega, ?_⟩
-      rw [next, step, ← advance_add]
-      rfl
+    · cases h : explainsEquality c with
+      | false =>
+        refine ⟨1 + u, by omega, by omega, ?_⟩
+        rw [next, step, ← advance_add]
+        exact assert_once _ _ _ _ _ h
+      | true =>
+        obtain ⟨v, _, hv, retry⟩ := rc prim env (advance (advance s 1) u) d g (by omega)
+          (by simp only [advance]; omega)
+        refine ⟨1 + u + v, by omega, by omega, ?_⟩
+        rw [next, step, ← advance_add, ← advance_add]
+        exact assert_recheck _ _ _ _ h (v := .bool false) retry
     · obtain ⟨v, _, hv, branch⟩ := body.runs prim env (advance (advance s 1) u) d g (by omega)
         (by simp only [advance]; omega)
       refine ⟨1 + u + v, by omega, by omega, ?_⟩

@@ -22,11 +22,13 @@ takes a shorter branch or stops at a failure.
 | Integer `+`, `-`, `*`, `/` | Integer | 1 plus both operands |
 | Integer `==`, `<` | Boolean | 1 plus both operands |
 | `if` with Boolean condition and same-type arms | Type of the arms | 1 plus the test and the larger arm |
-| `assert` with Boolean condition | Type of its body | 1 plus the test and body |
+| `assert` with Boolean condition | Type of its body | 1 plus the test and the larger of the test and body |
 
 Each node carries its own source location. Unary minus charges an extra
 step because the interpreter evaluates a synthetic zero before subtraction.
-The syntax judgement permits arbitrary signed literal payloads in the
+A failed direct equality assertion repeats its test when constructing the
+diagnostic. The bound accounts for this second pass. The syntax
+judgement permits arbitrary signed literal payloads in the
 tree. Textual negatives normally reach the evaluator through unary minus.
 The Boolean expressions here come from comparisons or control flow.
 Identifiers such as `true` are shadowable bindings in Nix and lie outside

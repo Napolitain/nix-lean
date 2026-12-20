@@ -67,11 +67,11 @@ private def checkString : EvalM Unit := do
   let sub ← asStr {} (← substring ops {} i i s)
   require (sub.text.isEmpty && sub.context == joined.context) "zero-length substring lost context"
   let ctx ← getContext sub
-  let data ← ops.render {} .json [] ctx
+  let data ← (ops.render {} .json [] ctx).run' {}
   require (data.text ==
     "{\"d.drv\":{\"allOutputs\":true,\"outputs\":[\"out\"]},\"one\":{\"path\":true},\"two\":{\"path\":true}}")
     s!"incorrect dependency projection {data.text}"
-  let json ← ops.render {} .toJSON [] (.list #[s])
+  let json ← (ops.render {} .toJSON [] (.list #[s])).run' {}
   require (json.context == joined.context) "JSON rendering lost context"
 
 def main : IO Unit := do

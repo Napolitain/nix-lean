@@ -229,20 +229,35 @@ theorem eval_assert (ops : Ops) (env : Env) (p : Pos) (cond body : Expr)
     (test : (ops.eval env cond).run.run (advance s 1) = pure (.ok (.bool b), s')) :
     (eval ops env (.loc p (.assertIn cond body))).run.run s =
       if b then (ops.eval env body).run.run s'
-      else pure (.error ⟨"assertion", "assertion failed", p⟩, s') := by
+      else (assertionFailure ops env p cond).run.run s' := by
   refine (tick p room (do
-    unless ← asBool cond.pos (← ops.eval env cond) do failAt p "assertion" "assertion failed"
-    ops.eval env body)).trans ?_
+    if ← asBool cond.pos (← ops.eval env cond) then ops.eval env body
+    else assertionFailure ops env p cond)).trans ?_
   rw [bind_ok test]
   cases b <;> rfl
+
+theorem assert_recheck (ops : Ops) (env : Env) (p : Pos) (cond : Expr)
+    {s s' : Machine} {v : Value} (eq : explainsEquality cond = true)
+    (test : (ops.eval env cond).run.run s = pure (.ok v, s')) :
+    (assertionFailure ops env p cond).run.run s =
+      pure (.error ⟨"assertion", "assertion failed", p⟩, s') := by
+  rw [assertionFailure, ite_eq_left eq, bind_ok test]
+  rfl
+
+theorem assert_once (ops : Ops) (env : Env) (p : Pos) (cond : Expr)
+    (s : Machine) (ne : explainsEquality cond = false) :
+    (assertionFailure ops env p cond).run.run s =
+      pure (.error ⟨"assertion", "assertion failed", p⟩, s) := by
+  rw [assertionFailure, ite_eq_right (by simp [ne])]
+  rfl
 
 theorem eval_assert_error (ops : Ops) (env : Env) (p : Pos) (cond body : Expr)
     {s s' : Machine} {d : Diagnostic} (room : s.stats.expressions < s.config.maxSteps)
     (test : (ops.eval env cond).run.run (advance s 1) = pure (.error d, s')) :
     (eval ops env (.loc p (.assertIn cond body))).run.run s = pure (.error d, s') := by
   refine (tick p room (do
-    unless ← asBool cond.pos (← ops.eval env cond) do failAt p "assertion" "assertion failed"
-    ops.eval env body)).trans ?_
+    if ← asBool cond.pos (← ops.eval env cond) then ops.eval env body
+    else assertionFailure ops env p cond)).trans ?_
   rw [bind_error test]
 
 theorem eval_neg (ops : Ops) (env : Env) (p : Pos) (arg : Expr)
