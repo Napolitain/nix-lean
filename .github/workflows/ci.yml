@@ -21,6 +21,8 @@ jobs:
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Check formatting
         run: nix fmt -- --check flake.nix
+      - name: Evaluate every advertised flake output
+        run: nix flake check --no-build --all-systems
       - name: Build, run Lean tests and audit theorem dependencies in the Nix sandbox
         run: nix flake check --print-build-logs
       - name: Smoke test installed native executable
