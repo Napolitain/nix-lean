@@ -188,12 +188,12 @@ private def normal (s : String) (i slash colon : Nat) (p : Pos) : Except Diagnos
     return { stop := j, token := some (if reserved.contains name then .symbol name else .ident name) }
   if c.isDigit || (c == '.' && d.isDigit) then return ← number s i p
   if c == '.' && d == '.' && atByte s (i+2) == '.' then return symbol (i+3) "..."
-  if "=!<>&|-+/".contains c then
+  if "=!<>&|-+/".toList.contains c then
     let pair := slice s i (i+1+d.utf8Size)
     if pair == "<|" || pair == "|>" then return ← unsupported p "experimental pipe operators"
     if ["==", "!=", "<=", ">=", "&&", "||", "->", "//", "++"].contains pair then
       return symbol (i+2) pair
-  if "()[];:.=,?@+-*/<>!".contains c then return symbol (i+1) (String.singleton c)
+  if "()[];:.=,?@+-*/<>!".toList.contains c then return symbol (i+1) (String.singleton c)
   syntaxError p s!"unexpected character '{c}'"
 
 def lex (input : String) (source : String := "<expr>") : Except Diagnostic (Array Token) := do
