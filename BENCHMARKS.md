@@ -1,8 +1,8 @@
 # NixLean benchmarks
 
-[Early interpreter checkpoint](Benchmarks/Checkpoint.md) ·
+[PoC findings](REPORT.md) · [Early interpreter checkpoint](Benchmarks/Checkpoint.md) ·
 [Workloads](scripts/bench_cases.py) · [Runner](scripts/benchmark.py) ·
-[Summary](Benchmarks/results/final.summary.csv) · [Raw samples](Benchmarks/results/final.csv) ·
+[Tables](Benchmarks/results/observations.md) · [Summary](Benchmarks/results/final.summary.csv) · [Raw samples](Benchmarks/results/final.csv) ·
 [Environment and counters](Benchmarks/results/final.json)
 
 ## Reproduction
@@ -28,8 +28,18 @@ the checkout.
 python3 scripts/benchmark.py --snix .work/snix-target/release/snix-eval \
   --trials 9 --shuffle 7321 --output .work/benchmarks/four
 python3 scripts/bench_report.py --check .work/benchmarks/four
+lake build incremental
+.lake/build/bin/incremental > .work/benchmarks/incremental.csv
 python3 scripts/bench_report.py --check Benchmarks/results/final
+python3 scripts/performance_report.py --check
 ```
+
+The last two commands check the published measurements offline. To produce
+a new local report, use `--output .work/benchmarks/final` on the four-way
+run, then `python3 scripts/performance_report.py --dir .work/benchmarks`.
+The report checks the shuffled job order, input and expected output hashes,
+all trial counts, edit adjacency, VM and interpreter switches, stage orders
+and refresh hit counts. Keep timing revisions and machine details together.
 
 `--case NAME` restricts the run and can be repeated. Inspect the literal input
 with `python3 scripts/bench_cases.py NAME`. The edit pair always runs together.
@@ -51,8 +61,8 @@ The two prebuilt binaries come from the locked nixpkgs revision. The
 selects Meson release and LTO on this platform. The
 [Lix 2.95.4 recipe](https://github.com/NixOS/nixpkgs/blob/1e69be93f90631933f1b6cb823bc985c152d2575/pkgs/tools/package-management/lix/common-lix.nix#L386-L399)
 selects `debugoptimized` and disables LTO on Darwin. The Snix comparison
-uses revision `a05e4a25ebd76e6995d4fe43f204157c63e114f4`, Rust and Cargo
-1.99.1, `--release --locked --no-default-features --features mimalloc`.
+uses revision `a05e4a25ebd76e6995d4fe43f204157c63e114f4`, rustc
+1.99.1 and Cargo 1.99.0, `--release --locked --no-default-features --features mimalloc`.
 
 ## What was forced
 
@@ -60,7 +70,8 @@ The same expression goes to each selected evaluator. Every invocation must
 succeed and produce its own independently specified answer. JSON comparison
 checks types, duplicate keys and every list element. Nix, Lix and NixLean
 use `eval --json`. At the pinned revision Snix `--no-warnings --raw` prints
-integers directly and still quotes strings. For `serialize`, `lib-mix` and `lib-modules`,
+integers directly and still quotes strings. For `serialize`, `lib-mix`, `lib-modules`,
+`nixos-ids` and the two `hello-` workloads,
 **all** engines evaluate `builtins.toJSON` in the workload. The runner
 decodes the outer string and verifies the entire structured result.
 Serialization and printing remain inside process timings.
@@ -79,20 +90,29 @@ Serialization and printing remain inside process timings.
 | `map-filter` | Double 16,000 integers, keep values over 5,000, sum the survivors |
 | `thunks` | Sum 10,000 pairs of references to one local computation per pair. Its unused neighbor throws |
 | `interpolate` | Render 4,000 integers inside strings, join and measure byte length |
+| `sparse-intersection` | Intersect a three-key mask with 8,192 fields 128 times, reading the selected value and folding it into a sum |
 | `serialize` | Force both fields in all 1,024 generated sets and encode the list |
 | `parse-list` | Parse 59,239 bytes, then ask for the length of a list of 2,048 sets. Elements stay lazy |
 | `lib-range` | Import pinned `./lib`, generate 1 through 8,000 and strictly fold the sum |
 | `lib-mix` | Force `lib.fix`, `lib.pipe` via a second import and `lib.filterAttrs` with an excluded throw |
 | [`lib-modules`](Benchmarks/modules.nix) | Run `lib.evalModules` on 256 generated modules, a declaration and a limit override. Check every element of the merged list in descending order |
+| [`nixos-ids`](Benchmarks/nixos-ids.nix) | Evaluate the unchanged NixOS IDs module via `evalModules`. Check the normalized full result against a pre-recorded digest covering all 194 UID and 212 GID entries |
+| [`hello-x86_64-linux`, `hello-aarch64-darwin`](Benchmarks/hello.nix) | Force nine GNU Hello 2.12.3 metadata fields from the pinned package set with a fixed target, empty overlays and empty configuration |
 | `before-edit`, `after-edit` | Import `seed.nix`, sum 4,096 shifted integers, change one byte in the file from `10` to `11` and run again |
 
 The library cases use the `flake.lock` tree after checking its NAR hash.
-Only the import workloads pass `--impure` to Nix and Lix. Every edit pair
+Only the import workloads pass `--impure` to Nix, Lix and NixLean. Every edit pair
 uses the same path and checks that the result changes by 4,096. Writing
 the file is outside the timer. These fresh runs provide a baseline for
 future incremental evaluation. No evaluator result cache persists between
-NixLean processes. The suite does not evaluate packages, generate derivations,
-contact the system daemon or activate configurations.
+NixLean processes. The [in-memory refresh experiment](docs/INCREMENTAL-BENCH.md)
+times a separate, verified scalar API with controlled changes to inputs.
+
+The Hello experiments load the pinned `pkgs/top-level/impure.nix` directly,
+bypassing the public feature check. They force package metadata and leave
+the strict derivation operation suspended. [Derivation generation and
+registration](docs/STORE.md) remain unavailable. No timed workload asks the
+system daemon to build, fetch or activate anything.
 
 The module example uses two synthetic options. A fixed point determines
 which definitions survive `mkIf` and `mkOrder` specifies merge order. The
@@ -105,6 +125,25 @@ expr=$(python3 scripts/bench_cases.py lib-modules)
 exe="$PWD/.lake/build/bin/nixlean"
 (cd "$NIXLEAN_NIXPKGS" && "$exe" eval --raw --expr "$expr")
 ```
+
+## Optimization comparisons
+
+The two interpreter changes keep independent fallback paths. Use
+`--no-globals-cache` to rebuild the immutable global frame. The batch
+comparison uses `literal` and `recursion`. Use `--no-fast-intersect` to
+scan the complete right-hand attribute set. A sample of the interpreter
+while reading Hello metadata showed time spent filtering large maps in
+`intersectAttrs`. The current path takes the smaller map into account
+and preserves the right-hand values and source sites. Compare the synthetic
+`sparse-intersection` and both Hello workloads, including overhead in a
+realistic call. [The proof](NixLean/Proofs/Intersection.lean) covers each
+field and definition site. The profile guided this choice and supplies
+no speed estimate by itself.
+
+The VM switches are `--no-fold`, `--no-prune` and `--no-opt`. Compare the
+same five source inputs under all four configurations. The batch result
+for a fully folded expression measures executing an already simplified
+program. Full process results include the work of obtaining that program.
 
 ## Measurement protocol
 
