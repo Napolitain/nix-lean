@@ -188,7 +188,7 @@ private def startsPattern : P Bool := do
 
 private def startsAtom : P Bool := do
   match ← current with
-  | .ident _ | .integer _ | .decimal _ | .uri _ | .pathStart _
+  | .ident _ | .integer _ | .decimal _ | .uri _ | .pathStart _ | .unsupportedPath _
   | .symbol "(" | .symbol "[" | .symbol "{" | .symbol "rec"
   | .symbol "\"" | .symbol "''" => return true
   | .symbol "let" => return (← peek 1).kind == .symbol "{"
@@ -207,6 +207,7 @@ private def atom (sub selected : P Expr) : P Expr := do
   | .decimal n => return .loc p (.float n)
   | .uri s => return .loc p (.str s)
   | .symbol "\"" | .symbol "''" => return .loc p (← parts sub t.kind)
+  | .unsupportedPath feature => throw ⟨"unsupported", feature, p⟩
   | .pathStart s => return .loc p (← parts sub .pathEnd #[.text s false])
   | .symbol "(" =>
     let e ← sub

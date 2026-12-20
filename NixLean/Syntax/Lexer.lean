@@ -166,11 +166,15 @@ private def normal (s : String) (i slash colon : Nat) (p : Pos) : Except Diagnos
   if c == '{' then return symbol (i+1) "{" (.push .normal)
   if c == '}' then return symbol (i+1) "}" .pop
   if isHole s i then return openHole i
-  if c == '~' && d == '/' then return ← unsupported p "home-relative paths"
+  -- Preserve the token category so misplaced paths (e.g. attr selectors)
+  -- can be diagnosed as syntax errors before feature checks.
+  if c == '~' && d == '/' && (pathChar (atByte s (i+2)) || isHole s (i+2)) then
+    let step ← path s (i+1) { p with column := p.column+1 } true
+    return { step with token := some (.unsupportedPath "home-relative paths") }
   if c == '<' && pathChar d then
     let j := skipWhile s (i+1) fun x => pathChar x || x == '/'
     if atByte s j == '>' && atByte s (j-1) != '/' && !(slice s i j).contains "//" then
-      return ← unsupported p "Nix search paths"
+      return { stop := j+1, token := some (.unsupportedPath "Nix search paths") }
   if c == '/' || pathChar c then
     if atByte s slash == '/' && (pathChar (atByte s (slash+1)) || isHole s (slash+1)) then
       return ← path s i p true

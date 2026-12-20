@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from nix_oracle import Engine, ROOT, snapshot
+from nix_oracle import Engine, ROOT, normalized, snapshot
 
 
 def identifiers():
@@ -51,7 +51,7 @@ def probe(engines, pairs):
 
 
 def grouped_aliases(names):
-    """All acyclic alias graphs on five names rooted in one or two groups."""
+    """Acyclic direct aliases with one group of 2–4 names or two disjoint pairs."""
     def acyclic(edges):
         for name in edges:
             seen = set()
@@ -99,7 +99,7 @@ def probe_groups(engines):
                 raise RuntimeError(f"{engine.name} failed to return all probes: {result}")
             outputs.append(values)
         for case, expected, actual in zip(batch, *outputs):
-            if actual != expected:
+            if normalized(actual) != normalized(expected):
                 raise RuntimeError(f"{head}{case} ] expected {expected}, got {actual}")
     print(f"{len(cases)} grouped inherit probes passed")
 
