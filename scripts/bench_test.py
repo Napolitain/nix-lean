@@ -43,6 +43,22 @@ class Integrity(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(result, "batch", "vm-no-prune", case, 1)
 
+    def test_interpreter_switches(self):
+        for name, flag, field in [("interpreter-no-globals", "--no-globals-cache", "globalsCache"),
+                                  ("interpreter-scan", "--no-fast-intersect", "fastIntersect")]:
+            stats = dict(runs=1, engine="interpreter", globalsCache=True, fastIntersect=True,
+                         parseNs=20, validateNs=10, compileNs=0, evalNs=50, cells=120,
+                         applications=0, forced=0, expressions=1, imports=0, importHits=0, readyReads=0)
+            case = self.cases["literal"]
+            self.assertIn(flag, command(name, "bin", case, "batch", 1))
+            with self.assertRaises(ValueError):
+                check(Process(0, "42", json.dumps(stats)), "batch", name, case, 1)
+            stats[field] = False
+            disabled = Process(0, "42", json.dumps(stats))
+            check(disabled, "batch", name, case, 1)
+            with self.assertRaises(ValueError):
+                check(disabled, "batch", "interpreter", case, 1)
+
     def test_equal_source_and_paired_edits(self):
         jobs = list(plan(("nix", "lix", "nixlean", "snix"), list(self.cases.values())))
         for case in self.cases.values():

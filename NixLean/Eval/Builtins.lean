@@ -1,5 +1,6 @@
 import NixLean.Eval.Interpreter
 import NixLean.Eval.Files
+import NixLean.Eval.Intersection
 import NixLean.Eval.Builtins.Strings
 import NixLean.Eval.Builtins.Json
 import NixLean.Eval.Builtins.Regex
@@ -23,7 +24,7 @@ private def traceValue (ops : Ops) (p : Pos) (v : Value) : EvalM Unit := do
     | _ => ops.render p .trace [] v
   IO.eprintln ("trace: " ++ msg.text)
 
-def builtins : Primitives := fun ops p name args => do
+def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => do
   match name, args with
   | "import", [a] | "readFile", [a] | "pathExists", [a] | "readDir", [a] | "readFileType", [a] =>
     fileOp ops p name a
@@ -98,7 +99,7 @@ def builtins : Primitives := fun ops p name args => do
   | "intersectAttrs", [a,b] =>
     let left ← attrsArg ops p a
     let (right, sites) ← fieldsWithSites p (← ops.force p b)
-    return .attrs (right.filter fun k _ => left.contains k) (sites.filter fun k _ => left.contains k)
+    return .attrs (intersectFields fastIntersect left right) (intersectSites fastIntersect left sites)
   | "functionArgs", [a] => functionArgs ops p a
   | "isAttrs", [a] | "isList", [a] | "isString", [a] | "isFunction", [a] | "isInt", [a]
   | "isBool", [a] | "isNull", [a] | "isFloat", [a] | "isPath", [a] =>
@@ -141,5 +142,7 @@ def builtins : Primitives := fun ops p name args => do
       let extra ← ops.coerce p false false (← ops.force p a)
       throw { err with message := extra.text ++ ": " ++ err.message }
   | _, _ => failAt p "unsupported" s!"builtins.{name} is not implemented"
+
+def builtins : Primitives := builtinTable true
 
 end NixLean.Runtime

@@ -1,3 +1,4 @@
+import NixLean.Proofs.Intersection
 import NixLean.Proofs.ForceExamples
 import NixLean.Eval.Catalogue
 import NixLean.Proofs.Context
@@ -42,3 +43,6 @@ open NixLean
 #print axioms Runtime.force_self
 #print axioms Runtime.conditional_lazy
 #print axioms Runtime.captured_thunk
+#print axioms Runtime.intersect_fields
+#print axioms Runtime.intersect_sites
+#print axioms Runtime.intersection_preserves

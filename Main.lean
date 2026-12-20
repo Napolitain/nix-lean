@@ -74,7 +74,7 @@ private def execute (o : Options) : IO UInt32 := do
       maxCells := o.cells
       cacheGlobals := o.cacheGlobals }
     for _ in [:o.repeatCount] do
-      let (out, stats, size) ← run builtins config dir expr o.output o.depth
+      let (out, stats, size) ← run (builtinTable o.fastIntersect) config dir expr o.output o.depth
       match out with
       | .error d => return ← report d
       | .ok s => result := s
@@ -82,7 +82,8 @@ private def execute (o : Options) : IO UInt32 := do
         counters := [("expressions", Lean.toJson stats.expressions), ("forced", Lean.toJson stats.forced),
           ("readyReads", Lean.toJson stats.hits), ("applications", Lean.toJson stats.applications),
           ("cells", Lean.toJson size), ("imports", Lean.toJson stats.imports),
-          ("importHits", Lean.toJson stats.importHits), ("globalsCache", Lean.toJson o.cacheGlobals)]
+          ("importHits", Lean.toJson stats.importHits), ("globalsCache", Lean.toJson o.cacheGlobals),
+          ("fastIntersect", Lean.toJson o.fastIntersect)]
   let done ← IO.monoNanosNow
   unless o.quiet do
     if o.output == .raw then IO.print result else IO.println result

@@ -10,6 +10,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  nixlean compile --dump-bytecode PATH\n\n" ++
   "  --engine interpreter|vm   choose the evaluator (default interpreter)\n" ++
   "  --no-opt | --no-fold | --no-prune   disable VM optimizations\n" ++
+  "  --no-fast-intersect       scan the full right set in intersectAttrs\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
   "  --root DIR                read root (default source directory)\n" ++
@@ -36,6 +37,7 @@ structure Options where
   fold : Bool := true
   prune : Bool := true
   cacheGlobals : Bool := true
+  fastIntersect : Bool := true
 
 private def requireNat (flag arg : String) : Except String Nat := do
   let some n := arg.toNat? | throw s!"{flag} expects a nonnegative integer"
@@ -50,8 +52,8 @@ private def flags (o : Options) : List String → Except String Options
     if o.dump && o.command != "compile" then throw "--dump-bytecode requires compile"
     if o.engine != "vm" && o.command == "eval" && (!o.fold || !o.prune) then
       throw "optimization switches require --engine vm"
-    if !o.cacheGlobals && (o.engine != "interpreter" || o.command != "eval") then
-      throw "--no-globals-cache requires the interpreter"
+    if (!o.fastIntersect || !o.cacheGlobals) && (o.engine != "interpreter" || o.command != "eval") then
+      throw "--no-fast-intersect and --no-globals-cache require the interpreter"
     if o.command != "eval" && o.repeatCount != 1 then throw "--repeat requires eval"
     if o.command != "eval" && o.output != .nix then throw "--raw and --json require eval"
     return o
@@ -72,6 +74,7 @@ private def flags (o : Options) : List String → Except String Options
   | "--stats" :: xs => flags { o with stats := true } xs
   | "--quiet" :: xs => flags { o with quiet := true } xs
   | "--dump-bytecode" :: xs => flags { o with dump := true } xs
+  | "--no-fast-intersect" :: xs => flags { o with fastIntersect := false } xs
   | "--no-globals-cache" :: xs => flags { o with cacheGlobals := false } xs
   | "--no-opt" :: xs => flags { o with fold := false, prune := false } xs
   | "--no-fold" :: xs => flags { o with fold := false } xs

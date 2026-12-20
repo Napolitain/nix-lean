@@ -24,12 +24,14 @@ from nix_oracle import (NIX_VERSION, ROOT, Process, executable, normalized,
 SNIX_REV = "a05e4a25ebd76e6995d4fe43f204157c63e114f4"
 VM_FLAGS = {"vm": [], "vm-no-opt": ["--no-opt"],
             "vm-no-fold": ["--no-fold"], "vm-no-prune": ["--no-prune"]}
+INTERPRETER_FLAGS = {"interpreter": [], "interpreter-no-globals": ["--no-globals-cache"],
+                     "interpreter-scan": ["--no-fast-intersect"]}
 NIX_FLAGS = ["--extra-experimental-features", "nix-command flakes",
              "--store", "dummy://", "--offline"]
 VERSIONS = {"nix": f"nix (Nix) {NIX_VERSION}", "lix": "nix (Lix, like Nix) 2.95.4",
             "snix": "snix-cli-eval 0.1.0", "nixlean": "nixlean 0.1.0"}
 FIELDS = ("trial phase case engine runs wallNs userUs systemUs rssBytes parseNs "
-          "validateNs compileNs evalNs fold prune globalsCache expressions forced "
+          "validateNs compileNs evalNs fold prune globalsCache fastIntersect expressions forced "
           "readyReads applications cells imports importHits").split()
 
 
@@ -157,7 +159,7 @@ def measure(cmd, cwd, env, timeout):
 
 
 def program(engine):
-    return "nixlean" if engine == "interpreter" or engine in VM_FLAGS else engine
+    return "nixlean" if engine in INTERPRETER_FLAGS or engine in VM_FLAGS else engine
 
 
 def command(engine, binary, case, phase, runs):
@@ -172,7 +174,7 @@ def command(engine, binary, case, phase, runs):
     elif phase == "parse":
         cmd = [binary, "parse", "--stats", "--quiet"]
     else:
-        cmd = [binary, "eval", "--json", "--engine", engine.split("-")[0], *VM_FLAGS.get(engine, [])]
+        cmd = [binary, "eval", "--json", "--engine", engine.split("-")[0], *VM_FLAGS.get(engine, INTERPRETER_FLAGS.get(engine, []))]
         if phase in ("stages", "batch"):
             cmd += ["--stats", "--repeat", str(runs)]
     return cmd + ["--expr", case.expr]
@@ -214,8 +216,9 @@ def check(result, phase, engine, case, runs):
                 stats["prune"] is not (engine in ("vm", "vm-no-fold"))):
             raise ValueError("unexpected VM optimization flags")
     else:
-        if stats["globalsCache"] is not True:
-            raise ValueError("expected default sharing of the pure initial globals")
+        if (stats["globalsCache"] is not (engine != "interpreter-no-globals")
+                or stats["fastIntersect"] is not (engine != "interpreter-scan")):
+            raise ValueError("unexpected interpreter optimization flags")
         for field in ("cells", "applications", "forced", "expressions", "imports", "importHits",
                       "readyReads"):
             if type(stats[field]) is not int or stats[field] < 0:
@@ -247,6 +250,10 @@ def plan(binaries, cases):
                 yield phase, engine, group
         if case.name == "parse-list":
             yield "parse", "interpreter", group
+        if case.name in ("literal", "recursion"):
+            yield "batch", "interpreter-no-globals", group
+        if case.name.startswith("hello-") or case.name == "sparse-intersection":
+            yield "batch", "interpreter-scan", group
 
 
 def inputs(args):

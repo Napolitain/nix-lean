@@ -66,6 +66,13 @@ def suite():
                '(map (n: "value=${toString n}") (builtins.genList (n: n) 4000)))',
                len(";".join(f"value={i}" for i in range(4000))), 5)
 
+    # Model callPackageWith selecting a few formals from a large package set.
+    yield Case("sparse-intersection", """let
+      big = builtins.listToAttrs (builtins.genList (n: {name = "x" + toString n; value = n;}) 8192);
+      select = i: builtins.intersectAttrs {x3 = null; x4097 = null; missing = i;} big;
+    in builtins.foldl' (sum: item: sum + item.x4097) 0 (builtins.genList select 128)""",
+               4097 * 128, 3)
+
     # A fully forced list exercises each serializer. In the next case only the
     # list spine is demanded, so parsing dominates the total evaluation time.
     yield Case("serialize", "builtins.toJSON (builtins.genList (i: { k = i; v = i * 2; }) 1024)",

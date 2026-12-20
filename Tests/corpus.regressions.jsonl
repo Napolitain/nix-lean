@@ -44,3 +44,4 @@
 {"id": "round.int-overflow", "expr": "builtins.ceil 9223372036854775807", "expect": {"exit": 1, "error": "overflow"}}
 {"id": "sharing.grouped-inherit-alias", "expr": "let alias = z; inherit ({ x = null; z = k: k; }) x z; in [alias] == [z]", "expect": {"exit": 0, "value": false}}
 {"id": "sharing.grouped-inherit-chain", "expr": "let aa = x; bb = aa; cc = z; inherit ({ x = k: k; z = k: k; }) x z; in [ ([aa] == [x]) ([bb] == [x]) ([cc] == [z]) ]", "expect": {"exit": 0, "value": [true, true, false]}}
+{"id": "sharing.intersection", "expr": "let f = x: x; xs = builtins.intersectAttrs {f = throw \"left\";} {inherit f; x = throw \"right\";}; in [ (builtins.attrNames xs) ([ xs.f ] == [ f ]) (xs == {inherit f;}) (builtins.attrValues xs == [ f ]) ]", "expect": {"exit": 0, "value": [["f"], false, true, true]}}

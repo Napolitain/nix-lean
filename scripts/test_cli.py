@@ -122,7 +122,20 @@ in
         expected = [(4, 5), (8, 13), (9, 24), (6, 5), (5, 5), (7, 5), (7, 5),
                     (7, 5), (4, 5), (4, 5), None, (4, 5), (15, 21), (32, 20)]
         want = [dict(file=str(path), line=p[0], column=p[1]) if p else None for p in expected]
-        self.assertEqual(json.loads(self.cli("eval", "--file", str(path), "--json").stdout), want)
+        for flags in ([], ["--no-fast-intersect"]):
+            observed = self.cli("eval", "--file", str(path), "--json", *flags)
+            self.assertEqual(json.loads(observed.stdout), want)
+
+    def test_intersection(self):
+        src = """let
+          f = x: x;
+          xs = builtins.intersectAttrs {f = throw "left";} {inherit f; x = throw "right";};
+        in [ (builtins.attrNames xs) ([ xs.f ] == [ f ]) (xs == {inherit f;})
+             (builtins.attrValues xs == [ f ]) ]"""
+        for flags in ([], ["--no-fast-intersect"]):
+            result = self.expr(src, "--stats", "--json", *flags)
+            self.assertEqual(result.stdout, '[["f"],false,true,true]\n')
+            self.assertEqual(json.loads(result.stderr)["fastIntersect"], not flags)
 
     def test_distinct_limits(self):
         self.expr("let x = x; in x", status=1, category="recursion")
