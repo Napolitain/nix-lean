@@ -26,7 +26,7 @@ private def malformed : List String := [
   "1 < 2 >= 3", "true == true != false", "0.", "1.0e5000", "1.0e-500",
   "9223372036854775808", "-9223372036854775808", "a.if", "a.let",
   "a.~/foo", "a.<nixpkgs>", "{ <a> = 1; }", "~/", "~/x/", "~//foo",
-  "./x/", "./a//b", "1 ☃ 2", "\"\x00\""
+  "./x/", "./a//b", "1 ☃ 2"
 ]
 
 private def examples : List String := [
@@ -135,6 +135,8 @@ private def orderingTests : IO Unit := do
 def main : IO Unit := do
   for source in examples do discard (IO.ofExcept (parse source))
   for source in malformed do reject source
+  reject "\"\x00\"" "serialization"
+  reject "''\x00''" "serialization"
   for source in duplicates do reject source "duplicate"
   for source in ["<nixpkgs>", "~/file", "~/${key}", "x |> f", "f <| x"] do reject source "unsupported"
   reject (String.ofList (List.replicate 513 '(') ++ "1" ++ String.ofList (List.replicate 513 ')'))

@@ -233,7 +233,10 @@ def lex (input : String) (source : String := "<expr>") : Except Diagnostic (Arra
       if i >= step.stop then break
       let c := atByte input i
       if c == '\x00' then
-        return ← syntaxError ⟨source, line, i - lineStart + 1⟩ "NUL in source"
+        let here : Pos := ⟨source, line, i - lineStart + 1⟩
+        if mode == .quoted || mode == .indented then
+          return ← .error ⟨"serialization", "Nix strings cannot contain NUL bytes", here⟩
+        return ← syntaxError here "NUL in source"
       i := i + c.utf8Size
       if c == '\n' then
         line := line+1

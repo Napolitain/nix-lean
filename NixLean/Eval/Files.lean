@@ -21,7 +21,9 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) : EvalM Value := do
       return ← ops.force p addr
   let source ← files.read file
   let input ← ofExcept (source.mapError fun msg => Diagnostic.mk "io" msg p)
-  if name == "readFile" then return .string input
+  if name == "readFile" then
+    if input.contains '\x00' then failAt p "serialization" "Nix strings cannot contain NUL bytes"
+    return .string input
   let expr ← ofExcept (files.parse input file)
   ofExcept (validate expr)
   let dir := ((System.FilePath.mk file).parent.getD "/").toString

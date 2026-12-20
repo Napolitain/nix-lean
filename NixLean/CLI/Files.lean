@@ -16,13 +16,19 @@ private def resolve (root path : String) (forImport : Bool) :
     unless ← original.pathExists do return .ok none
     let canonical ← IO.FS.realPath original
     unless inside root canonical.toString do return .error "symlink escapes the read root"
+    -- Relative imports use the spelling of an ordinary file's parent even
+    -- when that parent is a symlink. The canonical checks above and below
+    -- apply independently of the source name used for evaluation.
+    let origin ← if forImport && (← original.symlinkMetadata).type != .symlink then
+        pure original
+      else pure canonical
     if forImport && (← canonical.isDir) then
-      let file := canonical / "default.nix"
+      let file := origin / "default.nix"
       unless ← file.pathExists do return .ok none
-      let file ← IO.FS.realPath file
-      unless inside root file.toString do return .error "default.nix escapes the read root"
+      let target ← IO.FS.realPath file
+      unless inside root target.toString do return .error "default.nix escapes the read root"
       return .ok (some file.toString)
-    return .ok (some canonical.toString)
+    return .ok (some origin.toString)
   catch err => return .error (toString err)
 
 def readSource (path : String) : IO (Except String String) := do
@@ -33,7 +39,6 @@ def readSource (path : String) : IO (Except String String) := do
     if info.byteSize > 16777216 then return .error "file exceeds the 16 MiB read limit"
     let bytes ← IO.FS.readBinFile file
     let some text := String.fromUTF8? bytes | return .error "expected a UTF-8 encoded file"
-    if text.contains '\x00' then return .error "file contains a NUL byte"
     return .ok text
   catch err => return .error (toString err)
 
