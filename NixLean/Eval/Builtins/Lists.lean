@@ -1,4 +1,5 @@
 import NixLean.Eval.Operators
+import NixLean.Eval.Builtins.PeekSort
 
 namespace NixLean.Runtime
 
@@ -97,33 +98,14 @@ def groupBy (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     out := out.insert key (← ready (.list xs.reverse.toArray))
   return .attrs out
 
-/-- Stable bottom-up merge sort. User comparisons can throw or force thunks. -/
+/-- Empty lists skip the function. Every other list forces its elements
+    in input order before any user comparison, as in Nix 2.35.6. -/
 def sortList (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
-  let mut xs ← listArg ops p b
+  let xs ← listArg ops p b
   if xs.isEmpty then return .list xs
   let f ← functionArg ops p a
   for x in xs do discard <| ops.force p x
-  let n := xs.size
-  for level in [:n.log2 + 1] do
-    let width := 2 ^ level
-    if width ≥ n then break
-    let mut out := Array.emptyWithCapacity n
-    for block in [:(n + 2 * width - 1) / (2 * width)] do
-      let start := block * 2 * width
-      let mid := min n (start + width)
-      let stop := min n (mid + width)
-      let mut i := start
-      let mut j := mid
-      for _ in [start:stop] do
-        let fromRight ← if i == mid then pure true else if j == stop then pure false else do
-          asBool p (← appMany ops p f [xs[j]!, xs[i]!])
-        if fromRight then
-          out := out.push xs[j]!
-          j := j + 1
-        else
-          out := out.push xs[i]!
-          i := i + 1
-    xs := out
-  return .list xs
+  let before := fun x y => do asBool p (← appMany ops p f [x, y])
+  return .list (← PeekSort.sort before xs)
 
 end NixLean.Runtime
