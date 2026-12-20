@@ -8,7 +8,10 @@ the imported definitions and the ordinary logical principles their proof
 terms use. The [Lean reference on axioms](https://lean-lang.org/doc/reference/latest/Axioms/)
 describes the distinction between definitions, proofs and assumed principles.
 
-* [The audit](scripts/audit.py) builds every proof module, runs the
+* [The audit](scripts/audit.py) builds the library and runs Lean's
+  [declaration replay tool](https://github.com/leanprover/lean4/blob/v4.35.0/src/LeanChecker.lean)
+  against each module's imports. This uses the same kernel and assumes
+  the imported environment is valid. The audit separately runs all
   `Tests/*Audit.lean` files with warnings treated as errors and checks each
   `#print axioms` report. The allowlist is `propext`, `Quot.sound` and
   `Classical.choice`. The text scan also rejects common escape hatches in

@@ -16,9 +16,15 @@ python3 scripts/audit.py
 bash scripts/check.sh
 ```
 
-The [audit script](scripts/audit.py) builds every module in
-[NixLean/Proofs](NixLean/Proofs), checks Lean sources for forbidden proof
-mechanisms, and runs each `Tests/*Audit.lean` file with warnings as errors.
+The [audit script](scripts/audit.py) checks Lean sources for forbidden
+proof mechanisms. It builds the library and asks `leanchecker` to replay
+each compiled declaration against its module's imports. The audit checks
+the replay log against every library source, currently the umbrella module
+and 80 modules under `NixLean/`, including [30 proof modules](NixLean/Proofs).
+Replay uses the same Lean kernel. It adds a check on the compiled library
+and leaves the kernel in the trusted base.
+
+The script also runs each `Tests/*Audit.lean` file with warnings as errors.
 The current eleven files request **199 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
