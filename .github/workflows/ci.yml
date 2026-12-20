@@ -46,6 +46,8 @@ jobs:
         run: nix develop --command python3 scripts/test_differential.py -v
       - name: Compare read-only string contexts
         run: nix develop --command python3 Tests/Contexts.py
+      - name: Compare sharing, failed assertions, traces and comparator order
+        run: nix develop --command python3 Tests/Sharing.py
       - name: Compare both engines with the pinned Nix oracle
         run: |
           nix develop --command bash -c '

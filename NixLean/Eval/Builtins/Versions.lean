@@ -88,7 +88,7 @@ def parseDrvName (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   let (name, version) := Version.drvName (← plainText ops p a)
   let n ← ready (.string name)
   let v ← ready (.string version)
-  return .attrs (.ofList [("name", n), ("version", v)])
+  return ← newAttrs (.ofList [("name", n), ("version", v)])
 
 inductive BitOp where
   | and | or | xor

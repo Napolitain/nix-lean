@@ -6,8 +6,21 @@ def requireField (p : Pos) (attrs : Attrs) (name : String) : EvalM Addr := do
   let some a := attrs.get? name | failAt p "missing" s!"attribute '{name}' missing"
   return a
 
+/-- A direct definition labels its lambda and any directly nested curried
+    parameters. A function returned by an unrelated call keeps its own site. -/
+def evalNamed (ops : Ops) (env : Env) (e : Expr) (label : Option String) : EvalM Value :=
+  match label with
+  | none => ops.eval env e
+  | some name => do
+    if let .lambda .. := e.unloc then
+      match ← ops.eval env e with
+      | .closure param body cap site _ => return .closure param body cap site (some name)
+      | other => return other
+    ops.eval env e
+
 def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
   | .expr env term => ops.eval env term
+  | .namedLambda env term name => evalNamed ops env term (some name)
   | .call fn args => do appMany ops p (← ops.force p fn) args
   | .field source name => do
     let m ← asAttrs p (← ops.force p source)
@@ -17,7 +30,7 @@ def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
     for (name, path) in (← get).config.lookupPath do
       let k ← ready (.string name)
       let v ← ready (.string path)
-      entries := entries.push (← ready (.attrs (.ofList [("prefix", k), ("path", v)])))
+      entries := entries.push (← ready (← newAttrs (.ofList [("prefix", k), ("path", v)])))
     return .list entries
   | .unavailable name => failAt p "unsupported" s!"builtins.{name} is not implemented"
 
@@ -45,7 +58,7 @@ def deep (ops : Ops) (p : Pos) (seen : Std.HashSet Addr) (a : Addr) :
   if seen.contains a then return seen
   let seen := seen.insert a
   match ← ops.force p a with
-  | .attrs m _ => (← symbolOrder m).foldlM (fun acc kv => ops.deep p acc kv.2) seen
+  | .attrs m _ _ => (← symbolOrder m).foldlM (fun acc kv => ops.deep p acc kv.2) seen
   | .list xs => xs.foldlM (ops.deep p) seen
   | _ => return seen
 

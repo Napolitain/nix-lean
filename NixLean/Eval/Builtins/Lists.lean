@@ -84,7 +84,7 @@ def partition (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     if ← asBool p (← ops.apply p f x) then right := right.push x else wrong := wrong.push x
   let yes ← ready (.list right)
   let no ← ready (.list wrong)
-  return .attrs (.ofList [("right", yes), ("wrong", no)])
+  return ← newAttrs (.ofList [("right", yes), ("wrong", no)])
 
 def groupBy (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let f ← functionArg ops p a
@@ -96,7 +96,7 @@ def groupBy (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let mut out : Attrs := {}
   for (key, xs) in groups.toList do
     out := out.insert key (← ready (.list xs.reverse.toArray))
-  return .attrs out
+  return ← newAttrs out
 
 /-- Empty lists skip the function. Every other list forces its elements
     in input order before any user comparison, as in Nix 2.35.6. -/

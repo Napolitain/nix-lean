@@ -97,8 +97,8 @@ def getContext (s : NixString) : EvalM Value := do
       let values ← names.toArray.mapM fun name => ready (.string name)
       attrs := attrs.insert "outputs" (← ready (.list values))
     internName key
-    result := result.insert key (← ready (.attrs attrs))
-  return .attrs result
+    result := result.insert key (← ready (← newAttrs attrs))
+  return ← newAttrs result
 
 def rounded (p : Pos) (up : Bool) (v : Value) : EvalM Value := do
   let x ← asFloat p v

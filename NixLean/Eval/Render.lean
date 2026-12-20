@@ -10,7 +10,7 @@ def coerce (ops : Ops) (p : Pos) (more copyToStore : Bool) (v : Value) : EvalM N
   | .path path =>
     if copyToStore then failAt p "unsupported" "coercing a path here requires a Nix store copy"
     return .plain path
-  | .attrs m _ =>
+  | .attrs m _ _ =>
     if let some a := m.get? "__toString" then
       let result ← ops.apply p (← ops.force p a) (← ready v)
       return ← ops.coerce p more copyToStore result
@@ -62,32 +62,24 @@ private def fieldName (k : String) : String :=
     k
   else quote false k
 
-/-- Empty sets share one upstream bindings table. Empty lists are never
-    elided. All other containers use their source heap address. -/
-private def displayKey (a : Addr) : Value → Option Nat
-  | .attrs m _ => some (if m.isEmpty then 0 else a + 1)
-  | .list xs => if xs.isEmpty then none else some (a + 1)
-  | _ => none
+/-- Text rendering identifies sets by their bindings table and nonempty
+    lists by the address of their Value. Keep those key spaces disjoint. -/
+private def repeated (key : Nat) : RenderM Bool := do
+  if (← get).contains key then return true
+  modify fun seen => seen.insert key
+  return false
 
 private def renderField (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr)
     (a : Addr) : RenderM NixString := do
   if parents.contains a then
     if fmt == .nix || fmt == .trace then return .plain "«repeated»"
     failAt p "recursion" "a cyclic value cannot be serialized"
-  let value ← if fmt == .trace then do
-      match ← getCell p a with
-      | .evaluated (.ok v) => pure (some v)
-      | .evaluating => pure none
-      | _ => pure none
-    else do pure (some (← ops.force p a))
-  let some v := value | do
-    if let .evaluating ← getCell p a then return .plain "«potential infinite recursion»"
-    return .plain "«thunk»"
-  if fmt == .nix || fmt == .trace then
-    if let some k := displayKey a v then
-      if (← get).contains k then return .plain "«repeated»"
-      modify fun seen => seen.insert k
-  ops.render p fmt (a :: parents) v
+  let cell ← if fmt == .trace then getCell p a
+    else do pure (.evaluated (.ok (← ops.force p a)))
+  match cell with
+  | .evaluating => return .plain "«potential infinite recursion»"
+  | .evaluated (.ok v) => ops.render p fmt (a :: parents) v
+  | _ => return .plain "«thunk»"
 
 def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value) :
     RenderM NixString := do
@@ -103,14 +95,19 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
     if fmt == .toJSON then failAt p "unsupported" "builtins.toJSON on a path needs a store copy"
     return .plain (if json then quote true s else s)
   | .list items =>
-    if !json && items.isEmpty then return .plain "[ ]"
+    if !json then
+      if items.isEmpty then return .plain "[ ]"
+      if let some a := parents.head? then
+        if ← repeated (2 * a + 1) then return .plain "«repeated»"
     let mut parts : Pieces := { sep := if json then "," else " ", bytes := if json then 2 else 4 }
     for a in items do parts ← parts.push p (← renderField ops p fmt parents a)
     let content := parts.finish
     return { content with text := if json then "[" ++ content.text ++ "]"
       else "[ " ++ content.text ++ " ]" }
-  | .attrs m _ =>
-    if !json && m.isEmpty then return .plain "{ }"
+  | .attrs m _ identity =>
+    if !json then
+      if ← repeated (2 * identity) then return .plain "«repeated»"
+      if m.isEmpty then return .plain "{ }"
     if json then
       if m.contains "__toString" then
         let s ← ops.coerce p false false v
@@ -131,6 +128,10 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
     if let .prim name _ args := v then
       let extra := if args.isEmpty then "" else "partially applied "
       return .plain ("«" ++ extra ++ "primop " ++ name ++ "»")
+    if let .closure _ _ _ pos label := v then
+      let name := label.map (" " ++ ·) |>.getD ""
+      let source := if pos.source == "<expr>" then "«string»" else pos.source
+      return .plain s!"«lambda{name} @ {source}:{pos.line}:{pos.column}»"
     return .plain "«lambda»"
 
 end NixLean.Runtime

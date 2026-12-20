@@ -104,6 +104,10 @@ demand only the branches required by their semantics. Some operators
 desugar through shadowable names. For example, `a <= b` compares `b`
 with `a` first. Set update evaluates the right set before the left set.
 Both list spines are evaluated before concatenation checks their types.
+A failed direct equality assertion revisits its operands to explain the
+difference. A suspended operand shared through a variable remains memoized.
+The [comparator schedule](docs/SORT.md) can also change which failures and
+traces appear, even for an already ordered list.
 
 `tryEval` observes weak head normal form and catches explicit throws,
 assertion failures and missing search entries in this subset. It does

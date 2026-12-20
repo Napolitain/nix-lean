@@ -20,11 +20,19 @@ theorem nearest (env : Env) (x y : String) (a : Addr) :
 def call (s : Machine) : Machine :=
   {s with stats := {s.stats with applications := s.stats.applications + 1}}
 
+/-- Source metadata only propagates through a directly nested lambda.
+    The closure still enters the body in its captured lexical environment. -/
+theorem apply_labeled (prim : Primitives) (depth : Nat) (p : Pos) (x : String)
+    (body : Expr) (captured : Env) (arg : Addr) (s : Machine) (site : Pos) (label : Option String) :
+    ((operations prim (depth+1)).apply p (.closure (.simple x) body captured site label) arg).run.run s =
+      (evalNamed (operations prim depth) (bind captured x arg) body label).run.run (call s) := by
+  rfl
+
 /-- Unfolding the actual recursive apply operation exposes the captured
     environment. No forcing or heap mutation occurs before body entry. -/
 theorem apply_simple (prim : Primitives) (depth : Nat) (p : Pos) (x : String)
-    (body : Expr) (captured : Env) (arg : Addr) (s : Machine) :
-    ((operations prim (depth+1)).apply p (.closure (.simple x) body captured) arg).run.run s =
+    (body : Expr) (captured : Env) (arg : Addr) (s : Machine) (site : Pos := {}) :
+    ((operations prim (depth+1)).apply p (.closure (.simple x) body captured site) arg).run.run s =
       ((operations prim depth).eval (bind captured x arg) body).run.run (call s) := by
   rfl
 

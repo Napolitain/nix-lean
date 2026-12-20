@@ -17,7 +17,7 @@ private def attempt (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
       if err.category == "throw" || err.category == "assertion" || err.category == "search" then pure false else throw err
   internName "success"
   let flag ← ready (.bool success)
-  return .attrs (.ofList [("success", flag), ("value", if success then a else flag)])
+  return ← newAttrs (.ofList [("success", flag), ("value", if success then a else flag)])
 
 private def traceValue (ops : Ops) (p : Pos) (root : Addr) (v : Value) : EvalM Unit := do
   let msg ← match v with
@@ -102,7 +102,7 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "intersectAttrs", [a,b] =>
     let left ← attrsArg ops p a
     let (right, sites) ← fieldsWithSites p (← ops.force p b)
-    return .attrs (intersectFields fastIntersect left right) (intersectSites fastIntersect left sites)
+    return ← newAttrs (intersectFields fastIntersect left right) (intersectSites fastIntersect left sites)
   | "functionArgs", [a] => functionArgs ops p a
   | "isAttrs", [a] | "isList", [a] | "isString", [a] | "isFunction", [a] | "isInt", [a]
   | "isBool", [a] | "isNull", [a] | "isFloat", [a] | "isPath", [a] =>

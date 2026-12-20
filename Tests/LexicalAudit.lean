@@ -4,6 +4,7 @@ namespace NixLean.Lexical
 
 #print axioms nearest
 #print axioms apply_simple
+#print axioms apply_labeled
 #print axioms delay_alias
 #print axioms lexical_read
 #print axioms projection

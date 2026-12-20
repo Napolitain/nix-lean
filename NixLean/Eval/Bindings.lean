@@ -8,7 +8,7 @@ def positionValue (p : Pos) : EvalM Value := do
   let file ← ready (.string p.source)
   let line ← ready (.int p.line)
   let column ← ready (.int p.column)
-  return .attrs (.ofList [("file", file), ("line", line), ("column", column)])
+  return ← newAttrs (.ofList [("file", file), ("line", line), ("column", column)])
 
 def lookup (ops : Ops) (p : Pos) (env : Env) (name : String) : EvalM Value := do
   if name == "__curPos" then return ← positionValue p
@@ -28,12 +28,17 @@ private def aliasOf (outer : Env) (bound : Std.HashSet String) (frame : Attrs)
   | .var n => if bound.contains n then frame.get? n else outer.lookup n
   | _ => none
 
+private def delayField (env : Env) (name : String) (e : Expr) : EvalM Addr :=
+  match e.unloc with
+  | .lambda .. => alloc (.suspended (.namedLambda env e name)) e.pos
+  | _ => delay env e
+
 /-- Reserve all static names before installing recursive RHSs. Direct
     references to already allocated variables share their heap addresses. -/
 def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
     (bs : List (Binding Expr)) (sites : Option FieldSites) : EvalM (Attrs × Positions) := do
   let mut frame : Attrs := {}
-  let mut pending : Array (Addr × Expr) := #[]
+  let mut pending : Array (Addr × String × Expr) := #[]
   let mut sources : Array (Addr × Expr) := #[]
   let names := if recFlag then Std.HashSet.ofList (bs.flatMap bindingNames) else {}
   -- Only rec sets interpret __overrides. In a let, it is an ordinary name.
@@ -46,11 +51,11 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
       if let some a := (if hasOverrides then none else aliasOf outer names frame e) then
         frame := frame.insert key (← resolveSlot a)
       else if !recFlag then
-        frame := frame.insert key (← delay outer e)
+        frame := frame.insert key (← delayField outer key e)
       else
         let a ← alloc .reserved p
         frame := frame.insert key a
-        pending := pending.push (a, e)
+        pending := pending.push (a, key, e)
     | .inheritName n =>
       let a ← delay outer (.loc p (.var n))
       frame := frame.insert n a
@@ -70,9 +75,12 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
       modify fun s => { s with redirects := s.redirects.insert slot value }
       locals := locals.insert name slot
   let inner := if recFlag then outer.extend locals else outer
-  for (a, e) in pending do
+  for (a, name, e) in pending do
     -- Nix deliberately suspends *all* assignments when overrides exist.
-    putCell a (if hasOverrides then .suspended (.expr inner e) else initialCell inner e)
+    let cell := match e.unloc with
+      | .lambda .. => .suspended (.namedLambda inner e name)
+      | _ => if hasOverrides then .suspended (.expr inner e) else initialCell inner e
+    putCell a cell
   for (a, e) in sources do
     putCell a (.suspended (.expr inner e))
   if hasOverrides then
@@ -93,7 +101,7 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
       internName name
       if frame.contains name then
         failAt key.pos "duplicate" s!"attribute '{name}' already defined"
-      frame := frame.insert name (← delay inner e)
+      frame := frame.insert name (← delayField inner name e)
       if let some pos := site then positions := positions.insert name pos
   return (frame, positions)
 
@@ -145,7 +153,7 @@ def select (ops : Ops) (p : Pos) (env : Env) (base : Expr) (keys : List (Key Exp
     let n ← keyName ops env key
     let value ← if let some v := early then pure v else
       if let some a := ptr then ops.force p a else pure initial
-    let .attrs m _ := value | do
+    let .attrs m _ _ := value | do
       if test then return .bool false
       if let some fallback := alt then return ← ops.eval env fallback
       typeError p "set" value

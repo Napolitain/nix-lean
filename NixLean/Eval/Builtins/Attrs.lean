@@ -13,7 +13,7 @@ def listToAttrs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
     internName name
     if !result.contains name then
       result := result.insert name (← requireField p entry "value")
-  return .attrs result
+  return ← newAttrs result
 
 def attrNames (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   let names := (← attrsArg ops p a).keys.toArray
@@ -28,14 +28,14 @@ def removeAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     internName key
     attrs := attrs.erase key
     sites := sites.erase key
-  return .attrs attrs sites
+  return ← newAttrs attrs sites
 
 def mapAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let mut out : Attrs := {}
   for (key, addr) in (← attrsArg ops p b).toList do
     let name ← ready (.string key)
     out := out.insert key (← alloc (.suspended (.call a [name, addr])) p)
-  return .attrs out
+  return ← newAttrs out
 
 def catAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let key ← asName p (← ops.force p a)
@@ -49,13 +49,13 @@ def functionArgs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   let f ← ops.force p a
   let mut m : Attrs := {}
   match f with
-  | .closure (.pattern fields _ _ sites) _ _ =>
+  | .closure (.pattern fields _ _ sites) _ _ _ _ =>
     for (name, alt) in fields do m := m.insert name (← ready (.bool alt.isSome))
-    return .attrs m sites
+    return ← newAttrs m sites
   | .prim "derivation" _ [] => m := m.insert "outputs" (← ready (.bool true))
   | .closure .. | .prim .. => pure ()
   | _ => typeError p "function" f
-  return .attrs m
+  return ← newAttrs m
 
 /-- Force the combining function and input sets, but defer the application
     for each name. Preserve the order and addresses of the original fields. -/
@@ -76,7 +76,7 @@ def zipAttrsWith (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     let k ← ready (.string name)
     let values ← ready (.list xs.reverse.toArray)
     out := out.insert name (← alloc (.suspended (.call a [k, values])) p)
-  return .attrs out
+  return ← newAttrs out
 
 /-- Nix orders keys, which can include lists of delayed elements. The
     comparison may force a thunk or fail. A pure map comparator cannot

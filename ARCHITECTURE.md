@@ -87,6 +87,14 @@ see the replacement binding without overwriting an unrelated shared cell.
 A direct reference to an installed lexical variable can reuse its address.
 Two syntactically equal function expressions otherwise remain distinct.
 
+Text rendering has a separate, local set of visited containers. A nonempty
+list is identified by its value cell. A set is identified by its bindings
+table, even if a call forwards the set to a different cell. The machine
+assigns these tables monotone identifiers, reserving two for the initial
+builtin namespace and the canonical empty set. These identifiers affect
+the `«repeated»` display marker only. They are never keys for Nix equality
+or cross-run caching. See [the sharing probes](docs/SHARING.md).
+
 ## Where order matters
 
 Numeric symbol IDs encode creation order. The CLI passes the root table

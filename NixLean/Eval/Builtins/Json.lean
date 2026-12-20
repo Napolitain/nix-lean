@@ -124,7 +124,7 @@ private def materialize : Nat → Node → EvalM Value
       internName k
       let a ← ready (← materialize n v)
       fields := fields.insert k a
-    return .attrs fields
+    return ← newAttrs fields
 
 def fromJSON (p : Pos) (text : String) : EvalM Value := do
   let parser : Parser Node := do

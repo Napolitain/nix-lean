@@ -55,14 +55,14 @@ private theorem start (prim : Primitives) (depth : Nat) (p : Site) (x : String)
       (call (suspend (advance (advance s 1) 1) env arg)) := by
   let ops := operations prim (depth+1)
   let fn := Expr.loc p.fn (.lambda (.simple x) (sum p x))
-  let funVal := Value.closure (.simple x) (sum p x) env
+  let funVal := Value.closure (.simple x) (sum p x) env p.fn
   have fn_ok : (ops.eval env fn).run.run (advance s 1) =
       pure (.ok funVal, advance (advance s 1) 1) :=
     enter p.fn (s := advance s 1) (by simp only [advance]; omega) (pure funVal)
   refine (enter p.app (s := s) (by omega) (do
     ops.apply p.app (← ops.eval env fn) (← delay env arg))).trans ?_
   rw [bind_ok fn_ok, bind_ok (delay_work env arg (s := advance (advance s 1) 1) valid deferred space)]
-  exact apply_simple prim depth p.app x (sum p x) env s.heap.size _
+  exact apply_simple prim depth p.app x (sum p x) env s.heap.size _ p.fn
 
 private theorem replace_last (h : Array Cell) (v v' : Cell) :
     Heap.write (h.push v) h.size v' = h.push v' := by

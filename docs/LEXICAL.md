@@ -40,8 +40,10 @@ claim. If `x` is absent from `inner`, resolving `x` in
 nearest binder independently of slot contents. `resolve_absent` proves
 the converse for a failed lookup.
 
-For the actual closure operation, `apply_simple` exposes evaluation of
-any body in the captured environment extended with just its argument.
+For an unnamed simple closure, `apply_simple` exposes evaluation of any body
+in the captured environment extended with just its argument. `apply_labeled`
+covers arbitrary definition sites and labels, including propagation of a
+name into an immediately nested lambda for rendering.
 `nearest` proves shadowing, and `delay_alias` proves reuse of the
 resolved address for an existing lexical variable. The latter accounts
 for the indirection used by recursive overrides. The special source

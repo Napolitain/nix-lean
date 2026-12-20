@@ -46,7 +46,7 @@ array slices and a fresh result for each merge.
 ```sh
 lake build nixlean
 lake env lean -DwarningAsError=true --run Tests/Sort.lean
-python3 Tests/Sharing.py --strict --case sort.
+python3 Tests/Sharing.py --case sort.
 ```
 
 [Direct tests](../Tests/Sort.lean) check exact schedules around the cutoff,

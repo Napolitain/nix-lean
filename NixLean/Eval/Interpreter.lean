@@ -9,13 +9,13 @@ private def apply (prim : Primitives) (ops : Ops) (p : Pos) (f : Value) (a : Add
     EvalM Value := do
   bump fun s => { s with applications := s.applications + 1 }
   match f with
-  | .closure param body env =>
-    ops.eval (← bindArg ops p env param a) body
+  | .closure param body env _ label =>
+    evalNamed ops (← bindArg ops p env param a) body label
   | .prim name arity args =>
     let args := a :: args
     if args.length == arity then return ← prim ops p name args.reverse
     return .prim name arity args
-  | .attrs m _ =>
+  | .attrs m _ _ =>
     let some fn := m.get? "__functor" | typeError p "function" f
     let self ← ready f
     appMany ops p (← ops.force p fn) [self, a]
@@ -63,9 +63,9 @@ def eval (ops : Ops) (env : Env) (expr : Expr) : EvalM Value := do
   | .list items => return .list (← items.toArray.mapM (delay env))
   | .attrs r bs sites =>
     let (fields, positions) ← bindings ops p env r bs (some sites)
-    return .attrs fields positions
+    return ← newAttrs fields positions
   | .letIn bs body => ops.eval (env.extend (← bindings ops p env true bs none).1) body
-  | .lambda param body => return .closure param body env
+  | .lambda param body => return .closure param body env p
   | .app fn arg => ops.apply p (← ops.eval env fn) (← delay env arg)
   | .select base keys alt => select ops p env base keys alt false
   | .hasAttr base keys => select ops p env base keys none true

@@ -32,8 +32,8 @@ inductive Value where
   | str (s : NixString)
   | path (p : String)
   | list (items : Array Addr)
-  | attrs (fields : Attrs) (positions : Positions := {})
-  | closure (param : Param Expr) (body : Expr) (env : Env)
+  | attrs (fields : Attrs) (positions : Positions := {}) (identity : Nat := 0)
+  | closure (param : Param Expr) (body : Expr) (env : Env) (site : Pos := {}) (label : Option String := none)
   | prim (name : String) (arity : Nat) (args : List Addr)
   deriving Inhabited
 
@@ -52,11 +52,12 @@ def Value.kind : Value → String
 
 def Value.callable : Value → Bool
   | .closure .. | .prim .. => true
-  | .attrs m _ => m.contains "__functor"
+  | .attrs m _ _ => m.contains "__functor"
   | _ => false
 
 inductive Work where
   | expr (env : Env) (term : Expr)
+  | namedLambda (env : Env) (term : Expr) (name : String)
   | call (fn : Addr) (args : List Addr)
   | field (source : Addr) (name : String)
   | lookupPath
@@ -116,9 +117,18 @@ structure Machine where
   -- Each such slot points to an ordinary value address.
   redirects : Std.HashMap Addr Addr := {}
   imported : Std.HashMap String Addr := {}
+  -- Printing observes the identity of a bindings table even after copying
+  -- a Value. Reserve 0 for globals and 1 for the shared empty table.
+  nextAttrs : Nat := 2
   stats : Stats := {}
 
 abbrev EvalM := ExceptT Diagnostic (StateT Machine IO)
+
+def newAttrs (fields : Attrs) (positions : Positions := {}) : EvalM Value := do
+  if fields.isEmpty then return .attrs fields positions 1
+  let id := (← get).nextAttrs
+  modify fun s => { s with nextAttrs := id + 1 }
+  return .attrs fields positions id
 
 def internName (name : String) : EvalM Unit :=
   modify fun s => { s with symbols := s.symbols.intern name }
@@ -171,11 +181,11 @@ def asFloat (p : Pos) : Value → EvalM Float
   | v => typeError p "number" v
 
 def asAttrs (p : Pos) : Value → EvalM Attrs
-  | .attrs m _ => pure m
+  | .attrs m _ _ => pure m
   | v => typeError p "set" v
 
 def fieldsWithSites (p : Pos) : Value → EvalM (Attrs × Positions)
-  | .attrs m sites => pure (m, sites)
+  | .attrs m sites _ => pure (m, sites)
   | v => typeError p "set" v
 
 def updateSites (left : Positions) (right : Attrs) (sites : Positions) : Positions :=

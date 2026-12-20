@@ -63,7 +63,7 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
     for (key, kind) in ← fileResult p (files.readDir path) do
       internName key
       m := (m : Attrs).insert key (← ready (.string kind))
-    return .attrs m
+    return ← newAttrs m
   let extra ← scope.mapM fun k => do asAttrs p (← ops.force p k)
   let resolved ← fileResult p (files.resolve path (name == "import"))
   let some file := resolved | failAt p "io" s!"file not found: {path}"
