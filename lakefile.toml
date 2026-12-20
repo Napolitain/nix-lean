@@ -8,3 +8,7 @@ name = "NixLean"
 [[lean_exe]]
 name = "nixlean"
 root = "Main"
+
+[[lean_exe]]
+name = "checkpoint"
+root = "Benchmarks.Checkpoint"

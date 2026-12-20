@@ -1,0 +1,98 @@
+import NixLean.Eval.Force
+import Lean.Data.Json
+
+namespace NixLean.Runtime
+
+def coerce (ops : Ops) (p : Pos) (more copyToStore : Bool) (v : Value) : EvalM NixString := do
+  match v with
+  | .str s => return s
+  | .path path =>
+    if copyToStore then failAt p "unsupported" "coercing a path here requires a Nix store copy"
+    return .plain path
+  | .attrs m =>
+    if let some a := m.get? "__toString" then
+      let result ← ops.apply p (← ops.force p a) (← ready v)
+      return ← ops.coerce p more copyToStore result
+    if let some a := m.get? "outPath" then
+      return ← ops.coerce p more copyToStore (← ops.force p a)
+  | _ => pure ()
+  if more then
+    match v with
+    | .bool b => return .plain (if b then "1" else "")
+    | .null => return .plain ""
+    | .int n => return .plain (toString n)
+    | .float n => return .plain (toString n)
+    | .list items =>
+      let mut parts := #[]
+      for a in items, i in [:items.size] do
+        let x ← ops.force p a
+        parts := parts.push (← ops.coerce p more copyToStore x)
+        if let .list xs := x then
+          if xs.isEmpty then continue
+        if i + 1 < items.size then parts := parts.push (.plain " ")
+      return NixString.join "" parts
+    | _ => pure ()
+  typeError p "string-coercible value" v
+
+private def quote (json : Bool) (s : String) : String :=
+  let encoded := Lean.Json.renderString s
+  if json then encoded else encoded.replace "${" "\\${"
+
+private def fieldName (k : String) : String :=
+  let valid := match k.toList with
+    | [] => false
+    | c :: tail => (c.isAlpha || c == '_') &&
+      tail.all (fun x => x.isAlphanum || x == '_' || x == '-' || x == '\'')
+  if valid && !["if","then","else","let","in","inherit","rec","with","assert"].contains k then
+    k
+  else quote false k
+
+private def renderField (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr)
+    (a : Addr) : EvalM NixString := do
+  if parents.contains a then
+    if fmt == .nix || fmt == .trace then return .plain "«repeated»"
+    failAt p "recursion" "a cyclic value cannot be serialized"
+  if fmt == .trace then
+    let .evaluated (.ok v) ← getCell p a | return .plain "«thunk»"
+    return ← ops.render p fmt (a :: parents) v
+  ops.render p fmt (a :: parents) (← ops.force p a)
+
+def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value) :
+    EvalM NixString := do
+  if fmt == .raw then return ← ops.coerce p false true v
+  let json := fmt == .json || fmt == .toJSON
+  match v with
+  | .int i => return .plain (toString i)
+  | .float f => return .plain (Decimal.json f)
+  | .bool b => return .plain (toString b)
+  | .null => return .plain "null"
+  | .str s => return { s with text := quote json s.text }
+  | .path s =>
+    if fmt == .toJSON then failAt p "unsupported" "builtins.toJSON on a path needs a store copy"
+    return .plain (if json then quote true s else s)
+  | .list items =>
+    let parts ← items.mapM (renderField ops p fmt parents)
+    let content := NixString.join (if json then "," else " ") parts
+    return { content with text := if json then "[" ++ content.text ++ "]"
+      else "[ " ++ content.text ++ " ]" }
+  | .attrs m =>
+    if json then
+      if m.contains "__toString" then
+        let s ← ops.coerce p false false v
+        return { s with text := quote true s.text }
+      if let some a := m.get? "outPath" then
+        return ← renderField ops p fmt parents a
+    let mut parts := #[]
+    for (key, a) in m.toList do
+      let part ← renderField ops p fmt parents a
+      let text := if json then quote true key ++ ":" ++ part.text
+        else fieldName key ++ " = " ++ part.text ++ ";"
+      parts := parts.push { part with text }
+    let content := NixString.join (if json then "," else " ") parts
+    return { content with text := if json then "{" ++ content.text ++ "}"
+      else "{ " ++ content.text ++ " }" }
+  | .closure .. | .prim .. =>
+    if json then failAt p "serialization" "cannot convert a function to JSON"
+    return .plain "«lambda»"
+
+end NixLean.Runtime

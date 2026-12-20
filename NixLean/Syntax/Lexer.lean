@@ -1,0 +1,238 @@
+import NixLean.Syntax.Token
+import NixLean.Runtime.Numbers
+
+namespace NixLean
+
+/- Token boundaries follow the longest-match rules of Nix 2.35.6
+   (src/libexpr/lexer.l). Offsets and diagnostic columns count UTF-8 bytes.
+   Every cursor is a character boundary. Only ASCII consumes one byte. -/
+namespace Lexer
+
+private inductive Mode where
+  | normal | quoted | indented | path
+  deriving Inhabited, BEq
+
+private inductive Transition where
+  | stay | push (mode : Mode) | pop
+  deriving Inhabited
+
+private structure Step where
+  stop : Nat
+  token : Option TokenKind := none
+  transition : Transition := .stay
+  deriving Inhabited
+
+private def syntaxError (pos : Pos) (msg : String) : Except Diagnostic α :=
+  .error ⟨"syntax", msg, pos⟩
+
+private def unsupported (pos : Pos) (msg : String) : Except Diagnostic α :=
+  .error ⟨"unsupported", msg, pos⟩
+
+private def atByte (s : String) (i : Nat) : Char :=
+  if i < s.utf8ByteSize then String.Pos.Raw.get s ⟨i⟩ else '\x00'
+
+private def slice (s : String) (i j : Nat) : String :=
+  String.Pos.Raw.extract s ⟨i⟩ ⟨j⟩
+
+private def skipWhile (s : String) (i : Nat) (accept : Char → Bool) : Nat := Id.run do
+  let mut j := i
+  for _ in [i:s.utf8ByteSize] do
+    if j >= s.utf8ByteSize then break
+    let c := atByte s j
+    if !accept c then break
+    j := j + c.utf8Size
+  return j
+
+private def idStart (c : Char) := c.isAlpha || c == '_'
+private def idContinue (c : Char) := idStart c || c.isDigit || c == '\'' || c == '-'
+private def pathChar (c : Char) := c.isAlphanum || c == '.' || c == '_' || c == '-' || c == '+'
+private def schemeChar (c : Char) := c.isAlphanum || c == '+' || c == '-' || c == '.'
+private def uriChar (c : Char) := c.isAlphanum || "%/?:@&=+$,-_.!~*'".contains c
+private def isHole (s : String) (i : Nat) := atByte s i == '$' && atByte s (i+1) == '{'
+
+private def reserved : List String :=
+  ["if", "then", "else", "assert", "with", "let", "in", "rec", "inherit", "or"]
+
+private def symbol (stop : Nat) (spelling : String) (transition : Transition := .stay) : Step :=
+  ⟨stop, some (.symbol spelling), transition⟩
+
+private def escaped : Char → Char
+  | 't' => '\t'
+  | 'n' => '\n'
+  | 'r' => '\r'
+  | c => c
+
+private def number (s : String) (i : Nat) (p : Pos) : Except Diagnostic Step := do
+  let dot := skipWhile s i Char.isDigit
+  -- In particular, "0." is an integer followed by selection but "1." is a float.
+  let isFloat := atByte s dot == '.' &&
+    ((dot > i && atByte s i != '0') || (dot ≤ i+1 && (atByte s (dot+1)).isDigit))
+  if !isFloat then
+    let mut m := 0
+    for j in [i:dot] do
+      m := 10*m + ((atByte s j).toNat - '0'.toNat)
+      if m > 9223372036854775807 then
+        return ← syntaxError p "invalid integer, literal exceeds signed 64-bit range"
+    return { stop := dot, token := some (.integer m) }
+  let endFrac := skipWhile s (dot+1) Char.isDigit
+  let mut stop := endFrac
+  if atByte s stop == 'e' || atByte s stop == 'E' then
+    let sign := atByte s (stop+1)
+    let start := stop + (if sign == '-' || sign == '+' then 2 else 1)
+    if (atByte s start).isDigit then
+      stop := skipWhile s start Char.isDigit
+  let some n := parseDecimal (slice s i stop)
+    | return ← syntaxError p "invalid float, number out of range"
+  return { stop, token := some (.decimal n) }
+
+private def openHole (i : Nat) := symbol (i+2) "${" (.push .normal)
+
+/-- A pair of unescaped dollars consumes both, so a following brace
+    belongs to the literal. -/
+private def quoted (s : String) (i : Nat) (p : Pos) : Except Diagnostic Step := do
+  if atByte s i == '"' then return symbol (i+1) "\"" .pop
+  if isHole s i then return openHole i
+  let mut j := i
+  let mut text := ""
+  for _ in [i:s.utf8ByteSize] do
+    if j >= s.utf8ByteSize then break
+    let ch := atByte s j
+    if ch == '"' || isHole s j then break
+    let after := j + ch.utf8Size
+    if ch == '\\' then
+      if after == s.utf8ByteSize then return ← syntaxError p "incomplete escape"
+      let c := atByte s after
+      text := text.push (escaped c)
+      j := after + c.utf8Size
+    else if ch == '\r' then
+      text := text.push '\n'
+      j := after + if atByte s after == '\n' then 1 else 0
+    else if ch == '$' && atByte s after == '$' then
+      text := text ++ "$$"
+      j := after + 1
+    else
+      text := text.push ch
+      j := after
+  return { stop := j, token := some (.fragment text) }
+
+private def indented (s : String) (i : Nat) (p : Pos) : Except Diagnostic Step := do
+  if isHole s i then return openHole i
+  if atByte s i == '\'' && atByte s (i+1) == '\'' then
+    match atByte s (i+2) with
+    | '$' => return { stop := i+3, token := some (.escape "$") }
+    | '\'' => return { stop := i+3, token := some (.escape "''") }
+    | '\\' =>
+      if i+3 >= s.utf8ByteSize then return ← syntaxError p "incomplete escape"
+      let ch := atByte s (i+3)
+      return { stop := i+3+ch.utf8Size, token := some (.escape (String.singleton (escaped ch))) }
+    | _ => return symbol (i+2) "''" .pop
+  let mut j := i
+  for _ in [i:s.utf8ByteSize] do
+    if j >= s.utf8ByteSize then break
+    let c := atByte s j
+    if isHole s j || (c == '\'' && atByte s (j+1) == '\'') then break
+    j := j + if c == '$' && atByte s (j+1) == '$' then 2 else c.utf8Size
+  return { stop := j, token := some (.fragment (slice s i j)) }
+
+private def path (s : String) (i : Nat) (p : Pos) (first : Bool) : Except Diagnostic Step := do
+  if isHole s i then return openHole i
+  let stop := skipWhile s i fun c => c == '/' || pathChar c
+  if stop == i then return ⟨i, some .pathEnd, .pop⟩
+  if atByte s (stop-1) == '/' && !isHole s stop then
+    return ← syntaxError { p with column := p.column + (stop-i) - 1 } "path has a trailing slash"
+  let text := slice s i stop
+  return if first then ⟨stop, some (.pathStart text), .push .path⟩
+    else { stop, token := some (.fragment text) }
+
+private def normal (s : String) (i slash colon : Nat) (p : Pos) : Except Diagnostic Step := do
+  let c := atByte s i
+  if c.isWhitespace then return { stop := skipWhile s i Char.isWhitespace }
+  if c == '#' then return { stop := skipWhile s i fun x => x != '\r' && x != '\n' }
+  let d := atByte s (i+c.utf8Size)
+  if c == '/' && d == '*' then
+    let mut j := i + 2
+    for _ in [j:s.utf8ByteSize] do
+      if j >= s.utf8ByteSize then break
+      let ch := atByte s j
+      if ch == '*' && atByte s (j+1) == '/' then return { stop := j+2 }
+      j := j + ch.utf8Size
+    return ← syntaxError p "unterminated block comment"
+  if c == '"' then return symbol (i+1) "\"" (.push .quoted)
+  if c == '\'' && d == '\'' then
+    let j := skipWhile s (i+2) (· == ' ')
+    return symbol (if atByte s j == '\n' then j+1 else i+2) "''" (.push .indented)
+  if c == '{' then return symbol (i+1) "{" (.push .normal)
+  if c == '}' then return symbol (i+1) "}" .pop
+  if isHole s i then return openHole i
+  if c == '~' && d == '/' then return ← unsupported p "home-relative paths"
+  if c == '<' && pathChar d then
+    let j := skipWhile s (i+1) fun x => pathChar x || x == '/'
+    if atByte s j == '>' && atByte s (j-1) != '/' && !(slice s i j).contains "//" then
+      return ← unsupported p "Nix search paths"
+  if c == '/' || pathChar c then
+    if atByte s slash == '/' && (pathChar (atByte s (slash+1)) || isHole s (slash+1)) then
+      return ← path s i p true
+  if idStart c then
+    if c.isAlpha then
+      if atByte s colon == ':' && uriChar (atByte s (colon+1)) then
+        let j := skipWhile s (colon+1) uriChar
+        return { stop := j, token := some (.uri (slice s i j)) }
+    let j := skipWhile s i idContinue
+    let name := slice s i j
+    return { stop := j, token := some (if reserved.contains name then .symbol name else .ident name) }
+  if c.isDigit || (c == '.' && d.isDigit) then return ← number s i p
+  if c == '.' && d == '.' && atByte s (i+2) == '.' then return symbol (i+3) "..."
+  if "=!<>&|-+/".contains c then
+    let pair := slice s i (i+1+d.utf8Size)
+    if pair == "<|" || pair == "|>" then return ← unsupported p "experimental pipe operators"
+    if ["==", "!=", "<=", ">=", "&&", "||", "->", "//", "++"].contains pair then
+      return symbol (i+2) pair
+  if "()[];:.=,?@+-*/<>!".contains c then return symbol (i+1) (String.singleton c)
+  syntaxError p s!"unexpected character '{c}'"
+
+def lex (input : String) (source : String := "<expr>") : Except Diagnostic (Array Token) := do
+  let mut i := 0
+  let mut line := 1
+  let mut lineStart := 0
+  let mut modes : List Mode := []
+  let mut tokens := #[]
+  -- A dotted selector or unspaced sum may be a prefix of a path or URI.
+  -- Reuse the end of each run to avoid quadratic lookahead on x.x.x or 1+1+1.
+  let mut slash := 0
+  let mut colon := 0
+  -- A path-end marker is the only zero-width token before EOF and must
+  -- follow a nonempty path, so twice the byte length suffices.
+  for _ in [0:2 * input.utf8ByteSize + 1] do
+    let p : Pos := ⟨source, line, i - lineStart + 1⟩
+    let mode := modes.headD .normal
+    if i == input.utf8ByteSize && mode != .path then
+      if mode == .quoted || mode == .indented then
+        return ← syntaxError p "unterminated string"
+      return tokens.push ⟨.eof, p⟩
+    if mode == .normal then
+      let c := atByte input i
+      if i ≥ slash && (c == '/' || pathChar c) then slash := skipWhile input i pathChar
+      if i ≥ colon && c.isAlpha then colon := skipWhile input i schemeChar
+    let step ← match mode with
+      | .normal => normal input i slash colon p
+      | .quoted => quoted input i p
+      | .indented => indented input i p
+      | .path => path input i p false
+    if let some k := step.token then tokens := tokens.push ⟨k, p⟩
+    modes := match step.transition with
+      | .stay => modes
+      | .pop => modes.tail
+      | .push m => m :: modes
+    for _ in [i:step.stop] do
+      if i >= step.stop then break
+      let c := atByte input i
+      if c == '\x00' then
+        return ← syntaxError ⟨source, line, i - lineStart + 1⟩ "NUL in source"
+      i := i + c.utf8Size
+      if c == '\n' then
+        line := line+1
+        lineStart := i
+  return ← syntaxError ⟨source, line, i - lineStart + 1⟩ "invalid token boundary"
+
+end Lexer
+end NixLean

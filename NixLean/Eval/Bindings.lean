@@ -1,0 +1,122 @@
+import NixLean.Eval.Resolve
+import NixLean.Eval.Force
+
+namespace NixLean.Runtime
+
+def lookup (ops : Ops) (p : Pos) (env : Env) (name : String) : EvalM Value := do
+  if name == "__curPos" then
+    let file ← ready (.string p.source)
+    let line ← ready (.int p.line)
+    let column ← ready (.int p.column)
+    return .attrs (.ofList [("file", file), ("line", line), ("column", column)])
+  if let some a := env.lookup name then return ← ops.force p a
+  for scope in env.scopes do
+    let m ← asAttrs p (← ops.force p scope)
+    if let some a := m.get? name then return ← ops.force p a
+  failAt p "undefined" s!"undefined variable '{name}'"
+
+/-- Reserve all static names before installing recursive RHSs. Direct
+    references to already allocated variables share their heap addresses. -/
+def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
+    (bs : List (Binding Expr)) : EvalM Attrs := do
+  let mut frame : Attrs := {}
+  let mut pending : Array (Addr × Expr) := #[]
+  let mut sources : Array (Addr × Expr) := #[]
+  let names := Std.HashSet.ofList (bs.flatMap bindingNames)
+  if recFlag && names.contains "__overrides" then
+    failAt p "unsupported" "recursive __overrides"
+  for b in bs do
+    match b with
+    | .assign (.named key) e =>
+      let aliasAddr := match e.unloc with
+        | .var n =>
+          if recFlag && names.contains n then frame.get? n else outer.lookup n
+        | _ => none
+      if let some a := aliasAddr then
+        frame := frame.insert key a
+      else if !recFlag then
+        frame := frame.insert key (← delay outer e)
+      else
+        let a ← alloc .reserved p
+        frame := frame.insert key a
+        pending := pending.push (a, e)
+    | .inheritName n =>
+      let a ← delay outer (.loc p (.var n))
+      frame := frame.insert n a
+    | .inheritFrom src keys =>
+      let base ← alloc .reserved p
+      sources := sources.push (base, src)
+      for key in keys do
+        let a ← alloc (.suspended (.field base key)) p
+        frame := frame.insert key a
+    | .assign (.dynamic _) _ => pure ()
+  let inner := if recFlag then outer.extend frame else outer
+  for (a, e) in pending do
+    putCell a (.suspended (.expr inner e))
+  for (a, e) in sources do
+    putCell a (.suspended (.expr inner e))
+  for b in bs do
+    if let .assign (.dynamic key) e := b then
+      let value ← ops.eval inner key
+      if let .null := value then continue
+      let name ← asName key.pos value
+      if frame.contains name then
+        failAt key.pos "duplicate" s!"attribute '{name}' already defined"
+      frame := frame.insert name (← delay inner e)
+  return frame
+
+def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) :
+    EvalM Env := do
+  match param with
+  | .simple name => return env.extend (({} : Attrs).insert name arg)
+  | .pattern fields ellipsis aliasName =>
+    let attrs ← asAttrs p (← ops.force p arg)
+    let mut frame : Attrs := {}
+    let mut defaults := #[]
+    let mut accepted := 0
+    for (name, alt) in fields do
+      if let some a := attrs.get? name then
+        frame := frame.insert name a
+        accepted := accepted + 1
+      else if let some e := alt then
+        let a ← alloc .reserved p
+        defaults := defaults.push (a, e)
+        frame := frame.insert name a
+      else
+        failAt p "argument" s!"missing required argument '{name}'"
+    if !ellipsis && accepted != attrs.size then
+      let extra := attrs.keys.find? (fun n => !frame.contains n)
+      failAt p "argument" s!"unexpected argument '{extra.getD "?"}'"
+    if let some name := aliasName then frame := frame.insert name arg
+    let inner := env.extend frame
+    for (a, e) in defaults do
+      putCell a (.suspended (.expr inner e))
+    return inner
+
+private def keyName (ops : Ops) (env : Env) : Key Expr → EvalM String
+  | .named n => pure n
+  | .dynamic e => do asName e.pos (← ops.eval env e)
+
+def select (ops : Ops) (p : Pos) (env : Env) (base : Expr) (keys : List (Key Expr))
+    (alt : Option Expr) (test : Bool) : EvalM Value := do
+  let initial ← ops.eval env base
+  let mut ptr : Option Addr := none
+  for key in keys do
+    let early ← if test then ptr.mapM (ops.force p) else pure none
+    let n ← keyName ops env key
+    let value ← if let some v := early then pure v else
+      if let some a := ptr then ops.force p a else pure initial
+    let .attrs m := value | do
+      if test then return .bool false
+      if let some fallback := alt then return ← ops.eval env fallback
+      typeError p "set" value
+    let some a := m.get? n | do
+      if test then return .bool false
+      if let some fallback := alt then return ← ops.eval env fallback
+      failAt p "missing" s!"attribute '{n}' missing"
+    ptr := some a
+  if test then return .bool true
+  if let some a := ptr then return ← ops.force p a
+  return initial
+
+end NixLean.Runtime

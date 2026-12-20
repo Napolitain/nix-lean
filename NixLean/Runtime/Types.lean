@@ -1,0 +1,184 @@
+import NixLean.Syntax.AST
+import NixLean.Runtime.Heap
+import NixLean.Runtime.StringContext
+import NixLean.Runtime.Numbers
+
+namespace NixLean.Runtime
+
+abbrev Addr := Heap.Addr
+abbrev Attrs := Std.TreeMap String Addr
+
+/-- Static frames and the fallback chain for with are separate. A closure
+    captures both, and resolves relative paths against its defining file. -/
+structure Env where
+  frames : List Attrs := []
+  scopes : List Addr := []
+  dir : String := "/"
+  deriving Inhabited
+
+def Env.lookup (env : Env) (name : String) : Option Addr :=
+  env.frames.findSome? (·.get? name)
+
+def Env.extend (env : Env) (frame : Attrs) : Env :=
+  { env with frames := frame :: env.frames }
+
+inductive Value where
+  | int (n : Int)
+  | float (n : Float)
+  | bool (b : Bool)
+  | null
+  | str (s : NixString)
+  | path (p : String)
+  | list (items : Array Addr)
+  | attrs (fields : Attrs)
+  | closure (param : Param Expr) (body : Expr) (env : Env)
+  | prim (name : String) (arity : Nat) (args : List Addr)
+  deriving Inhabited
+
+def Value.string (s : String) := Value.str (.plain s)
+
+def Value.kind : Value → String
+  | .int _ => "int"
+  | .float _ => "float"
+  | .bool _ => "bool"
+  | .null => "null"
+  | .str _ => "string"
+  | .path _ => "path"
+  | .list _ => "list"
+  | .attrs _ => "set"
+  | .closure .. | .prim .. => "lambda"
+
+def Value.callable : Value → Bool
+  | .closure .. | .prim .. => true
+  | .attrs m => m.contains "__functor"
+  | _ => false
+
+inductive Work where
+  | expr (env : Env) (term : Expr)
+  | call (fn : Addr) (args : List Addr)
+  | field (source : Addr) (name : String)
+  | unavailable (name : String)
+  deriving Inhabited
+
+abbrev Cell := Heap.Cell Work Value Diagnostic
+
+structure Stats where
+  expressions : Nat := 0
+  forced : Nat := 0
+  hits : Nat := 0
+  applications : Nat := 0
+  imports : Nat := 0
+  importHits : Nat := 0
+  deriving Inhabited
+
+/-- Read-only operations are supplied by the CLI. No store or daemon calls. -/
+structure Files where
+  resolve : String → Bool → IO (Except String (Option String))
+  read : String → IO (Except String String)
+  parse : String → String → Except Diagnostic Expr
+
+structure Config where
+  files : Files
+  maxSteps : Nat := 2000000
+  maxCells : Nat := 1000000
+
+structure Machine where
+  config : Config
+  heap : Array Cell := #[]
+  globals : Attrs := {}
+  imported : Std.HashMap String Addr := {}
+  stats : Stats := {}
+
+abbrev EvalM := ExceptT Diagnostic (StateT Machine IO)
+
+inductive Format where
+  | json | nix | raw | toJSON | trace
+  deriving BEq, Inhabited
+
+/-- Explicit recursive calls let every operation spend one unit of depth
+    without tying proofs to an opaque recursive interpreter. -/
+structure Ops where
+  eval : Env → Expr → EvalM Value
+  force : Pos → Addr → EvalM Value
+  apply : Pos → Value → Addr → EvalM Value
+  equal : Pos → Value → Value → EvalM Bool
+  less : Pos → Value → Value → EvalM Bool
+  coerce : Pos → Bool → Bool → Value → EvalM NixString
+  render : Pos → Format → List Addr → Value → EvalM NixString
+  deep : Pos → Std.HashSet Addr → Addr → EvalM (Std.HashSet Addr)
+
+def failAt (p : Pos) (category message : String) : EvalM α :=
+  throw { pos := p, category, message }
+
+def typeError (p : Pos) (expected : String) (v : Value) : EvalM α :=
+  failAt p "type" s!"expected {expected}, found {v.kind}"
+
+def asBool (p : Pos) : Value → EvalM Bool
+  | .bool b => pure b
+  | v => typeError p "bool" v
+
+def asInt (p : Pos) : Value → EvalM Int
+  | .int n => pure n
+  | v => typeError p "int" v
+
+def asFloat (p : Pos) : Value → EvalM Float
+  | .int n => pure n.toFloat
+  | .float n => pure n
+  | v => typeError p "number" v
+
+def asAttrs (p : Pos) : Value → EvalM Attrs
+  | .attrs m => pure m
+  | v => typeError p "set" v
+
+def asList (p : Pos) : Value → EvalM (Array Addr)
+  | .list xs => pure xs
+  | v => typeError p "list" v
+
+def asStr (p : Pos) : Value → EvalM NixString
+  | .str s => pure s
+  | v => typeError p "string" v
+
+def asName (p : Pos) (v : Value) : EvalM String := do
+  let s ← asStr p v
+  unless s.context.isEmpty do failAt p "type" "a name cannot contain a string context"
+  return s.text
+
+def checkedInt (p : Pos) (i : Int) : EvalM Value := do
+  unless inIntRange i do failAt p "overflow" "integer overflow"
+  return .int i
+
+def alloc (c : Cell) (p : Pos := {}) : EvalM Addr := do
+  let n ← pure (← get).heap.size
+  if n ≥ (← get).config.maxCells then failAt p "resource" "heap cell limit exceeded"
+  modify fun s => { s with heap := s.heap.push c }
+  return n
+
+def putCell (a : Addr) (c : Cell) : EvalM Unit :=
+  modify fun s => { s with heap := Heap.write s.heap a c }
+
+def ready (v : Value) : EvalM Addr := alloc (.evaluated (.ok v))
+
+def getCell (p : Pos) (a : Addr) : EvalM Cell := do
+  let some cell ← pure (← get).heap[a]?
+    | failAt p "internal" s!"invalid heap address {a}"
+  return cell
+
+/-- Reusing the address of a lexical variable is observable when comparing
+    nested functions. Do not collapse arbitrary equal expressions. -/
+def delay (env : Env) (e : Expr) : EvalM Addr := do
+  match e.unloc with
+  | .var name =>
+    if let some a := env.lookup name then return a
+  | .int n => return ← ready (← checkedInt e.pos n)
+  | .float n => return ← ready (.float n)
+  | .str s => return ← ready (.string s)
+  | _ => pure ()
+  alloc (.suspended (.expr env e)) e.pos
+
+def bump (f : Stats → Stats) : EvalM Unit :=
+  modify fun s => { s with stats := f s.stats }
+
+def appMany (ops : Ops) (p : Pos) (fn : Value) (args : List Addr) : EvalM Value :=
+  args.foldlM (fun v a => ops.apply p v a) fn
+
+end NixLean.Runtime
