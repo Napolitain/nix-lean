@@ -8,6 +8,8 @@ namespace NixLean.Runtime
 abbrev Addr := Heap.Addr
 abbrev Attrs := Std.TreeMap String Addr
 
+def updateAttrs (left right : Attrs) : Attrs := left ∪ right
+
 /-- Static frames and the fallback chain for with are separate. A closure
     captures both, and resolves relative paths against its defining file. -/
 structure Env where

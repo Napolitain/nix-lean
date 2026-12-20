@@ -1,4 +1,4 @@
-import NixLean.Syntax.AST
+import NixLean.Syntax.Symbols
 
 namespace NixLean.Parser
 
@@ -18,11 +18,51 @@ private def fields : Binding Expr → Option (List (Binding Expr))
     | _ => none
   | _ => none
 
+/-- A grouped inherit-from keeps one shared source. Install the group at
+    its last symbol, delaying direct aliases of *earlier* names with it.
+    Such aliases see their target in the first ordering and follow it even
+    on a tie after the second stable sort. An alias of a *later* name
+    stays in place, so it still precedes that name. Each alias has at most
+    one target, and delays propagate through chains in a single pass. -/
+private def groupAliases (ids : Symbols) (ordered : List (Nat × Binding Expr)) :
+    List (Nat × Binding Expr) := Id.run do
+  let mut delayed : Std.HashMap String Nat := {}
+  let mut result := #[]
+  for (r, b) in ordered do
+    let mut slot := r
+    match b with
+    | .inheritFrom _ xs =>
+      slot := xs.foldl (fun last x => max last (ids.rank x)) r
+      for x in xs do delayed := delayed.insert x slot
+    | .assign (.named x) e =>
+      if let .var y := e.unloc then
+        if ids.rank y < r then
+          slot := max r (delayed.getD y r)
+          if slot > r then delayed := delayed.insert x slot
+    | _ => pure ()
+    result := result.push (slot, b)
+  return result.toList.mergeSort (·.1 ≤ ·.1)
+
+/-- Reorder only the finished recursive group. Stable sorting keeps the
+    evaluation order of dynamic keys. -/
+private def orderBindings (ids : Symbols) (recursive : Bool) (bs : List (Binding Expr)) :
+    List (Binding Expr) := Id.run do
+  unless recursive do return bs
+  let rank (b : Binding Expr) := match b with
+    | .assign (.named x) _ | .inheritName x => ids.rank x
+    | .inheritFrom _ xs => xs.foldl (fun r x => min r (ids.rank x)) ids.size
+    | .assign (.dynamic _) _ => ids.size
+  let ordered := (bs.map (fun b => (rank b, b))).mergeSort (·.1 ≤ ·.1)
+  if bs.any (fun b => b matches .inheritFrom _ (_ :: _ :: _)) then
+    return (groupAliases ids ordered).map Prod.snd
+  return ordered.map Prod.snd
+
 /-- Combine definitions that share a static key, preserving the first
     set's rec flag. Group all contributions before descending to avoid
     repeatedly rebuilding a large prefix for sibling dotted definitions.
     Dynamic keys are left in order for the evaluator. -/
-def mergeBindings (depth : Nat) (bs : Array (Pos × Binding Expr)) :
+def mergeBindings (ids : Symbols) (recursive : Bool) (depth : Nat)
+    (bs : Array (Pos × Binding Expr)) :
     Except Diagnostic (List (Binding Expr)) := do
   match depth with
   | 0 => throw ⟨"resource", "too many nested attribute definitions", (bs[0]?.map Prod.fst).getD {}⟩
@@ -41,7 +81,7 @@ def mergeBindings (depth : Nat) (bs : Array (Pos × Binding Expr)) :
         else
           seen := seen.insert name (p, (fields b).isSome)
       unless merged do unique := unique.push b
-    if more.isEmpty then return unique.toList
+    if more.isEmpty then return orderBindings ids recursive unique.toList
     let mut result := #[]
     for b in unique do
       if let .assign (.named x) rhs := b then
@@ -50,10 +90,10 @@ def mergeBindings (depth : Nat) (bs : Array (Pos × Binding Expr)) :
             let mut children := original.toArray.map (rhs.pos, ·)
             for (p, group) in groups.reverse do
               for child in group do children := children.push (p, child)
-            let nested ← mergeBindings d children
+            let nested ← mergeBindings ids r d children
             result := result.push (.assign (.named x) (.loc rhs.pos (.attrs r nested)))
             continue
       result := result.push b
-    return result.toList
+    return orderBindings ids recursive result.toList
 
 end NixLean.Parser

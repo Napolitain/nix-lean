@@ -130,7 +130,8 @@ def fromJSON (p : Pos) (text : String) : EvalM Value := do
     ws
     eof
     return x
-  match parser.run text with
+  let input := if text.startsWith "\uFEFF" then (text.drop 1).toString else text
+  match parser.run input with
   | .error msg =>
     let category := if msg.contains "limit" then "resource" else "serialization"
     failAt p category s!"invalid JSON: {msg}"

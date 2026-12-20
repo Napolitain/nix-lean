@@ -16,6 +16,16 @@ def lookup (ops : Ops) (p : Pos) (env : Env) (name : String) : EvalM Value := do
     if let some a := m.get? name then return ← ops.force p a
   failAt p "undefined" s!"undefined variable '{name}'"
 
+/-- Alias only slots already initialized in the current group, or names
+    which the group does not bind. Falling back to an outer variable on an
+    uninitialized inner slot would silently break recursive shadowing. -/
+private def aliasOf (outer : Env) (bound : Std.HashSet String) (frame : Attrs)
+    (expr : Expr) : Option Addr :=
+  match expr.unloc with
+  | .var "__curPos" => none
+  | .var n => if bound.contains n then frame.get? n else outer.lookup n
+  | _ => none
+
 /-- Reserve all static names before installing recursive RHSs. Direct
     references to already allocated variables share their heap addresses. -/
 def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
@@ -23,18 +33,13 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
   let mut frame : Attrs := {}
   let mut pending : Array (Addr × Expr) := #[]
   let mut sources : Array (Addr × Expr) := #[]
-  let names := Std.HashSet.ofList (bs.flatMap bindingNames)
+  let names := if recFlag then Std.HashSet.ofList (bs.flatMap bindingNames) else {}
   if recFlag && names.contains "__overrides" then
     failAt p "unsupported" "recursive __overrides"
   for b in bs do
     match b with
     | .assign (.named key) e =>
-      let aliasAddr := match e.unloc with
-        | .var "__curPos" => none
-        | .var n =>
-          if recFlag && names.contains n then frame.get? n else outer.lookup n
-        | _ => none
-      if let some a := aliasAddr then
+      if let some a := aliasOf outer names frame e then
         frame := frame.insert key a
       else if !recFlag then
         frame := frame.insert key (← delay outer e)
@@ -74,6 +79,8 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
   | .pattern fields ellipsis aliasName =>
     let attrs ← asAttrs p (← ops.force p arg)
     let mut frame : Attrs := {}
+    if let some name := aliasName then frame := frame.insert name arg
+    let bound := Std.HashSet.ofList (paramNames param)
     let mut defaults := #[]
     let mut accepted := 0
     for (name, alt) in fields do
@@ -81,15 +88,17 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
         frame := frame.insert name a
         accepted := accepted + 1
       else if let some e := alt then
-        let a ← alloc .reserved p
-        defaults := defaults.push (a, e)
-        frame := frame.insert name a
+        if let some existing := aliasOf env bound frame e then
+          frame := frame.insert name existing
+        else
+          let a ← alloc .reserved p
+          defaults := defaults.push (a, e)
+          frame := frame.insert name a
       else
         failAt p "argument" s!"missing required argument '{name}'"
     if !ellipsis && accepted != attrs.size then
-      let extra := attrs.keys.find? (fun n => !frame.contains n)
+      let extra := attrs.keys.find? (fun n => !bound.contains n || aliasName == some n)
       failAt p "argument" s!"unexpected argument '{extra.getD "?"}'"
-    if let some name := aliasName then frame := frame.insert name arg
     let inner := env.extend frame
     for (a, e) in defaults do
       putCell a (.suspended (.expr inner e))

@@ -102,6 +102,35 @@ private def shapeTests : IO Unit := do
     | .interpolate [.str "  a\n", .loc _ (.var "b"), .str "\n  c\n"] => true
     | _ => false
 
+private def orderingTests : IO Unit := do
+  expectTree "let z = x; x = k: k; in z" fun e => match e with
+    | .letIn [.assign (.named "x") _, .assign (.named "z") _] _ => true
+    | _ => false
+  expectTree "let z = f; f = k: k; in z" fun e => match e with
+    | .letIn [.assign (.named "z") _, .assign (.named "f") _] _ => true
+    | _ => false
+  expectTree "{ b ? a, a }: b" fun e => match e with
+    | .lambda (.pattern [("a", _), ("b", _)] _ _) _ => true
+    | _ => false
+  expectTree "let b = null; in { a, b ? a }: b" fun e => match e with
+    | .letIn _ (.loc _ (.lambda (.pattern [("b", _), ("a", _)] _ _) _)) => true
+    | _ => false
+  expectTree "b: { b ? a, a }: b" fun e => match e with
+    | .lambda _ (.loc _ (.lambda (.pattern [("a", _), ("b", _)] _ _) _)) => true
+    | _ => false
+  expectTree "let aa = x; bb = aa; cc = z; inherit (src) x z; in aa" fun e => match e with
+    | .letIn [.assign (.named "cc") _, .inheritFrom _ ["x", "z"],
+        .assign (.named "aa") _, .assign (.named "bb") _] _ => true
+    | _ => false
+  expectTree "rec { ${b} = 1; z = x; ${a} = 2; x = 0; }" fun e => match e with
+    | .attrs true [.assign (.named "x") _, .assign (.named "z") _,
+        .assign (.dynamic (.loc _ (.var "b"))) _, .assign (.dynamic (.loc _ (.var "a"))) _] => true
+    | _ => false
+  expectTree "{ a = rec { z = x; }; a.x = k: k; }" fun e => match e with
+    | .attrs false [.assign _ (.loc _ (.attrs true
+        [.assign (.named "x") _, .assign (.named "z") _]))] => true
+    | _ => false
+
 def main : IO Unit := do
   for source in examples do discard (IO.ofExcept (parse source))
   for source in malformed do reject source
@@ -113,6 +142,7 @@ def main : IO Unit := do
   let finish := String.ofList (List.replicate 300 ']')
   reject (start ++ "(" ++ start ++ "1" ++ finish ++ ")" ++ finish) "resource"
   shapeTests
+  orderingTests
   literal "https://example.org/a" "https://example.org/a"
   literal "x:x" "x:x"
   literal "\"\\n\\t\\r\\\"\\\\\\${a}✓\"" "\n\t\r\"\\${a}✓"

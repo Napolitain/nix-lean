@@ -9,8 +9,12 @@ private structure Cursor where
   tokens : Array Token
   index : Nat := 0
   nesting : Nat := 0
+  symbols : Symbols := initialSymbols
 
 private abbrev P := StateT Cursor (Except Diagnostic)
+
+private def intern (name : String) : P Unit :=
+  modify fun s => { s with symbols := s.symbols.intern name }
 
 private def peek (offset : Nat := 0) : P Token := do
   let s ← get
@@ -74,11 +78,15 @@ private def parts (sub : P Expr) (closing : TokenKind) (initial : Array Part := 
     | _ => return ← expectError closing.describe
   expectError closing.describe
 
+private def staticKey (name : String) : P (Key Expr) := do
+  intern name
+  return .named name
+
 private def key (sub : P Expr) : P (Key Expr) := do
   let token ← peek
   match token.kind with
-  | .ident x => advance; return .named x
-  | .symbol "or" => advance; return .named "or"
+  | .ident x => advance; staticKey x
+  | .symbol "or" => advance; staticKey "or"
   | .symbol "\"" | .symbol "${" =>
     advance
     let e ← if token.kind == .symbol "\"" then
@@ -88,7 +96,7 @@ private def key (sub : P Expr) : P (Key Expr) := do
         expect "}"
         pure e
     match e.unloc with
-    | .str text => return .named text
+    | .str text => staticKey text
     | _ => return .dynamic e
   | _ => expectError "an attribute name"
 
@@ -102,11 +110,12 @@ private def keyTail (sub : P Expr) : P (List (Key Expr)) := do
 private def attrPath (sub : P Expr) : P (List (Key Expr)) := do
   return (← key sub) :: (← keyTail sub)
 
-private def bindings (sub : P Expr) (closing : String) : P (List (Binding Expr)) := do
+private def bindings (sub : P Expr) (closing : String) (recursive : Bool) :
+    P (List (Binding Expr)) := do
   let mut bs : Array (Pos × Binding Expr) := #[]
   for _ in [:(← remaining)] do
     if ← eat closing then
-      match mergeBindings 512 bs with
+      match mergeBindings (← get).symbols recursive 512 bs with
       | .error e => throw e
       | .ok result => return result
     let p := (← peek).pos
@@ -152,6 +161,8 @@ private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr
     if seen.contains x then throw ⟨"duplicate", s!"duplicate formal argument '{x}'", p⟩
     seen := seen.insert x
     let val ← if ← eat "?" then do pure (some (← sub)) else pure none
+    -- parser.y reduces a formal only after its default expression.
+    intern x
     fields := fields.push (x, val)
     unless ← eat "," do break
   expect "}"
@@ -161,7 +172,9 @@ private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr
     if ← eat "@" then aliasName := some (← identifier)
   if let some id := aliasName then
     if seen.contains id then throw ⟨"duplicate", s!"duplicate formal argument '{id}'", aliasPos⟩
-  return .pattern fields.toList ellipsis aliasName
+  let ids := (← get).symbols
+  let ordered := fields.toList.mergeSort fun a b => ids.rank a.1 ≤ ids.rank b.1
+  return .pattern ordered ellipsis aliasName
 
 /-- Two tokens after the opening brace distinguish a pattern from a set
     without speculative parsing of default expressions. -/
@@ -187,7 +200,9 @@ private def atom (sub selected : P Expr) : P Expr := do
   advance
   let p := t.pos
   match t.kind with
-  | .ident x => return .loc p (.var x)
+  | .ident x =>
+    if x != "__curPos" then intern x
+    return .loc p (.var x)
   | .integer n => return .loc p (.int n)
   | .decimal n => return .loc p (.float n)
   | .uri s => return .loc p (.str s)
@@ -203,10 +218,10 @@ private def atom (sub selected : P Expr) : P Expr := do
       if ← eat "]" then return .loc p (.list items.toList)
       items := items.push (← selected)
     expectError "']'"
-  | .symbol "{" => return .loc p (.attrs false (← bindings sub "}"))
+  | .symbol "{" => return .loc p (.attrs false (← bindings sub "}" false))
   | .symbol "rec" | .symbol "let" =>
     expect "{"
-    let set := Expr.loc p (.attrs true (← bindings sub "}"))
+    let set := Expr.loc p (.attrs true (← bindings sub "}" true))
     if t.kind == .symbol "let" then return .loc p (.select set [.named "body"] none)
     return set
   | _ => expectError "an expression"
@@ -285,6 +300,15 @@ private def operators (sub : P Expr) : Nat → Nat → P Expr
             throw ⟨"syntax", "non-associative operators require parentheses", (← peek).pos⟩
     return lhs
 
+/-- Upstream reduces a simple parameter or a pattern alias after the
+    body. A formal inside the pattern was already interned separately. -/
+private def lambda (p : Pos) (param : Param Expr) (sub : P Expr) : P Expr := do
+  let body ← sub
+  match param with
+  | .simple name | .pattern _ _ (some name) => intern name
+  | _ => pure ()
+  return .loc p (.lambda param body)
+
 private def expression : Nat → P Expr
   | 0 => tooDeep
   | n+1 => do
@@ -296,19 +320,19 @@ private def expression : Nat → P Expr
       | .symbol ":" =>
         advance
         advance
-        return .loc t.pos (.lambda (.simple x) (← sub))
+        return ← lambda t.pos (.simple x) sub
       | .symbol "@" =>
         advance
         advance
         let param ← formals sub (some x)
         expect ":"
-        return .loc t.pos (.lambda param (← sub))
+        return ← lambda t.pos param sub
       | _ => pure ()
     | .symbol "{" =>
       if ← startsPattern then
         let param ← formals sub none
         expect ":"
-        return .loc t.pos (.lambda param (← sub))
+        return ← lambda t.pos param sub
     | .symbol "assert" | .symbol "with" =>
       advance
       let e ← sub
@@ -318,7 +342,7 @@ private def expression : Nat → P Expr
     | .symbol "let" =>
       if (← peek 1).kind != .symbol "{" then
         advance
-        let bs ← bindings sub "in"
+        let bs ← bindings sub "in" true
         return .loc t.pos (.letIn bs (← sub))
     | .symbol "if" =>
       advance

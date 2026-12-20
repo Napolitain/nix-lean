@@ -95,6 +95,8 @@ private def add (ops : Ops) (p : Pos) (env : Env) (x : Value) (rhs : Expr) : Eva
   | _ =>
     let a ← ops.coerce p false true x
     let b ← ops.coerce p false true (← ops.eval env rhs)
+    if a.text.utf8ByteSize + b.text.utf8ByteSize > 16777216 then
+      failAt p "resource" "string concatenation exceeds 16 MiB"
     return .str (a ++ b)
 
 /-- Nix desugars a few operators to *shadowable* primitive names. The
@@ -133,10 +135,15 @@ def binary (ops : Ops) (p : Pos) (env : Env) (op : BinOp) (a b : Expr) : EvalM V
   | .update =>
     let y ← asAttrs b.pos (← ops.eval env b)
     let x ← asAttrs a.pos (← ops.eval env a)
-    return .attrs (x.mergeWith (fun _ _ right => right) y)
+    return .attrs (updateAttrs x y)
   | .concat =>
-    let x ← asList a.pos (← ops.eval env a)
-    let y ← asList b.pos (← ops.eval env b)
+    -- Nix evaluates both list spines before checking either operand's type.
+    let lhs ← ops.eval env a
+    let rhs ← ops.eval env b
+    let x ← asList a.pos lhs
+    let y ← asList b.pos rhs
+    if x.size + y.size > (← get).config.maxCells then
+      failAt p "resource" "concatenation exceeds list length limit"
     return .list (x ++ y)
 
 end NixLean.Runtime
