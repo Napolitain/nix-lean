@@ -56,7 +56,10 @@ def less (ops : Ops) (p : Pos) (x y : Value) : EvalM Bool := do
 
 def arithmetic (p : Pos) (op : BinOp) (x y : Value) : EvalM Value := do
   if op == .div then
-    if (← asFloat p y) == 0 then failAt p "division" "division by zero"
+    let zero ← match y with
+      | .int n => pure (n == 0)
+      | _ => do pure ((← asFloat p y) == 0)
+    if zero then failAt p "division" "division by zero"
   if x.kind == "float" || y.kind == "float" then
     let a ← asFloat p x
     let b ← asFloat p y

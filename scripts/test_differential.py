@@ -75,6 +75,8 @@ class ObservationTests(unittest.TestCase):
             'assert (abort "is not equal to") == 1; 0': "abort",
             '<absent>': "search",
             'builtins.findFile [] "absent"': "search",
+            'builtins.match "[" "sample"': "regex",
+            'builtins.split "(" (throw "strict")': "regex",
         }
         for expr, expected in checks.items():
             with self.subTest(expr=expr):

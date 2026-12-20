@@ -30,9 +30,9 @@ seed, timeout, per-suite counts and observed discrepancies.
 | [Core](../Tests/corpus.jsonl) | 256 | Frozen before the first NixLean comparison. Includes 184 JSON results and 72 classified errors. |
 | [Extended](../Tests/corpus.extended.jsonl) | 165 | Builtin coverage, strictness, error propagation, context-free strings, Unicode and file operations. Includes 113 JSON results and 52 classified errors. |
 | [Regressions](../Tests/corpus.regressions.jsonl) | 46 | Nested function identity, symbol ordering, trace effects, demand order, JSON escaping and numeric boundaries. |
-| [Primitives](../Tests/corpus.primitives.jsonl) | 150 | Version parsing and comparison, signed bitwise operations, genericClosure, zipAttrsWith, pure getEnv, file metadata, scoped imports and lookup paths. Includes 96 values and 54 errors. |
-| [nixpkgs](../Tests/corpus.nixpkgs.jsonl) | 12 | Calls through the unmodified `import ./lib` entry point of the locked source. |
-| [Unsupported](../Tests/corpus.unsupported.jsonl) | 8 | Separate NixLean-only checks for exit 2 with a located unsupported diagnostic. Excluded from all compatibility counts. |
+| [Primitives](../Tests/corpus.primitives.jsonl) | 160 | Version parsing and comparison, signed bitwise operations, genericClosure, zipAttrsWith, pure getEnv, file metadata, scoped imports and lookup paths. Includes 106 values and 54 errors. |
+| [nixpkgs](../Tests/corpus.nixpkgs.jsonl) | 13 | Calls through the unmodified `import ./lib` entry point of the locked source. |
+| [Unsupported](../Tests/corpus.unsupported.jsonl) | 10 | Separate NixLean-only checks for exit 2 with a located unsupported diagnostic. Excluded from all compatibility counts. |
 
 Each frozen record contains the original expression and a recorded
 observation from the pinned evaluator. On every run the live oracle must
@@ -53,8 +53,17 @@ Empty selections are errors.
 The optional nixpkgs run verifies the complete source tree's SHA-256 NAR
 hash against [flake.lock](../flake.lock). Each selected function is called
 through the public library entry point. This covers real imports, recursive
-sets and higher-order functions. It makes no claim about evaluating
-package sets or generating derivations.
+sets and higher-order functions. The `nixpkgs.evalModules` probe mirrors
+[the synthetic module benchmark](../Benchmarks/modules.nix). It overrides a
+default integer option and merges ordered, conditional list contributions
+from 256 generated modules. All 128 integers must match in descending order.
+This checks the library's module machinery in isolation. Evaluating package
+sets and generating derivations remain separate goals.
+
+The file tests require a checkout that preserves the symlinks in
+[Tests/fixtures](../Tests/fixtures). The `dangling.txt` link is deliberately
+broken. The version probes in the unsupported suite check that NixLean
+declines to claim an evaluator or language version.
 
 ## Observations
 
@@ -173,9 +182,38 @@ source positions, exact diagnostics and Snix's expression rendering.
 The optional `--details` flag prints local excerpts for triage. The JSON
 report contains filenames, categories, counts and an `unsupported_features`
 breakdown. That breakdown includes the first unsupported diagnostic from
-each file, even when the reference observation could not be classified. By default the command
-is an exploratory report. Use `--strict` to fail on any attempted case
+each file, even when the reference observation could not be classified.
+By default the command is an exploratory report. Use `--strict` to fail on any attempted case
 outside a matching status.
+
+### Example sweep results
+
+A macOS run on the native interpreter with executable SHA-256 prefix
+`29ebd7d6444d2e40` gave the following counts. This snapshot preceded the
+path-existence corrections and the dedicated regular expression diagnostic.
+These counts illustrate the scope of the sweep and can change with the
+implementation or diagnostic classifier.
+
+| Fixture source | Files | Matching JSON values | Matching errors | Parse decisions only | Different | Unsupported | Reference unavailable | Skipped |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Nix language | 483 | 94 | 202 | 54 | 2 | 53 | 37 | 41 |
+| Snix native | 251 | 213 | 14 | 0 | 1 | 8 | 8 | 7 |
+| Snix Nix 2.3 | 106 | 46 | 7 | 25 | 1 | 10 | 2 | 15 |
+
+* The 79 parse decisions comprised 24 acceptances and 55 rejections.
+* Skips include helper files, disabled tests, XML output, tests requiring
+  flags or shell postprocessing, and a non-UTF-8 input. No sidecar scripts
+  run. The harness does not install mock derivations or upstream test
+  environment variables.
+* Unavailable references include five non-JSON values, five outputs over
+  the diagnostic limit, three results that disagree with the file's
+  success/failure designation, and 34 unclassified diagnostics. This
+  status takes precedence over an unsupported NixLean outcome.
+* Differences included impure builtin membership and filesystem queries.
+  Focused follow-up checks found and confirmed fixes for dangling symlink
+  existence and trailing directory separators. The compound upstream path
+  fixture still queries outside the allowed root. The test keeps that
+  boundary in place.
 
 ## Generated tests and reproductions
 
