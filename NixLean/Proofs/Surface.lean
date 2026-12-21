@@ -199,7 +199,7 @@ private theorem corresponds (e : Expr) : Corresponds e := by
         simp at hmem
         exact ih rhs (by simp; omega) _ _
       · exact ih body (by simp; omega) _ _
-    | float | list | path | lambda | attrs | hasAttr | withIn | interpolate =>
+    | float | list | path | homePath | lambda | attrs | hasAttr | withIn | interpolate =>
       intro scope p t h
       rw [lowerExpr] at h
       exact (unsupported_ne_ok h).elim

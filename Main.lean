@@ -30,9 +30,10 @@ private def execute (o : Options) : IO UInt32 := do
     | .ok text => input := text
   let root ← IO.FS.realPath (o.root.getD dir)
   unless ← root.isDir do return ← report ⟨"io", "read root must be a directory", {source}⟩
+  let home ← if o.impure then do pure (some ((← IO.getEnv "HOME").getD "")) else pure none
   let start ← IO.monoNanosNow
   let startIds := if o.impure then Parser.impureSymbols else Parser.initialSymbols
-  let (expr, symbols) ← match parseWithSymbols input source startIds with
+  let (expr, symbols) ← match parseWithHome input source startIds home with
     | .error d => return ← report d
     | .ok e => pure e
   let parsed ← IO.monoNanosNow
@@ -79,7 +80,7 @@ private def execute (o : Options) : IO UInt32 := do
       host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)
     let config : Config := {
       host := host
-      files := hostFiles root.toString o.batchStat
+      files := hostFiles root.toString home o.batchStat
       cwd := cwd
       lookupPath := o.entries.reverse
       maxSteps := o.fuel

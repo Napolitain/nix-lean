@@ -85,14 +85,19 @@ an equality comparison before an error in a later field.
   have separate diagnostics.
 * The wider interpreter uses Lean `Float` and a [decimal converter](NixLean/Runtime/Numbers.lean)
   with explicit rounding for input and JSON formatting. Mixed numeric
-  operands use binary64. Floating-point compatibility is tested empirically.
+  operands use binary64. The [JSON numeral tests](docs/JSON-NUMBERS.md)
+  compare exact decimal tokens and downstream derivation identities.
+  Floating-point compatibility is tested empirically.
 * Strings carry UTF-8 text and a set of dependencies represented as a list.
   A dependency names an opaque store object, all outputs of a derivation,
   or one named output. Concatenation unions these dependencies. Empty
   substrings retain the original context. Names used for selection must
   be context-free. The [read-only profile](docs/CONTEXTS.md) checks key
   syntax without claiming that objects exist.
-* Paths normalize components relative to their defining source.
+* Ordinary paths normalize components relative to their defining source.
+  [Interpolation](docs/PATH-INTERPOLATION.md) resolves the initial token and
+  then normalizes the final join. A static `~/` path preserves its spelling
+  after impure home expansion. The file provider normalizes it on access.
   A coercion requiring a store copy fails by default. In the explicit
   [read-only profile](docs/SOURCE-PATHS.md), successful encoding yields
   the computed path and its opaque dependency. Projection back to a

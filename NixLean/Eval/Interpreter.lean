@@ -21,16 +21,35 @@ private def apply (prim : Primitives) (ops : Ops) (p : Pos) (f : Value) (a : Add
     appMany ops p (← ops.force p fn) [self, a]
   | _ => typeError p "function" f
 
-private def interpolate (ops : Ops) (env : Env) (parts : List Expr) (path : Bool) :
+/-- Nix resolves the first ordinary PATH against the expression's directory
+    before interpolation. A literal trailing slash separates the next part.
+    The lexer can include a second fragment beginning at a doubled slash.
+    HPATH already carries the expanded home spelling, including dot segments. -/
+private def pathParts (dir : String) : List Expr → List Expr
+  | .homePath text :: rest => .str text :: rest
+  | .str text :: next :: rest =>
+    let (first, suffix) := match text.splitOn "//" with
+      | [head, tail] => (head ++ "/", "/" ++ tail)
+      | _ => (text, "")
+    let path := normalize dir first
+    let path := if first.utf8ByteSize > 1 && first.endsWith "/" then path ++ "/" else path
+    .str (path ++ suffix) :: next :: rest
+  | parts => parts
+
+private def interpolate (ops : Ops) (env : Env) (p : Pos) (parts : List Expr) (path : Bool) :
     EvalM Value := do
   let mut chunks : Pieces := {}
+  let parts := if path then pathParts env.dir parts else parts
   for part in parts do
     match part with
     | .str text => chunks ← chunks.push part.pos (.plain text)
     | _ =>
       let s ← ops.coerce part.pos false (!path) (← ops.eval env part)
-      if path && !s.context.isEmpty then failAt part.pos "type" "a path cannot carry string context"
       chunks ← chunks.push part.pos s
+  -- Nix forces all segments before rejecting a contextual path. A later
+  -- exception or trace is observable even after a contextual segment.
+  if path && chunks.chunks.any (fun s => !s.context.isEmpty) then
+    failAt p "type" "a path cannot carry string context"
   let s := chunks.finish
   if path then return .path (normalize env.dir s.text)
   return .str s
@@ -57,8 +76,9 @@ def eval (ops : Ops) (env : Env) (expr : Expr) : EvalM Value := do
   | .int n => checkedInt p n
   | .float n => return .float n
   | .str s => return .string s
-  | .interpolate parts => interpolate ops env parts false
-  | .path parts => interpolate ops env parts true
+  | .interpolate parts => interpolate ops env p parts false
+  | .path parts => interpolate ops env p parts true
+  | .homePath expanded => return .path expanded
   | .var n => lookup ops p env n
   | .list items => return .list (← items.toArray.mapM (delay env))
   | .attrs r bs sites =>

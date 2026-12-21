@@ -112,7 +112,7 @@ def lowerExpr (e : Expr) (scope : List String) (p : Pos) : Except Diagnostic Ter
   | .list _ => unsupported p "lists"
   | .attrs .. | .select _ _ _ | .hasAttr _ _ => unsupported p "attribute sets"
   | .withIn _ _ => unsupported p "with"
-  | .path _ => unsupported p "paths"
+  | .path _ | .homePath _ => unsupported p "paths"
   | .interpolate _ => unsupported p "interpolation"
 termination_by sizeOf e
 decreasing_by

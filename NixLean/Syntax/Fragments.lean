@@ -62,10 +62,25 @@ private def stripIndent (parts : Array Part) : Array Part := Id.run do
       if !out.isEmpty then result := result.push (.text out false)
   return result
 
+/-- In an indented string Nix preserves the nonempty token boundaries
+    after removing indentation. Exactly one literal node (including one
+    inside an interpolation) is static. This affects dynamic keys in let
+    bindings and inherit, even when every token is literal text. -/
+private def indentedString (parts : Array Part) : Expr :=
+  let nodes := (stripIndent parts).toList.map fun
+    | .text text _ => Expr.str text
+    | .hole e => e
+  match nodes with
+  | [] => .str ""
+  | [e] => match e.unloc with
+    | .str text => .str text
+    | _ => .interpolate nodes
+  | _ => .interpolate nodes
+
 /-- A quoted interpolation still coerces its argument, even when it is
     the only part in the string. Paths always keep a distinct node. -/
 def fragments (parts : Array Part) (indented isPath : Bool) : Expr := Id.run do
-  let parts := if indented then stripIndent parts else parts
+  if indented then return indentedString parts
   let mut nodes := #[]
   let mut text := ""
   for part in parts do

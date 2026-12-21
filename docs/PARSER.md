@@ -69,13 +69,44 @@ its symbols at exactly the same point as Nix remains a compatibility
 question. Callers of the Lean API should pass the symbol table from
 `parseWithSymbols` into `Config` for the same ordering as the CLI.
 
+## Home-relative paths
+
+The [Nix 2.35.6 grammar](https://github.com/NixOS/nix/blob/2.35.6/src/libexpr/parser.y#L452-L468)
+checks home-relative paths while parsing. Pure mode therefore rejects
+`if true then 42 else ~/unused` with an `io` diagnostic. An unforced
+import still leaves its file unparsed. In impure mode interpolation
+expressions remain lazy, so `let x = ~/${throw "unused"}; in 42` yields 42.
+
+Use `eval --impure` or `parse --impure`, including for file input.
+The CLI supplies a single absolute `HOME` to the parser and all imports.
+Missing or relative values report `unsupported` on home-relative syntax.
+NixLean trusts the supplied value and omits the ownership checks and
+account lookup in [upstream home resolution](https://github.com/NixOS/nix/blob/2.35.6/src/libutil/unix/users.cc#L31-L60).
+The library entry point `parseWithHome` accepts this input explicitly.
+
+Static paths preserve their spelling after substitution. For example,
+`toString ~/a/../b` retains `/a/../b`, whereas `toString ~/a/${"../b"}`
+ends in `/b`. Filesystem access still normalizes paths and enforces the
+read root. These paths are outside the verified scalar VM subset.
+
+The [path interpolation tests](PATH-INTERPOLATION.md) cover normalization
+before and after joining fragments, context checks and error order.
+
+Run the synthetic home and pinned oracle checks with
+
+```sh
+python3 scripts/test_cli.py CLI.test_home_paths -v
+python3 scripts/test_differential.py ObservationTests.test_home_paths -v
+python3 Tests/PathInterpolation.py
+```
+
 ## Scope and limits
 
 The tree intentionally discards comments and redundant parentheses.
 The frontend expects UTF-8. NUL bytes within a string report
 `serialization`. A lookup path such as `<nixpkgs/lib>` expands to the
 shadowable call `__findFile __nixPath "nixpkgs/lib"`. Missing search entries
-fail only when forced. Home-relative paths and experimental pipes report
+fail only when forced. Experimental pipes report
 `unsupported`. A path used where an attribute name is required, as in
 `a.<nixpkgs>`, is a syntax error.
 Floating-point literals over 4096 bytes report a resource limit.
@@ -108,6 +139,11 @@ source-to-tree correctness remains open.
 
 ## Reproduce the syntax checks
 
+The [display comparison](PARSE-VIEW.md) checks accepted tree shapes and
+selected binding failures against `nix-instantiate --parse`. It also covers
+indented strings with a lone dollar or quote. In those cases the token
+boundary can change whether a key is static and how indentation is stripped.
+
 Within `nix develop`, run the following from the repository root.
 
 ```sh
@@ -133,13 +169,15 @@ reports diagnostics to stderr and writes totals to stdout. It exits with
 failure for an empty tree, unreadable file, syntax rejection or resource
 error. It counts explicitly unsupported syntax separately.
 
-At nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, the sweep produced
+At nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, the sweep gave
 
 ```text
-files=45956 accepted=45955 unsupported=1 rejected=0 unreadable=0
+files=45956 accepted=45956 unsupported=0 rejected=0 unreadable=0
 ```
 
-The one exception used a home-relative path. This measures **syntax acceptance only**. It does not compare trees
+The previous sweep left one home-relative path unsupported. The corpus
+tool now supplies a fixed synthetic `/syntax-home` for those literals. This
+sweep measures **syntax acceptance only**. It does not compare trees
 with the upstream parser, resolve free variables, force values or establish
 a parser correctness theorem. A syntactically valid but incorrectly grouped
 tree can pass this sweep.

@@ -275,6 +275,7 @@ def literalValue (dir : String) : Expr → Option Value
   | .float n => some (.float n)
   | .str text => some (.string text)
   | .list [] => some (.list #[])
+  | .homePath path => some (.path path)
   | .path [.str path] => if path.utf8ByteSize ≤ 16777216 then some (.path (normalize dir path)) else none
   | _ => none
 

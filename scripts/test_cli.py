@@ -82,6 +82,48 @@ class CLI(unittest.TestCase):
             expr = "builtins.fromJSON " + nix_literal('"\\u' + code + '"')
             self.expr(expr, status=1, category="serialization")
 
+    def test_home_paths(self):
+        # A caller-controlled, synthetic HOME which differs from the module directory.
+        home = self.root / "home with space"
+        home.mkdir()
+        (home / "inner").mkdir()
+        (home / "value.nix").write_text("42")
+        (home / "text").write_text("ok")
+        (self.parent / "outside").write_text("denied")
+        (home / "escape").symlink_to(self.parent / "outside")
+        (self.root / "entry.nix").write_text('import ~/${"value"}.nix')
+        (self.root / "lazy.nix").write_text("if true then 42 else ~/unused")
+
+        def command(*args, env=None, status=0, category=None):
+            proc = subprocess.run([str(BINARY), *args], cwd=self.root, timeout=10,
+                                  text=True, capture_output=True,
+                                  env={"HOME": str(home)} if env is None else env)
+            self.assertEqual(proc.returncode, status, proc.stderr)
+            if category:
+                self.assertIn(f"error[{category}]", proc.stderr)
+                self.assertEqual(proc.stdout, "")
+            return proc.stdout
+
+        def evaluate(source, **options):
+            return command("eval", "--impure", "--expr", source, **options)
+
+        self.assertEqual(evaluate("import ./entry.nix"), "42\n")
+        self.assertEqual(evaluate("import ./lazy.nix"), "42\n")
+        self.assertEqual(evaluate("import ~/inner/../value.nix"), "42\n")
+        self.assertEqual(evaluate("builtins.readFile ~/inner/../text"), '"ok"\n')
+        self.assertEqual(evaluate("let x = ~/inner/../text; in toString x"),
+                         json.dumps(str(home) + "/inner/../text", ensure_ascii=False) + "\n")
+        for source in ("builtins.readFile ~/../../outside", "builtins.readFile ~/escape",
+                       'builtins.readFile ~/${"../../outside"}', "import ~/../../outside"):
+            evaluate(source, status=1, category="io")
+        command("eval", "--expr", "import ./lazy.nix", status=1, category="io")
+        self.assertEqual(command("eval", "--expr", "let x = import ./lazy.nix; in 42"), "42\n")
+        command("parse", "--impure", "--quiet", "entry.nix")
+        command("parse", "--quiet", "entry.nix", status=1, category="io")
+        for env in ({}, {"HOME": "relative"}):
+            self.assertEqual(evaluate("42", env=env), "42\n")
+            evaluate("toString ~/missing", env=env, status=2, category="unsupported")
+
     def test_examples(self):
         self.assertEqual(self.cli("--version").stdout.strip(), "nixlean 0.1.0")
         self.assertIn("--no-globals-cache", self.cli("--help").stdout)

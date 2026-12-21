@@ -15,7 +15,7 @@ independent Lean specifications with narrower domains.
 | Scope and evaluation | Lazy recursive `let`, lexical closures, curried applications, shadowing, defaults, argument aliases and ellipsis, `with`, `if`, `assert` | Acyclic simultaneous bindings, immediate simple lambda calls, branches, assertions, `throw` and `abort` |
 | Collections | Lazy lists, concatenation, recursive sets, dotted and dynamic fields, both forms of `inherit`, `?`, selection, `or`, `//` and recursive overrides | Unsupported |
 | Text | Quoted and indented strings, escapes, interpolation, coercion, context transformations and [bounded regular expressions](docs/REGEX.md) | Context-free string literals, addition, equality and ordering |
-| Paths and files | Absolute, relative and interpolated paths, explicit lookup paths, directory metadata, local imports and scoped imports within a trusted tree | Unsupported |
+| Paths and files | Absolute, relative, [interpolated](docs/PATH-INTERPOLATION.md) and impure home-relative paths, explicit lookup paths, directory metadata, local imports and scoped imports within a trusted tree | Unsupported |
 | Store and packages | Lazy derivation metadata. Opt-in [descriptions and path calculations](docs/DESCRIPTION.md), [graph inspection](docs/GRAPH.md) and [source encoding](docs/SOURCE-PATHS.md) | Unsupported |
 | Flake inputs, fetching, builds, activation | Unsupported | Unsupported |
 
@@ -75,9 +75,14 @@ not estimate compatibility with arbitrary Nix source.
   errors, 79 matching parse decisions, **one difference** under the default
   read root, 35 unsupported observations, 44 unavailable references and
   63 skips. See the [complete file list](docs/results/upstream.json).
-* The [syntax sweep](docs/PARSER.md) accepted 45,955 of 45,956 regular
-  `.nix` files in the locked tree. One used a home-relative path.
-  Parsing a file establishes neither its meaning nor its evaluability.
+* The [syntax sweep](docs/PARSER.md) accepted all 45,956 regular `.nix` files
+  in the locked tree with a fixed synthetic home for `~/` expansion.
+  Parsing a file alone cannot establish its meaning or evaluability.
+* The [parser display comparison](docs/PARSE-VIEW.md) matched 1,325 displayed
+  trees including 13 upstream fixtures, plus 54 distinct rejections. Display
+  conventions can hide differences in the underlying trees.
+* [Exact JSON numerals](docs/JSON-NUMBERS.md) matched for 10,237 finite
+  samples and 14 fixed cases. The suite also checks twelve derivations.
 * [Sharing and strictness tests](docs/results/sharing.json) matched 274
   observations. The [suite](docs/SHARING.md) includes aliases, nested
   function identity, failing assertions, [sort comparisons](docs/SORT.md)
@@ -112,6 +117,7 @@ been registered or built. See the [store study](docs/STORE.md).
   `--root` and explicit `-I` entries. The default profile can read local
   files in that tree, independent of upstream Nix's pure-path policy.
   `--impure` exposes environment values, a clock and the host system.
+  Home-relative paths require this flag and an absolute `HOME`.
   These options provide no process isolation. See [the host contract](TRUSTED_COMPUTING_BASE.md).
 * Printed Nix text, lambda placeholders, cycle markers, formatting and
   diagnostic wording can differ. The JSON observer forces the requested

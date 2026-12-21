@@ -45,6 +45,15 @@ def fileBytes (ops : Ops) (p : Pos) (a : Addr) : EvalM ByteArray := do
   let files := if value.isCorePath then CorePackage.files base else base
   fileResult p (files.readBytes path.physical)
 
+/-- toPath preserves the spelling of a path value, including one returned
+    by __toString. A string argument instead undergoes lexical normalization. -/
+def toPathString (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
+  let value ← sourceArgument ops p a
+  if let .path s := value then return .string s
+  let s ← ops.coerce p false false value
+  unless s.text.startsWith "/" do failAt p "io" "expected an absolute path"
+  return .str { s with text := normalize "/" s.text }
+
 /-- Validate the complete search list first. This order matters when an
     unused entry throws. All local candidates go through the file provider. -/
 def findFile (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do

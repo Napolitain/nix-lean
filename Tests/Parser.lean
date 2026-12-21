@@ -18,6 +18,11 @@ private def literal (source expected : String) : IO Unit := do
     | .str text => text == expected
     | _ => false
 
+private def stringTokens (source : String) (expected : Array TokenKind) : IO Unit := do
+  let actual := (← IO.ofExcept (Lexer.lex source "parser-test")).map Token.kind
+  unless actual == expected do
+    throw (IO.userError s!"unexpected string tokens for {source}\n{repr actual}")
+
 private def malformed : List String := [
   "", "# comment", "/* unterminated", "\"", "\"${1\"", "${1}",
   "1 +", "[ -1 ]", "[] [] ]", "if 1 then 2", "1 + if true then 2 else 3",
@@ -25,7 +30,7 @@ private def malformed : List String := [
   "let ${foo} = 1; in 2", "let x=1 in x",
   "1 < 2 >= 3", "true == true != false", "0.", "1.0e5000", "1.0e-500",
   "9223372036854775808", "-9223372036854775808", "a.if", "a.let",
-  "a.~/foo", "a.<nixpkgs>", "{ <a> = 1; }", "~/", "~/x/", "~//foo",
+  "a.~/foo", "a.<nixpkgs>", "{ <a> = 1; }", "~/", "~//foo",
   "./x/", "./a//b", "1 ☃ 2"
 ]
 
@@ -138,7 +143,11 @@ def main : IO Unit := do
   reject "\"\x00\"" "serialization"
   reject "''\x00''" "serialization"
   for source in duplicates do reject source "duplicate"
-  for source in ["~/file", "~/${key}", "x |> f", "f <| x"] do reject source "unsupported"
+  for source in ["x |> f", "f <| x"] do reject source "unsupported"
+  for source in ["~/file", "~/x/", "~/${key}", "if true then 1 else ~/unused"] do reject source "io"
+  let (home, _) ← IO.ofExcept (parseWithHome "~/a/../b" "test" Parser.impureSymbols (some "/fixture"))
+  unless home.unloc matches .homePath "/fixture/a/../b" do
+    throw (IO.userError "plain home path did not preserve its spelling")
   reject (String.ofList (List.replicate 513 '(') ++ "1" ++ String.ofList (List.replicate 513 ')'))
     "resource"
   let start := String.ofList (List.replicate 300 '[')
@@ -151,7 +160,29 @@ def main : IO Unit := do
   literal "\"\\n\\t\\r\\\"\\\\\\${a}✓\"" "\n\t\r\"\\${a}✓"
   literal "\"abc\r\ndef\rghi\"" "abc\ndef\nghi"
   literal "''\n    a\n      b\n\n    c\n       ''" "a\n  b\n\nc\n"
-  literal "''\n  ''${literal} ''' ''\\t\n''" "${literal} '' \t\n"
+  stringTokens "\"a\\$b$\"" #[.symbol "\"", .fragment "a$b$", .symbol "\"", .eof]
+  stringTokens "''a$λ''" #[.symbol "''", .fragment "a$λ", .symbol "''", .eof]
+  stringTokens "''a''$b$''" #[.symbol "''", .fragment "a", .escape "$", .fragment "b",
+    .escape "$", .symbol "''", .eof]
+  stringTokens "''a'$b''" #[.symbol "''", .fragment "a", .escape "'", .fragment "$b",
+    .symbol "''", .eof]
+  expectTree "''\n  ''${literal} ''' ''\\t\n''" fun e => match e with
+    | .interpolate [.str "$", .str "{literal} ", .str "''", .str " ", .str "\t", .str "\n"] => true
+    | _ => false
+  literal "''${\"a\"}''" "a"
+  literal "''$''" "$"
+  literal "\"a$\"" "a$"
+  literal "\"a\\$b\"" "a$b"
+  expectTree "\"${\"a\"}\"" fun e => match e with
+    | .interpolate [.loc _ (.str "a")] => true
+    | _ => false
+  reject "let ${\"${\"a\"}\"} = 42; in 1"
+  expectTree "let ${''${\"a\"}''} = 42; in a" fun e => match e with
+    | .letIn [.assign (.named "a") _] _ => true
+    | _ => false
+  reject "let ${''a''$b''} = 42; in 1"
+  reject "let ${''a$''} = 42; in 1"
+  reject "{ inherit ${''a'''b''}; }"
   let .error d := parse "/* αβ */\n  \"é\" +" "parser-test"
     | throw (IO.userError "expected error at end of input")
   unless d.pos == ⟨"parser-test", 2, 9⟩ do throw (IO.userError s!"wrong UTF-8 byte column {d}")

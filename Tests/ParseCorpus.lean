@@ -23,7 +23,8 @@ def main (args : List String) : IO UInt32 := do
         unreadable := unreadable + 1
         continue
     let relative := (path.toString.drop (root.toString.length + 1)).toString
-    match parse s relative with
+    -- A fixed, absolute parser input admits HPATH without host discovery.
+    match parseWithHome s relative Parser.initialSymbols (some "/syntax-home") with
     | .ok _ => accepted := accepted + 1
     | .error d =>
       IO.eprintln d

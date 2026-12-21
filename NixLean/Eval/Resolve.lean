@@ -43,7 +43,7 @@ private def check : Nat → Scope → Expr → Except Diagnostic Unit
     let go := check depth s
     match e.unloc with
     | .loc _ t => go t
-    | .int _ | .float _ | .str _ => pure ()
+    | .int _ | .float _ | .str _ | .homePath _ => pure ()
     | .var n => checkVar s e.pos n
     | .unary _ a => go a
     | .binary _ a b | .app a b | .assertIn a b => go a; go b

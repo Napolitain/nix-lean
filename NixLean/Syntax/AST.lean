@@ -65,6 +65,7 @@ inductive Expr where
   | str (s : String)
   | interpolate (parts : List Expr)
   | path (parts : List Expr)
+  | homePath (expanded : String)
   | var (name : String)
   | list (items : List Expr)
   | attrs (recursive : Bool) (bindings : List (Binding Expr)) (sites : FieldSites := {})

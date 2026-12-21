@@ -127,8 +127,15 @@ private def indented (s : String) (i : Nat) (p : Pos) : Except Diagnostic Step :
   for _ in [i:s.utf8ByteSize] do
     if j >= s.utf8ByteSize then break
     let c := atByte s j
-    if isHole s j || (c == '\'' && atByte s (j+1) == '\'') then break
-    j := j + if c == '$' && atByte s (j+1) == '$' then 2 else c.utf8Size
+    -- In Nix 2.35.6 lexer.l the ordinary IND_STR rule consumes a
+    -- dollar or a quote together with an allowed following character.
+    -- A lone dollar or quote is a separate, non-indenting token.
+    if c == '$' || c == '\'' then
+      let next := atByte s (j+1)
+      if next == '\'' || next == '\x00' || (if c == '$' then next == '{' else next == '$') then break
+      j := j + 1 + next.utf8Size
+    else j := j + c.utf8Size
+  if j == i then return { stop := i+1, token := some (.escape (slice s i (i+1))) }
   return { stop := j, token := some (.fragment (slice s i j)) }
 
 private def path (s : String) (i : Nat) (p : Pos) (first : Bool) : Except Diagnostic Step := do
@@ -170,8 +177,8 @@ private def normal (s : String) (i slash colon : Nat) (p : Pos) : Except Diagnos
   -- Preserve the token category so misplaced paths (e.g. attr selectors)
   -- can be diagnosed as syntax errors before feature checks.
   if c == '~' && d == '/' && (pathChar (atByte s (i+2)) || isHole s (i+2)) then
-    let step ← path s (i+1) { p with column := p.column+1 } true
-    return { step with token := some (.unsupportedPath "home-relative paths") }
+    let stop := skipWhile s (i+1) fun x => x == '/' || pathChar x
+    return ⟨stop, some (.homePath (slice s i stop)), .push .path⟩
   if c == '<' && pathChar d then
     let j := skipWhile s (i+1) fun x => pathChar x || x == '/'
     if atByte s j == '>' && atByte s (j-1) != '/' && !(slice s i j).contains "//" then

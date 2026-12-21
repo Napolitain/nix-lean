@@ -10,6 +10,7 @@ private structure Cursor where
   index : Nat := 0
   nesting : Nat := 0
   symbols : Symbols := initialSymbols
+  home : Option String := none
 
 private abbrev P := StateT Cursor (Except Diagnostic)
 
@@ -193,7 +194,7 @@ private def startsPattern : P Bool := do
 
 private def startsAtom : P Bool := do
   match ← current with
-  | .ident _ | .integer _ | .decimal _ | .uri _ | .pathStart _ | .searchPath _ | .unsupportedPath _
+  | .ident _ | .integer _ | .decimal _ | .uri _ | .pathStart _ | .searchPath _ | .homePath _
   | .symbol "(" | .symbol "[" | .symbol "{" | .symbol "rec"
   | .symbol "\"" | .symbol "''" => return true
   | .symbol "let" => return (← peek 1).kind == .symbol "{"
@@ -215,7 +216,25 @@ private def atom (sub selected : P Expr) : P Expr := do
   | .searchPath key =>
     let lookup := Expr.loc p (.app (.loc p (.var "__findFile")) (.loc p (.var "__nixPath")))
     return .loc p (.app lookup (.loc p (.str key)))
-  | .unsupportedPath feature => throw ⟨"unsupported", feature, p⟩
+  | .homePath s =>
+    -- Nix resolves HPATH while parsing, even in an unused expression.
+    -- Only the literal prefix expands. Interpolations remain ordinary thunks.
+    let some home := (← get).home
+      | throw ⟨"io", s!"the path '{s}' can not be resolved in pure mode", p⟩
+    unless home.startsWith "/" && !home.contains '\x00' do
+      throw ⟨"unsupported", "home-relative paths require an absolute HOME", p⟩
+    let initial := home ++ (s.drop 1).toString
+    if initial.utf8ByteSize > 16777216 then throw ⟨"resource", "home path exceeds 16 MiB", p⟩
+    if (← current) == .pathEnd then
+      if s.endsWith "/" then throw ⟨"syntax", "path has a trailing slash", p⟩
+      if s.contains "//" then throw ⟨"syntax", "unexpected repeated slash in home path", p⟩
+      advance
+      return .loc p (.homePath initial)
+    if s.contains "///" || (s.splitOn "//").length > 2 then
+      throw ⟨"syntax", "unexpected repeated slash before path interpolation", p⟩
+    -- Keep HPATH distinct from a normal literal. Its initial spelling
+    -- must survive until the interpolated result is normalized.
+    return .loc p (← parts sub .pathEnd #[.hole (.homePath initial)])
   | .pathStart s => return .loc p (← parts sub .pathEnd #[.text s false])
   | .symbol "(" =>
     let e ← sub
@@ -366,13 +385,13 @@ private def expression : Nat → P Expr
     | _ => pure ()
     operators sub (n+1) 0
 
-def parseTokensWith (tokens : Array Token) (symbols : Symbols) :
+def parseTokensWith (tokens : Array Token) (symbols : Symbols) (home : Option String := none) :
     Except Diagnostic (Expr × Symbols) := do
   let parser : P Expr := do
     let result ← expression 512
     if (← current) != .eof then expectError "end of input"
     return result
-  let (e, state) ← parser.run { tokens, symbols }
+  let (e, state) ← parser.run { tokens, symbols, home }
   return (e, state.symbols)
 
 def parseTokens (tokens : Array Token) : Except Diagnostic Expr := do
@@ -385,6 +404,13 @@ end Parser
 def parseWithSymbols (input source : String) (symbols : Parser.Symbols) :
     Except Diagnostic (Expr × Parser.Symbols) := do
   Parser.parseTokensWith (← Lexer.lex input source) symbols
+
+/-- An explicit absolute HOME permits the parser to resolve home-relative
+    literals. No ambient environment or filesystem is read by the parser. -/
+def parseWithHome (input source : String) (symbols : Parser.Symbols) (home : Option String) :
+    Except Diagnostic (Expr × Parser.Symbols) := do
+  if home.isNone then return ← parseWithSymbols input source symbols
+  Parser.parseTokensWith (← Lexer.lex input source) symbols home
 
 def parse (input : String) (source : String := "<expr>") : Except Diagnostic Expr := do
   Parser.parseTokens (← Lexer.lex input source)

@@ -18,7 +18,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --no-shared-ops          rebuild dispatch functions on each descent\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
-  "  --impure                 expose system, clock and process environment to expressions\n" ++
+  "  --impure                 expand ~/ using HOME, expose system, clock and environment\n" ++
   "  --nixpkgs-compat         select the labelled 2.18 profile and Nix dialect 6\n" ++
   "  --read-only              plan supported derivations without registration\n" ++
   "  --source-view            read back locally archived paths without registration\n" ++
@@ -95,7 +95,7 @@ private def flags (o : Options) : List String → Except String Options
       throw "describe requires the interpreter and emits JSON"
     if o.command == "graph" && (o.engine != "interpreter" || o.output == .raw) then
       throw "graph requires the interpreter and emits JSON"
-    if o.impure && (!executes || o.engine != "interpreter") then
+    if o.impure && (o.command == "compile" || o.engine != "interpreter") then
       throw "--impure requires the interpreter"
     if o.readOnly && (!executes || o.engine != "interpreter") then
       throw "--read-only requires the interpreter"

@@ -69,6 +69,56 @@ private def showDigits (c : Nat) (scaleExp : Int) (jsonMode : Bool := true) : St
   if i ≥ digits.length then return digits ++ zeros (i - digits.length) ++ (if jsonMode then ".0" else "")
   return (digits.take i).toString ++ "." ++ (digits.drop i).toString
 
+/-- Nix 2.35.6 serializes through nlohmann JSON (src/libexpr/value-to-json.cc).
+    Derive its Grisu2 scale without a table. Take the first power of ten
+    with k ≡ 4 mod 8 and 10^k ≥ 2^(-61-e), giving a product exponent
+    between -60 and -32 after rounding both factors to 64 bits. -/
+private def decimalPower (e : Int) : Int × Nat × Int :=
+  let (u, v) := scale 1 1 2 (-61 - e)
+  let least := if u > 1 then Int.ofNat (toString u).length
+    else 1 - Int.ofNat (toString v).length
+  let k := 4 + 8 * ((least + 3) / 8)
+  let (n, d) := scale 1 1 10 k
+  -- The reciprocal of 10^(-k) for negative k lies strictly between
+  -- consecutive powers of two.
+  let exp := Int.ofNat n.log2 - Int.ofNat d.log2 - (if k < 0 then 64 else 63)
+  let (a, b) := scale n d 2 (-exp)
+  (k, (a + b / 2) / b, exp)
+
+/-- The midpoint interval follows Loitsch, "Printing Floating-Point Numbers
+    Quickly and Accurately with Integers" (PLDI 2010), Grisu2.
+    Contract the rounded midpoint boundaries by one unit on each side.
+    Search this closed interval on increasingly fine decimal grids, using
+    exact integers throughout. The nearest point wins, with ties rounded up.
+    Grisu2 can need more digits than the shortest binary64 round trip. -/
+private def jsonDigits (exponent significand : Nat) : String := Id.run do
+  let shift := 63 - significand.log2
+  let gap := 2 ^ shift
+  let w := significand * gap
+  let e := Int.ofNat (max 1 exponent) - 1075 - Int.ofNat shift
+  let (k, power, exp) := decimalPower e
+  -- At a normal power of two above the smallest normal, the preceding
+  -- binade has half the spacing. Subnormals retain the full spacing.
+  let below := if exponent > 1 && significand == 2^52 then gap / 4 else gap / 2
+  let project := fun x : Nat => (x * power + 2^63) / 2^64
+  -- Convert a denominator of 2^h to 10^h by multiplying by 5^h.
+  let h := (-e - exp - 64).toNat
+  let factor := 5 ^ h
+  let lo := (project (w - below) + 1) * factor
+  let mid := project w * factor
+  let hi := (project (w + gap / 2) - 1) * factor
+  let base := -k - Int.ofNat h
+  let width := (toString hi).length
+  for digits in [1:width] do
+    let places := width - digits
+    let step := 10 ^ places
+    let first := (lo + step - 1) / step
+    let last := hi / step
+    if first ≤ last then
+      let nearest := (mid + step / 2) / step
+      return showDigits (max first (min last nearest)) (base + Int.ofNat places)
+  return showDigits mid base
+
 private def decimal (x : Float) (jsonMode : Bool) : String := Id.run do
   if !x.isFinite then
     if jsonMode then return "null"
@@ -79,25 +129,15 @@ private def decimal (x : Float) (jsonMode : Bool) : String := Id.run do
   if bits == 0 then return sign ++ (if jsonMode then "0.0" else "0")
   let exponent := bits / 2^52
   let significand := bits % 2^52 + if exponent == 0 then 0 else 2^52
+  if jsonMode then return sign ++ jsonDigits exponent significand
   let (n, d) := scale significand 1 2 (Int.ofNat (max 1 exponent) - 1075)
   let guess := Int.ofNat (toString n).length - Int.ofNat (toString d).length
   let (p, q) := scale n d 10 (-guess)
   let e := if p < q then guess - 1 else guess
-  if !jsonMode then
-    let (a, b) := scale n d 10 (5 - e)
-    return sign ++ showDigits (roundEven a b) (e - 5) false
-  for i in [:17] do
-    let k := e - Int.ofNat i
-    let (a, b) := scale n d 10 (-k)
-    let c := roundEven a b
-    for candidate in [c, c + 1, c - 1] do
-      let (u, v) := scale candidate 1 10 k
-      if binary64 u v == bits then return sign ++ showDigits candidate k
-  -- Binary64 always admits a 17-significant-digit round trip.
-  let (a, b) := scale n d 10 (16 - e)
-  return sign ++ showDigits (roundEven a b) (e - 16)
+  let (a, b) := scale n d 10 (5 - e)
+  return sign ++ showDigits (roundEven a b) (e - 5) false
 
-/-- Shortest round-tripping decimal, with Nix's JSON exponent thresholds. -/
+/-- Grisu2-compatible decimal with Nix's JSON exponent thresholds. -/
 def json (x : Float) : String := decimal x true
 
 /-- Human-readable printing and trace use six significant digits. -/

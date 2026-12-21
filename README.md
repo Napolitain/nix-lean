@@ -98,7 +98,8 @@ Store registration, flake resolution, builds and activation remain
 **Use a stable, trusted source tree.** Imports default to the source file's
 directory or the working directory for `--expr`. Set `--root DIR` to
 choose a different read root. `--impure` exposes the CLI's process
-environment including any secrets. For untrusted inputs use external
+environment including any secrets and enables [home-relative paths](docs/PARSER.md#home-relative-paths).
+For untrusted inputs use external
 process isolation. See the [host and trust contract](TRUSTED_COMPUTING_BASE.md).
 
 ## Reproduce the checks

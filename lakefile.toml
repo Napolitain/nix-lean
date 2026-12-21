@@ -35,3 +35,7 @@ leanOptions = { autoImplicit = false, relaxedAutoImplicit = false, warningAsErro
 [[lean_exe]]
 name = "retention"
 root = "Benchmarks.Retention"
+
+[[lean_exe]]
+name = "parse-view"
+root = "Tests.ParseView"

@@ -73,6 +73,9 @@ information-flow policy. Errors, traces and results can reveal input
 paths and data. By default host environment values are hidden. Passing
 `--impure` explicitly lets expressions read the CLI's process environment,
 which may contain secrets. It also exposes a timestamp and system name.
+[Home-relative paths](docs/PARSER.md#home-relative-paths) use the supplied
+absolute `HOME` without an ownership check or account database fallback.
+Expanding a path grants no additional read access.
 `--read-only` permits local source hashing, text and derivation planning
 and syntactic dependency checks. It adds no process isolation. `--source-view`
 allows a later read through an archive's logical name. This relies on

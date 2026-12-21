@@ -107,6 +107,44 @@ class ObservationTests(unittest.TestCase):
                 actual, _ = oracle.eval(expr)
                 self.assertEqual(actual, {"exit": 1, "error": expected})
 
+    def test_home_paths(self):
+        # The sandbox runner sets HOME to the public fixtures directory.
+        nix = Engine("nix", "nix", 5)
+        lean = Engine("interpreter", ROOT / ".lake/build/bin/nixlean", 5)
+        cases = [
+            'toString ~/file', 'toString ~/./a/../b', 'toString ~/a/..',
+            'builtins.typeOf ~/missing', 'builtins.isPath ~/file',
+            'toString (dirOf ~/lib/../text.txt)', 'baseNameOf ~/a/..',
+            'builtins.toPath ~/a/../b', 'builtins.toPath (toString ~/a/../b)',
+            'builtins.toPath { __toString = self: ~/a/../b; }',
+            '~/lib/../text.txt == ~/text.txt', 'toString (~/x/.. + "/z")',
+            'toString ~/${"dir"}/name', 'toString ~/a/${"../b"}',
+            'toString ~/foo${"bar"}', 'toString ~/${""}',
+            'builtins.readFile ~/lib/../text.txt', 'builtins.readFile ~/${"text"}.txt',
+            'builtins.pathExists ~/lib/../text.txt', 'import ~/lib {}',
+            'import ~/${"lib"} { n = 41; }', 'if true then 42 else ~/unused',
+            'let unused = ~/${throw "unused"}; in 42', '(x: 42) ~/file',
+        ]
+        for source in cases:
+            for impure in (False, True):
+                with self.subTest(source=source, impure=impure):
+                    expected, _ = nix.eval(source, impure=impure)
+                    observed, _ = lean.eval(source, impure=impure)
+                    if impure:
+                        self.assertIn("value", expected)
+                    else:
+                        self.assertEqual(expected, {"exit": 1, "error": "io"})
+                    self.assertEqual(normalized(observed), normalized(expected))
+        for source, kind in [
+            ('a.~/foo', "syntax"), ('~/', "syntax"), ('~/x/', "syntax"),
+            ('~//foo', "syntax"), ('toString ~/a//b', "syntax"),
+            ('toString ~/${throw "forced"}', "throw"), ('toString ~/${42}', "type"),
+        ]:
+            with self.subTest(source=source):
+                for engine in (nix, lean):
+                    actual, _ = engine.eval(source, impure=True)
+                    self.assertEqual(actual, {"exit": 1, "error": kind})
+
     def test_deterministic_generation(self):
         samples = list(generate(42, len(FAMILIES)))
         self.assertEqual(samples, list(generate(42, len(FAMILIES) + 2))[:-2])

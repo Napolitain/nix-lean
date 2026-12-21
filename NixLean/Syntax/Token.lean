@@ -16,7 +16,7 @@ inductive TokenKind where
   | escape (text : String)
   | pathStart (initial : String)
   | searchPath (key : String)
-  | unsupportedPath (feature : String)
+  | homePath (initial : String)
   | pathEnd
   | eof
   deriving Repr, BEq, Inhabited
@@ -29,7 +29,7 @@ def TokenKind.describe : TokenKind → String
   | .fragment _ | .escape _ => "a string fragment"
   | .pathStart _ => "a path"
   | .searchPath _ => "a search path"
-  | .unsupportedPath feature => feature
+  | .homePath _ => "a home-relative path"
   | .pathEnd => "the end of a path"
   | .eof => "end of input"
 

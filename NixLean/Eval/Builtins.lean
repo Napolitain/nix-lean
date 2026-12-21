@@ -56,9 +56,7 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
     let some host := (← get).config.host | return .string ""
     return .string ((← host.getEnv key).getD "")
   | "toPath", [a] =>
-    let s ← ops.coerce p false false (← ops.force p a)
-    unless s.text.startsWith "/" do failAt p "io" "expected an absolute path"
-    return .str { s with text := normalize "/" s.text }
+    toPathString ops p a
   | "tryEval", [a] => attempt ops p a
   | "throw", [a] | "abort", [a] =>
     let s ← ops.coerce p false true (← ops.force p a)
