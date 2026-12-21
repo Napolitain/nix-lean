@@ -73,8 +73,20 @@ information-flow policy. Errors, traces and results can reveal input
 paths and data. By default host environment values are hidden. Passing
 `--impure` explicitly lets expressions read the CLI's process environment,
 which may contain secrets. It also exposes a timestamp and system name.
-`--read-only` selects the syntax-only dependency rules for
-`appendContext`. It does not add process isolation.
+`--read-only` permits local source hashing, text and derivation planning
+and syntactic dependency checks. It adds no process isolation. `--source-view`
+allows a later read through an archive's logical name. This relies on
+the immutability of the unfiltered source for that entire invocation.
+A change between archiving and reading could invalidate the name.
+
+Raw file hashing and archive encoding also accept binary contents. For
+owner-execute bits and uninterpreted link targets the CLI trusts fixed
+[host metadata tools](docs/SOURCE-PATHS.md). It passes absolute paths
+without a shell. The tools must faithfully return one mode per argument
+in order and the exact target bytes for each link. A compromised tool or
+a concurrent writer could change computed store names. The embedded
+[fetchurl expression](vendor/nix/README.md) is a pinned Nix input treated
+as data by the evaluator. It does not fetch files during evaluation.
 
 For untrusted programs use an independently isolated process with
 sanitized environment, read-only inputs, disabled network access and
@@ -101,12 +113,22 @@ evidence. The Lean kernel does not depend on their success.
 
 ## Store and future cache
 
-The evaluator has no daemon, write, build or cryptographic data path.
-Strings bearing dependency metadata do not establish that a store
-object exists. A future adapter would require explicit contracts for
-the client library, daemon authorization and protocol, dependency
-closure, registration, content identity and established digest
-implementations. See [the store study](docs/STORE.md).
+The [SHA-256 dependency](vendor/lean4-hash/README.md) is written in Lean.
+[Kernel checks](NixLean/Proofs/Hash.lean) connect the chosen function to
+the dependency's specification. Interpreting that specification as the
+standard hash, and the correctness of store-name and addressing rules,
+remain assumptions for interoperability. The proof makes no claim about
+cryptographic strength. Other declared fixed-output digests are parsed
+as metadata. The evaluator does not fetch or verify their payloads.
+
+The [disposable store test](Tests/Graph.py) gives upstream Nix one fresh
+writable directory. It relies on OS isolation, Nix's local-store root
+mapping, SQLite records and the oracle's serialization. The test compares
+bytes and edges without building or contacting the running daemon. NixLean
+has no store client or registration path. A name alone cannot establish
+that an object exists. A future adapter would need explicit contracts
+for authorization, closure registration, content identity, protocol and
+read-back. See [the store study](docs/STORE.md).
 
 The [incremental prototype](docs/CACHE.md) assumes complete, current,
 materialized scalar inputs. Its type-indexed entries carry proofs of

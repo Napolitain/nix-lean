@@ -26,6 +26,12 @@ root = "Benchmarks.Incremental"
 name = "read-cache"
 root = "Benchmarks.ReadCache"
 
+[[lean_lib]]
+name = "Hash"
+srcDir = "vendor/lean4-hash"
+globs = ["Hash.Sha256.*"]
+leanOptions = { autoImplicit = false, relaxedAutoImplicit = false, warningAsError = true }
+
 [[lean_exe]]
 name = "retention"
 root = "Benchmarks.Retention"

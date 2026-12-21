@@ -9,7 +9,7 @@ runs independently of Nix, Lix, Snix and the Nix daemon.
 
 The **interpreter** implements lazy recursive bindings, lexical closures,
 attribute patterns, lists, sets, strings, paths, local imports and
-[92 fully or partially supported builtins](builtins.json). The **VM**
+[97 fully or partially supported builtins](builtins.json). The **VM**
 compiles a smaller scalar language to stack bytecode. It handles lexical
 slots, immediate lambda applications, acyclic binding groups, branches and
 errors. Unsupported VM input is rejected explicitly.
@@ -21,11 +21,17 @@ constant folding and branch pruning. More restricted proofs connect the
 to the VM. Full interpreter correctness and general agreement with Nix
 remain open.
 
-The [PoC report](REPORT.md) covers 1,727 comparisons against Nix and
-1,980 timing samples. On an Apple M4, evaluating nine GNU Hello metadata
-fields for x86_64-linux took a median **387 ms** with the interpreter
-and **104 ms** with upstream Nix. Both used the same direct package
-entry. These timings exclude derivation generation.
+The interpreter can compute a **read-only GNU Hello derivation graph**
+from the standard pinned nixpkgs entry. [Three package targets](docs/GRAPH.md)
+matched the upstream oracle on 1,398 derivation observations and 4,265,310
+literal bytes, including direct references and output paths. NixLean writes
+nothing to a store. These are compatibility tests. The
+[graph proof](docs/GRAPH-PROOF.md) establishes reachability for the supplied
+plans and leaves the correctness of their contents open.
+
+The [original PoC report](REPORT.md) covers 1,727 comparisons and 1,980
+timing samples. See the [subsequent measurements](BENCHMARKS.md) and
+[Linux hardware counters](docs/LINUX-PERF.md) for costs by release.
 
 ## Try it
 
@@ -67,10 +73,23 @@ nixlean eval --json --root "$NIXLEAN_NIXPKGS" -I "nixpkgs=$NIXLEAN_NIXPKGS" \
 
 The expected output is `[1,2,3,4,5]`. The [larger experiments](BENCHMARKS.md)
 also force a NixOS module's complete user and group ID tables and nine
-GNU Hello metadata fields through a direct package entry. The normal
-nixpkgs entry checks `builtins.nixVersion`. Strict derivation generation,
-store registration, flake resolution, builds and activation are
-[still unsupported](docs/STORE.md).
+GNU Hello metadata fields through a direct package entry. To request
+a full derivation name through the standard entry, use the explicit
+[compatibility and read-only profiles](docs/PROFILES.md).
+
+```sh
+nixlean eval --nixpkgs-compat --impure --read-only --raw \
+  --max-cells 5000000 --fuel 9000000 --max-depth 2048 \
+  --root "$NIXLEAN_NIXPKGS" -I "nixpkgs=$NIXLEAN_NIXPKGS" \
+  --expr '(import <nixpkgs> { system = "x86_64-linux"; config = {}; overlays = []; }).hello.drvPath'
+```
+
+The pinned result is `/nix/store/224sbami7hh556i3wf4rli2y8jk7ws29-hello-2.12.3.drv`.
+Use [`describe --paths`](docs/DESCRIPTION.md) on strict derivation inputs
+and [`graph`](docs/GRAPH.md) on a derivation set to see how a name was
+computed. The compatibility flag advertises a distinct NixLean version.
+Store registration, flake resolution, builds and activation remain
+[outside the executable](docs/STORE.md).
 
 **Use a stable, trusted source tree.** Imports default to the source file's
 directory or the working directory for `--expr`. Set `--root DIR` to
@@ -87,6 +106,13 @@ bash scripts/check.sh
 python3 scripts/test_differential.py -v
 python3 Tests/Contexts.py
 python3 Tests/Sharing.py
+python3 Tests/Profiles.py
+python3 Tests/Description.py
+python3 Tests/Source.py
+python3 Tests/SourceView.py
+python3 Tests/Warnings.py
+python3 Tests/Toml.py --generated --nixpkgs "$NIXLEAN_NIXPKGS"
+python3 Tests/Graph.py --nixpkgs "$NIXLEAN_NIXPKGS"
 python3 scripts/differential.py --vm --passes --extended --regressions --primitives \
   --nixpkgs "$NIXLEAN_NIXPKGS" --fuzz 96 --seed 42 --timeout 20
 ```

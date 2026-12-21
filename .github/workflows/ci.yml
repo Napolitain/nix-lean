@@ -61,6 +61,17 @@ jobs:
         run: nix develop --command python3 Tests/Contexts.py
       - name: Compare sharing, failed assertions, traces and comparator order
         run: nix develop --command python3 Tests/Sharing.py
+      - name: Check read-only evaluation against the pinned Nix and nixpkgs
+        run: |
+          nix develop --command bash -euc '
+            python3 Tests/Warnings.py
+            python3 Tests/Profiles.py
+            python3 Tests/Description.py
+            python3 Tests/Source.py
+            python3 Tests/SourceView.py
+            python3 Tests/Toml.py --generated --nixpkgs "$NIXLEAN_NIXPKGS"
+            python3 Tests/Graph.py --nixpkgs "$NIXLEAN_NIXPKGS"
+          '
       - name: Compare both engines with the pinned Nix oracle
         run: |
           nix develop --command bash -c '

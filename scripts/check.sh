@@ -9,9 +9,10 @@ python3 scripts/audit.py
 python3 scripts/builtin_matrix.py --check
 python3 scripts/test_cli.py -v
 python3 Tests/Fields.py
+python3 Tests/Profiles.py --smoke
 .lake/build/bin/retention 'builtins.mapAttrs (n: v: v) { x = 1; }' >/dev/null
 python3 scripts/bench_test.py -v
-for suite in Tests/Parser.lean Tests/Compiler.lean Tests/Cache.lean Tests/ReadCache.lean Tests/Runtime.lean Tests/Encoding.lean Tests/Regex.lean Tests/Sort.lean; do
+for suite in Tests/Parser.lean Tests/Compiler.lean Tests/Cache.lean Tests/ReadCache.lean Tests/Runtime.lean Tests/Encoding.lean Tests/Description.lean Tests/Source.lean Tests/Regex.lean Tests/Sort.lean; do
   lake env lean -DwarningAsError=true --run "$suite"
 done
 .lake/build/bin/checkpoint 5

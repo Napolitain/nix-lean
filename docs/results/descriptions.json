@@ -1,0 +1,27 @@
+{
+  "metadata": {
+    "nix": "nix (Nix) 2.35.6",
+    "sandbox": "darwin",
+    "mode": "all",
+    "nixlean_sha256": "f5c86b50ac1c684a54a62a8fb3089004cde448b37d17547e9db431fd2274db4e"
+  },
+  "checks": {
+    "descriptions": 177,
+    "plans": 177,
+    "strict_values": 177,
+    "errors": 95,
+    "fixed_descriptions": 100,
+    "declared_sha256": 43,
+    "declared_sha512": 19,
+    "declared_sha1": 19,
+    "declared_md5": 19,
+    "source_descriptions": 11,
+    "unsupported": 11,
+    "strict_contexts": 1,
+    "captured_contexts": 11,
+    "unknown_producers": 9,
+    "strict_observations": 6,
+    "invalid_fixed_reference": 1
+  },
+  "failures": {}
+}

@@ -69,6 +69,7 @@ def pathPart (ops : Ops) (p : Pos) (base : Bool) (a : Addr) : EvalM Value := do
   let parts := s.text.splitOn "/"
   let dir := if parts.length < 2 then "." else String.intercalate "/" parts.dropLast
   let dir := if dir.isEmpty then "/" else dir
+  if v.isCorePath then return .corePath dir
   if let .path _ := v then return .path dir
   return .str { s with text := dir }
 

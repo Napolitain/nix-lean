@@ -20,7 +20,7 @@ def equal (ops : Ops) (p : Pos) (x y : Value) : EvalM Bool := do
   | .float a, .float b => return a == b
   | .int a, .float b | .float b, .int a => return a.toFloat == b
   | .str a, .str b => return a.text == b.text
-  | .path a, .path b => return a == b
+  | .path a, .path b | .corePath a, .corePath b => return a == b
   | .bool a, .bool b => return a == b
   | .null, .null => return true
   | .list xs, .list ys =>
@@ -47,7 +47,8 @@ def less (ops : Ops) (p : Pos) (x y : Value) : EvalM Bool := do
   | .int a, .float b => return a.toFloat < b
   | .float a, .int b => return a < b.toFloat
   | .str a, .str b => return a.text < b.text
-  | .path a, .path b => return a < b
+  | .path a, .path b | .corePath a, .corePath b
+  | .path a, .corePath b | .corePath a, .path b => return a < b
   | .list xs, .list ys =>
     for a in xs, b in ys do
       unless ← nestedEqual ops p a b do
@@ -83,10 +84,12 @@ def arithmetic (p : Pos) (op : BinOp) (x y : Value) : EvalM Value := do
 private def add (ops : Ops) (p : Pos) (env : Env) (x : Value) (rhs : Expr) : EvalM Value := do
   match x with
   | .int _ | .float _ => arithmetic p .add x (← ops.eval env rhs)
-  | .path a =>
+  | .path a | .corePath a =>
     let b ← ops.coerce p false false (← ops.eval env rhs)
     unless b.context.isEmpty do failAt p "type" "cannot add a contextual string to a path"
     checkBytes p (a.utf8ByteSize + b.text.utf8ByteSize)
+    -- Nix concatenates path spellings in the host namespace, even if
+    -- dirOf preserved an embedded directory on its own.
     return .path (normalize env.dir (a ++ b.text))
   | _ =>
     let a ← ops.coerce p false true x

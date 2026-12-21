@@ -57,8 +57,29 @@ private def addHost (image : GlobalsImage) (host : HostInputs) : GlobalsImage :=
   let frame := (image.frame.insert "__currentTime" t).insert "__currentSystem" s
   return ⟨Heap.write heap 0 (.evaluated (.ok (.attrs ns))), frame, ns⟩
 
+private def overrideConstant (image : GlobalsImage) (name : String) (value : Value) : GlobalsImage :=
+  match image.fields.get? name with
+  | none => image
+  | some addr => { image with heap := Heap.write image.heap addr (.evaluated (.ok value)) }
+
+/-- A labelled compatibility profile, separate from the release identifier.
+    2.18 is the minimum tested by the pinned nixpkgs entry. -/
+def nixpkgsVersion := "2.18-compat-nixlean-0.1.0"
+
 def profileGlobals (config : Config) : GlobalsImage :=
   let image := globalsFor config.cacheGlobals
+  let image := if config.nixpkgsCompat then
+      let image := overrideConstant image "nixVersion" (.string nixpkgsVersion)
+      -- This selects the pinned language dialect. Primitive availability
+      -- is checked independently of the language revision.
+      overrideConstant image "langVersion" (.int 6)
+    else image
+  let image := if config.readOnly then
+      let image := overrideConstant image "derivationStrict" (.prim "derivationStrict" 1 [])
+      let image := overrideConstant image "toFile" (.prim "toFile" 2 [])
+      let image := overrideConstant image "path" (.prim "path" 1 [])
+      overrideConstant image "filterSource" (.prim "filterSource" 2 [])
+    else image
   match config.host with
   | none => image
   | some host => addHost image host

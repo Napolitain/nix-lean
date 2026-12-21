@@ -1,6 +1,8 @@
 import NixLean.Syntax.Symbols
 import NixLean.Runtime.Heap
 import NixLean.Runtime.StringContext
+import NixLean.Source.Archive
+import NixLean.Store.Graph
 import NixLean.Runtime.Numbers
 
 namespace NixLean.Runtime
@@ -31,6 +33,7 @@ inductive Value where
   | null
   | str (s : NixString)
   | path (p : String)
+  | corePath (p : String)
   | list (items : Array Addr)
   | attrs (fields : Attrs) (positions : Positions := {}) (identity : Nat := 0)
   | closure (param : Param Expr) (body : Expr) (env : Env) (site : Pos := {}) (label : Option String := none)
@@ -45,10 +48,14 @@ def Value.kind : Value → String
   | .bool _ => "bool"
   | .null => "null"
   | .str _ => "string"
-  | .path _ => "path"
+  | .path _ | .corePath _ => "path"
   | .list _ => "list"
   | .attrs .. => "set"
   | .closure .. | .prim .. => "lambda"
+
+def Value.isCorePath : Value → Bool
+  | .corePath _ => true
+  | _ => false
 
 def Value.callable : Value → Bool
   | .closure .. | .prim .. => true
@@ -85,6 +92,8 @@ structure Stats where
 structure Files where
   resolve : String → Bool → IO (Except String (Option String))
   read : String → IO (Except String String)
+  readBytes : String → IO (Except String ByteArray) := fun _ => pure (.error "binary reads disabled")
+  sourceReader : Source.Reader := .direct fun _ _ => pure (.error "source metadata disabled")
   fileType : String → IO (Except String (Option String)) := fun _ => pure (.error "metadata disabled")
   readDir : String → IO (Except String (Array (String × String))) :=
     fun _ => pure (.error "directory reads disabled")
@@ -104,8 +113,13 @@ structure Config where
   host : Option HostInputs := none
   maxSteps : Nat := 2000000
   maxCells : Nat := 1000000
+  maxNarBytes : Nat := Source.maxBytes
+  maxDerivationBytes : Nat := 2097152
   cacheGlobals : Bool := true
   readOnly : Bool := false
+  captureGraph : Bool := false
+  sourceView : Bool := false
+  nixpkgsCompat : Bool := false
   compactFields : Bool := true
   linearFields : Bool := true
   symbols : Parser.Symbols := Parser.initialSymbols
@@ -125,7 +139,13 @@ structure Machine where
   -- Each such slot points to an ordinary value address.
   redirects : Std.HashMap Addr Addr := {}
   fieldNames : FieldNames := {}
+  sourceNames : Std.HashMap String String := {}
+  sourceRoots : Std.HashMap String String := {}
   imported : Std.HashMap String Addr := {}
+  -- Only derivations computed in this evaluation can supply producer digests.
+  derivationHashes : Std.TreeMap String (String × Bool) := {}
+  plans : Store.Graph := {}
+  planBytes : Nat := 0
   -- Printing observes the identity of a bindings table even after copying
   -- a Value. Reserve 0 for globals and 1 for the shared empty table.
   nextAttrs : Nat := 2

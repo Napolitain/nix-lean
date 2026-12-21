@@ -25,6 +25,8 @@
               ./lake-manifest.json
               ./lakefile.toml
               ./NixLean
+              ./vendor/lean4-hash
+              ./vendor/nix
               ./NixLean.lean
               ./Main.lean
               ./Benchmarks/Checkpoint.lean
@@ -49,6 +51,10 @@
               pkgs.lean4
               pkgs.python3
             ];
+            postPatch = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+              substituteInPlace NixLean/CLI/Files.lean \
+                --replace-fail '["/run/current-system/sw/bin", "/usr/bin", "/bin"]' '["${pkgs.coreutils}/bin"]'
+            '';
             buildPhase = ''
               runHook preBuild
               export HOME="$TMPDIR/home"
@@ -66,6 +72,9 @@
             installPhase = ''
               runHook preInstall
               install -Dm755 .lake/build/bin/nixlean "$out/bin/nixlean"
+              install -Dm644 vendor/nix/COPYING "$out/share/licenses/nixlean/nix/COPYING"
+              install -Dm644 vendor/nix/fetchurl.nix "$out/share/nixlean/corepkgs/fetchurl.nix"
+              install -Dm644 vendor/lean4-hash/LICENSE "$out/share/licenses/nixlean/lean4-hash/LICENSE"
               runHook postInstall
             '';
             meta.mainProgram = "nixlean";

@@ -3,8 +3,12 @@ import NixLean.Eval.Files
 import NixLean.Eval.Intersection
 import NixLean.Eval.Builtins.Context
 import NixLean.Eval.Builtins.Json
+import NixLean.Eval.Builtins.Toml
 import NixLean.Eval.Builtins.Regex
 import NixLean.Eval.Builtins.Derivation
+import NixLean.Eval.Builtins.ReadOnly
+import NixLean.Eval.Builtins.Source
+import NixLean.Eval.Builtins.Hash
 import NixLean.Eval.Builtins.Versions
 
 namespace NixLean.Runtime
@@ -38,6 +42,13 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "bitOr", [a,b] => bitwise ops p .or a b
   | "bitXor", [a,b] => bitwise ops p .xor a b
   | "derivation", [a] => derivation ops p a
+  | "path", [a] => sourceBuiltin ops p a
+  | "filterSource", [a,b] => filterSource ops p a b
+  | "toFile", [a,b] => textObject ops p a b
+  | "placeholder", [a] => placeholder ops p a
+  | "hashString", [a,b] => hashInput ops p false a b
+  | "hashFile", [a,b] => hashInput ops p true a b
+  | "derivationStrict", [a] => derivationStrict ops p a
   | "genericClosure", [a] => genericClosure ops p a
   | "zipAttrsWith", [a,b] => zipAttrsWith ops p a b
   | "getEnv", [a] =>
@@ -52,6 +63,10 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "throw", [a] | "abort", [a] =>
     let s ← ops.coerce p false true (← ops.force p a)
     failAt p name s.text
+  | "warn", [a,b] =>
+    let message ← asStr p (← ops.force p a)
+    IO.eprintln ("evaluation warning: " ++ message.text)
+    ops.force p b
   | "trace", [a,b] =>
     traceValue ops p a (← ops.force p a)
     ops.force p b
@@ -122,6 +137,7 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "lessThan", [a,b] => return .bool (← ops.less p (← ops.force p a) (← ops.force p b))
   | "match", [a,b] => regexMatch ops p a b
   | "split", [a,b] => regexSplit ops p a b
+  | "fromTOML", [a] => TomlInput.fromTOML p (← asName p (← ops.force p a))
   | "fromJSON", [a] => JsonInput.fromJSON p (← asName p (← ops.force p a))
   | "stringLength", [a] => stringLen ops p a
   | "substring", [a,b,c] => substring ops p a b c

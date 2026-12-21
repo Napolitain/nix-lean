@@ -1,14 +1,38 @@
 import NixLean.Runtime.Pieces
+import NixLean.Runtime.SourceView
 import NixLean.Eval.Force
 import NixLean.Runtime.JsonOutput
 
 namespace NixLean.Runtime
 
+/-- A read-only observation under the same stable-filesystem contract as
+    imports. Never invent or register a path if a source cannot be encoded. -/
+private def sourceString (p : Pos) (path : String) (core : Bool) : EvalM NixString := do
+  unless (← get).config.readOnly do
+    failAt p "unsupported" "coercing a path here requires a Nix store copy"
+  let key := CorePackage.cacheKey core path
+  if let some name := (← get).sourceNames[key]? then return ⟨name, [.path name]⟩
+  let base := (← get).config.files
+  let source := (if core then CorePackage.files base else base).sourceReader
+  let origin ← projectSource p (normalize "/" path) [] core false
+  match ← Source.compute source origin.physical (← get).config.maxNarBytes with
+  | .ok name =>
+    modify fun s => { s with
+      sourceNames := s.sourceNames.insert key name
+      sourceRoots := if s.config.sourceView && !core then s.sourceRoots.insert name origin.physical
+                     else s.sourceRoots }
+    return ⟨name, [.path name]⟩
+  | .error msg =>
+    let category := if msg.contains "exceeds" then "resource"
+      else if msg.contains "unsupported" || msg.contains "metadata" then "unsupported"
+      else "io"
+    failAt p category msg
+
 def coerce (ops : Ops) (p : Pos) (more copyToStore : Bool) (v : Value) : EvalM NixString := do
   match v with
   | .str s => return s
-  | .path path =>
-    if copyToStore then failAt p "unsupported" "coercing a path here requires a Nix store copy"
+  | .path path | .corePath path =>
+    if copyToStore then return ← sourceString p path v.isCorePath
     return .plain path
   | .attrs m _ _ =>
     if let some a := m.get? "__toString" then
@@ -39,7 +63,7 @@ private def quote (json : Bool) (s : String) : String :=
   let encoded := Json.quote s
   if json then encoded else encoded.replace "${" "\\${"
 
-private def fieldName (k : String) : String :=
+private def quoteField (k : String) : String :=
   let valid := match k.toList with
     | [] => false
     | c :: tail => (c.isAlpha || c == '_') &&
@@ -77,8 +101,11 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
   | .bool b => return .plain (toString b)
   | .null => return .plain "null"
   | .str s => return { s with text := quote json s.text }
-  | .path s =>
-    if fmt == .toJSON then failAt p "unsupported" "builtins.toJSON on a path needs a store copy"
+  | .path s | .corePath s =>
+    if fmt == .toJSON then
+      let value ← sourceString p s v.isCorePath
+      return { value with text := quote true value.text }
+    if v.isCorePath && !json then return .plain ("<nix" ++ s ++ ">")
     return .plain (if json then quote true s else s)
   | .list items =>
     if !json then
@@ -104,7 +131,7 @@ def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value
     for (key, a) in m.toList do
       let part ← renderField ops p fmt parents a
       let text := if json then quote true key ++ ":" ++ part.text
-        else fieldName key ++ " = " ++ part.text ++ ";"
+        else quoteField key ++ " = " ++ part.text ++ ";"
       parts ← parts.push p { part with text }
     let content := parts.finish
     return { content with text := if json then "{" ++ content.text ++ "}"

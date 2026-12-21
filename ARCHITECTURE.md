@@ -149,6 +149,19 @@ imports carry caller bindings and bypass that map. The tree must remain
 stable. The [trust contract](TRUSTED_COMPUTING_BASE.md) describes the
 limits of these checks.
 
+The [source archive encoder](NixLean/Source/Archive.lean) consumes a
+bounded reader. It can defer owner-execute checks until a batch of regular
+files is available. The [projected source view](NixLean/Runtime/SourceView.lean)
+separates logical source positions from physical reads of a previously
+archived tree. The opt-in mode refuses to follow symlinks inside projections.
+
+[Strict derivation planning](NixLean/Store/Plan.lean) receives a digest
+implementation and previously observed producer digests. Source and
+derivation names are consequences of serialized inputs. No build or
+registration callback exists. The normal evaluator keeps producer hashes.
+Only `graph` retains unmasked bytes and computes a bounded
+[reachable subgraph](docs/GRAPH-PROOF.md). See the [scope of comparison](docs/GRAPH.md).
+
 The [scalar reuse experiment](docs/CACHE.md) is a separate, proved API.
 A new CLI invocation always starts with fresh user state. The
 [store integration study](docs/STORE.md) covers the next boundary.

@@ -93,9 +93,16 @@ an equality comparison before an error in a later field.
   be context-free. The [read-only profile](docs/CONTEXTS.md) checks key
   syntax without claiming that objects exist.
 * Paths normalize components relative to their defining source.
-  Coercion can require a store copy. Such an operation is explicitly
-  unsupported. Filesystem observations are conditional on the
-  [host provider contract](TRUSTED_COMPUTING_BASE.md).
+  A coercion requiring a store copy fails by default. In the explicit
+  [read-only profile](docs/SOURCE-PATHS.md), successful encoding yields
+  the computed path and its opaque dependency. Projection back to a
+  stable local source requires `--source-view`. The
+  [host provider contract](TRUSTED_COMPUTING_BASE.md) applies throughout.
+* A lazy derivation shares a strict computation between output sets.
+  Demanding a path under `--read-only` collects direct dependencies and
+  resolves producer hashes within the evaluation. Unsupported addressing
+  modes and unknown producer digests fail explicitly. A computed name
+  makes no claim of store membership. See the [description semantics](docs/DESCRIPTION.md).
 
 ### Control and errors
 

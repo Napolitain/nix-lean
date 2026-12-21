@@ -7,7 +7,7 @@ registrations. `__curPos` is a lexical name outside the builtin attribute set.
 
 | Population | Implemented | Limited | Unavailable |
 | --- | ---: | ---: | ---: |
-| Pure inventory | 62 | 30 | 24 |
+| Pure inventory | 63 | 34 | 19 |
 | [Initial priorities](../PROJECT.md#phase-e--builtins) | 29 | 7 | 0 |
 
 An **implemented** operation has working behavior and checked examples in
@@ -19,6 +19,13 @@ in the namespace. Forcing one produces exit 2 with a located
 These classifications describe the reference interpreter. They provide
 empirical evidence only. They do not establish full compatibility or
 extend the subset accepted by the bytecode compiler.
+
+The classifications describe default availability. Additional modes can
+enable entries otherwise reserved for compatibility, including
+`derivationStrict`, `toFile`, `path` and `filterSource` in read-only
+evaluation and the two dialect labels in the [nixpkgs profile](PROFILES.md).
+The [TOML reader](TOML.md), SHA-256 operations, placeholders and
+ordered warning observations are also tested independently.
 
 The matrix covers the default namespace. The interpreter's `--impure` flag
 adds `currentTime` and `currentSystem`, exposed as `__currentTime` and
@@ -60,11 +67,10 @@ without querying a store. These tests make no claim that the objects exist.
 
 The priority operations with narrower scope are `import`, `readFile`,
 `pathExists`, `trace`, `toString`, `toJSON` and `fromJSON`. Local reads
-stay within the configured root. String coercions that require store
-copies remain unavailable. For example, plain JSON values work while
-`builtins.toJSON ./text.txt` requires a store operation. The
-`derivation` constructor exposes lazy metadata only. Forcing `drvPath`
-or `outPath` requires unavailable store support. The
+stay within the configured root. Coercions such as `builtins.toJSON ./text.txt`
+require explicit [source encoding](SOURCE-PATHS.md). The `derivation`
+constructor exposes lazy metadata by default. Forcing `drvPath` or
+`outPath` requires [read-only planning](DESCRIPTION.md). The
 [CLI tests](../scripts/test_cli.py) cover file-backed source positions
 in addition to the matrix's expression-level `unsafeGetAttrPos` cases.
 
@@ -88,7 +94,7 @@ dependency. Use `--binary PATH` to select another NixLean executable.
 * The checker observes `builtins.attrNames builtins`, checks both names for
   every registered value or function and checks the types of partial
   applications up to the declared arity.
-* It executes 215 distinct linked examples. For each of the 92 available
+* It executes 224 distinct linked examples. For each of the 97 available
   entries it also swaps the first example's selected reference between
   its namespace and lexical spelling. A trace marker must appear when the
   replacement is forced. The original observation and ordered traces must

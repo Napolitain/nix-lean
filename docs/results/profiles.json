@@ -1,0 +1,70 @@
+{
+  "mode": "full",
+  "nix": "nix (Nix) 2.35.6",
+  "nixlean_sha256": "f5c86b50ac1c684a54a62a8fb3089004cde448b37d17547e9db431fd2274db4e",
+  "nixpkgs": {
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575",
+    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A="
+  },
+  "checks": {
+    "policy": 52,
+    "hash": 20,
+    "placeholder": 7,
+    "toFile": 13,
+    "embedded": 17,
+    "language": 2,
+    "hello": 6,
+    "derivation": 6
+  },
+  "failures": [],
+  "oracleHello": {
+    "aarch64-linux": {
+      "drv": "/nix/store/ag2db9fk12s5920v791m5dk8bkh2f4p8-hello-2.12.3.drv",
+      "drvContext": {
+        "/nix/store/ag2db9fk12s5920v791m5dk8bkh2f4p8-hello-2.12.3.drv": {
+          "allOutputs": true
+        }
+      },
+      "output": "/nix/store/b318wvblm7d6g1w0srl85di4jx9w2an3-hello-2.12.3",
+      "outputContext": {
+        "/nix/store/ag2db9fk12s5920v791m5dk8bkh2f4p8-hello-2.12.3.drv": {
+          "outputs": [
+            "out"
+          ]
+        }
+      }
+    },
+    "x86_64-linux": {
+      "drv": "/nix/store/224sbami7hh556i3wf4rli2y8jk7ws29-hello-2.12.3.drv",
+      "drvContext": {
+        "/nix/store/224sbami7hh556i3wf4rli2y8jk7ws29-hello-2.12.3.drv": {
+          "allOutputs": true
+        }
+      },
+      "output": "/nix/store/s8pga4pj15p7yhx2ksgcy12rif9xqbrc-hello-2.12.3",
+      "outputContext": {
+        "/nix/store/224sbami7hh556i3wf4rli2y8jk7ws29-hello-2.12.3.drv": {
+          "outputs": [
+            "out"
+          ]
+        }
+      }
+    },
+    "aarch64-darwin": {
+      "drv": "/nix/store/y6g87dbx0w3k1jjkljfrvj63vmlvh73z-hello-2.12.3.drv",
+      "drvContext": {
+        "/nix/store/y6g87dbx0w3k1jjkljfrvj63vmlvh73z-hello-2.12.3.drv": {
+          "allOutputs": true
+        }
+      },
+      "output": "/nix/store/lr49dm9w8x7yxsagx9jgb0slp69dbik1-hello-2.12.3",
+      "outputContext": {
+        "/nix/store/y6g87dbx0w3k1jjkljfrvj63vmlvh73z-hello-2.12.3.drv": {
+          "outputs": [
+            "out"
+          ]
+        }
+      }
+    }
+  }
+}

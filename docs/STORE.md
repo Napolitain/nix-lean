@@ -6,7 +6,16 @@ the pinned tools, build this project and execute independent tests. None of
 the expressions evaluated by NixLean request a build, register a
 derivation, write to the system profile or activate a configuration.
 
-## Where the current evaluator stops
+## Read-only planning
+
+The opt-in [nixpkgs profile](PROFILES.md) and [strict planning](DESCRIPTION.md)
+support ordinary input-addressed derivations and selected fixed-output
+modes. The [source provider](SOURCE-PATHS.md) computes local NARs.
+The [graph comparison](GRAPH.md) measured the complete derivation graph
+of GNU Hello on three pinned targets against a disposable Nix oracle.
+NixLean never receives write access to that store.
+
+## Default profile boundaries
 
 ```sh
 nix develop
@@ -19,7 +28,7 @@ root="$NIXLEAN_NIXPKGS"
 
 The standard package entry checks evaluator capabilities in
 [lib/minfeatures.nix](https://github.com/NixOS/nixpkgs/blob/1e69be93f90631933f1b6cb823bc985c152d2575/lib/minfeatures.nix).
-NixLean stops at `builtins.nixVersion`. The pinned **oracle** version
+Without `--nixpkgs-compat`, evaluation stops at `builtins.nixVersion`. The pinned **oracle** version
 identifies the intended compatibility target. Advertising it as NixLean's
 own version would mislead consumers about available features.
 
@@ -36,8 +45,8 @@ expr='let pkgs = import <nixpkgs/pkgs/top-level/impure.nix> {
 "$bin" eval --impure --json --root "$root" -I "nixpkgs=$root" --expr "$expr"drvPath
 ```
 
-The first evaluation returns `"hello"`. The second reports unsupported
-`builtins.derivationStrict`. The [Lean constructor](../NixLean/Eval/Builtins/Derivation.lean)
+The first evaluation returns `"hello"`. The second requires the
+`--read-only` profile to enable `builtins.derivationStrict`. The [Lean constructor](../NixLean/Eval/Builtins/Derivation.lean)
 models the lazy wrapper in [Nix's derivation.nix](https://github.com/NixOS/nix/blob/2.35.6/src/libexpr/primops/derivation.nix).
 All output sets share a delayed strict operation. Fields such as the
 package name, output names and ordinary metadata can be observed without
@@ -51,10 +60,10 @@ The repository contains no user configuration flake.
 ## What must be preserved
 
 * The pinned [derivation primitive](https://github.com/NixOS/nix/blob/2.35.6/src/libexpr/primops.cc)
-  evaluates the inputs to the builder. A future implementation must handle
+  evaluates the inputs to the builder. Compatibility requires preserving
   the required fields, arguments, environment, structured attributes,
   outputs, null handling, paths, context-bearing values and failure order.
-  Start by rejecting every unsupported mode explicitly.
+  The supported subset rejects unmodeled addressing modes explicitly.
 * A string's context can introduce source paths, particular outputs of
   other derivations or a dependency on an entire derivation. The
   [context tests](CONTEXTS.md) check representations and transformations.
@@ -100,7 +109,7 @@ obligations. Prefer the pinned store library if it supplies the operations
 needed. The [existing daemon](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-daemon.html)
 retains its own policy.
 
-## Proposed validation order
+## Validation order
 
 1. Compare pure derivation descriptions under identical inputs, including
    negative cases, dependency contexts and output names.
@@ -115,5 +124,8 @@ retains its own policy.
    operations. The running evaluator, sandbox, caches, GC and activation
    remain under Nix control.
 
-These steps describe future work. This repository implements no adapter
-that could silently transition from evaluation to registration.
+The first two steps have evidence for a restricted subset, including
+the public [test report](results/graph.json). Only upstream Nix registers
+objects in these tests. The last two steps require a separate adapter
+and authorization to use its target. A read-only evaluation cannot
+transition to registration.

@@ -5,3 +5,12 @@
 {"id": "matrix.context-opaque", "readOnly": true, "expr": "let s = builtins.appendContext \"value\" { \"/nix/store/00000000000000000000000000000000-fixture.drv\".path = true; }; in builtins.getContext (builtins.unsafeDiscardOutputDependency (builtins.addDrvOutputDependencies s))", "expect": {"exit": 0, "value": {"/nix/store/00000000000000000000000000000000-fixture.drv": {"path": true}}}}
 {"id": "matrix.context-remove", "readOnly": true, "expr": "let s = builtins.appendContext \"value\" { \"/nix/store/00000000000000000000000000000000-fixture.drv\".path = true; }; in builtins.getContext (builtins.unsafeDiscardStringContext s)", "expect": {"exit": 0, "value": {}}}
 {"id": "matrix.context-invalid", "expr": "builtins.addDrvOutputDependencies \"x\"", "expect": {"exit": 1, "error": "context"}}
+{"id": "matrix.hash-file", "expr": "builtins.hashFile \"sha256\" ./text.txt", "expect": {"exit": 0, "value": "6468b0e371e4e6dfa2134c8685a4c781b0ab6abb43685671fd637e7a98652df0"}, "impure": true}
+{"id": "matrix.hash-string", "expr": "builtins.hashString \"sha256\" \"abc\"", "expect": {"exit": 0, "value": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}}
+{"id": "matrix.hash-clean", "expr": "builtins.hasContext (builtins.hashString \"sha256\" (builtins.appendContext \"abc\" { \"/nix/store/00000000000000000000000000000000-fixture\".path = true; }))", "expect": {"exit": 0, "value": false}, "readOnly": true}
+{"id": "matrix.placeholder", "expr": "builtins.placeholder \"out\"", "expect": {"exit": 0, "value": "/1rz4g4znpzjwh1xymhjpm42vipw92pr73vdgl6xs1hycac8kf2n9"}}
+{"id": "matrix.placeholder-empty", "expr": "builtins.placeholder \"\"", "expect": {"exit": 0, "value": "/171rf4jhx57xqz3p7swniwkig249cif71pa08p80mgaf0mqz5bmr"}}
+{"id": "matrix.toml", "expr": "builtins.fromTOML \"answer = 42\"", "expect": {"exit": 0, "value": {"answer": 42}}}
+{"id": "matrix.toml-table", "expr": "builtins.fromTOML \"[item]\\nxs = [ true, false ]\"", "expect": {"exit": 0, "value": {"item": {"xs": [true, false]}}}}
+{"id": "matrix.warn", "expr": "builtins.warn \"example\" 42", "expect": {"exit": 0, "value": 42}}
+{"id": "matrix.warn-type", "expr": "builtins.warn 7 (throw \"unused\")", "expect": {"exit": 1, "error": "type"}}

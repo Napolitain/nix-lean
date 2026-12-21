@@ -16,7 +16,7 @@ independent Lean specifications with narrower domains.
 | Collections | Lazy lists, concatenation, recursive sets, dotted and dynamic fields, both forms of `inherit`, `?`, selection, `or`, `//` and recursive overrides | Unsupported |
 | Text | Quoted and indented strings, escapes, interpolation, coercion, context transformations and [bounded regular expressions](docs/REGEX.md) | Context-free string literals, addition, equality and ordering |
 | Paths and files | Absolute, relative and interpolated paths, explicit lookup paths, directory metadata, local imports and scoped imports within a trusted tree | Unsupported |
-| Store and packages | Lazy derivation metadata and [read-only dependency operations](docs/CONTEXTS.md) | Unsupported |
+| Store and packages | Lazy derivation metadata. Opt-in [descriptions and path calculations](docs/DESCRIPTION.md), [graph inspection](docs/GRAPH.md) and [source encoding](docs/SOURCE-PATHS.md) | Unsupported |
 | Flake inputs, fetching, builds, activation | Unsupported | Unsupported |
 
 Both engines use the same [frontend](docs/PARSER.md) and check lexical scope
@@ -26,8 +26,8 @@ the cycle during lowering even though the body ignores it. There is no
 fallback between engines.
 
 The [machine-readable builtin matrix](builtins.json) covers all **116**
-pure namespace entries. Of these, 62 are implemented in the documented
-domain, 30 are limited and 24 are unavailable. All 36 [initial priorities](docs/BUILTINS.md)
+pure namespace entries. Of these, 63 are implemented in the documented
+domain, 34 are limited and 19 are unavailable. All 36 [initial priorities](docs/BUILTINS.md)
 have executable examples, including seven with restrictions. Presence in
 `builtins` does not imply availability. Demanding an unavailable entry
 returns an explicit diagnostic. The impure profile adds `currentTime` and
@@ -92,15 +92,17 @@ not estimate compatibility with arbitrary Nix source.
 
 The package experiments import the unmodified top-level package source
 directly with an explicit system, empty overlays and empty configuration.
-The public nixpkgs entry first asks for `builtins.nixVersion`. That request
-is explicitly unsupported. Forcing `hello.drvPath` through the direct
-entry stops at `builtins.derivationStrict`. See [the reproduction and store
-study](docs/STORE.md). No derivation, store registration or NixOS toplevel
-has been produced.
+The public entry also works with the experimental [version gate](docs/PROFILES.md).
+With read-only planning the [graph comparison](docs/GRAPH.md) matched the
+three pinned Hello targets on all 1,398 derivation observations, 10,326
+direct references and 2,002 output paths. [Source projection tests](Tests/SourceView.py)
+compare imports against actual copies in a disposable upstream store.
+Only the oracle writes to its isolated scratch store. No NixLean plan has
+been registered or built. See the [store study](docs/STORE.md).
 
 ## Operational differences
 
-* The CLI accepts `eval`, `parse` and `compile`. `parse` includes scope
+* The CLI accepts `eval`, `parse`, `compile`, `describe` and `graph`. `parse` includes scope
   checking and prints a Lean tree. `compile` prints structured instructions.
   Bare flake references, attribute installables, interactive evaluation,
   user configuration and upstream global command options are outside scope.
@@ -116,7 +118,11 @@ has been produced.
   before comparing them. `--raw` uses string coercion. No store copying
   is performed. Text is UTF-8. Operations requiring an invalid UTF-8
   fragment are outside the domain.
-* `--read-only` allows syntactic context checks on store-shaped names.
+* `--read-only` allows [path calculations](docs/DESCRIPTION.md) and syntactic
+  context checks on store-shaped names. The default profile rejects
+  operations requiring a copy. `--source-view` can project a local archive
+  during the same evaluation. `--nixpkgs-compat` identifies this dialect
+  explicitly, which may affect version-dependent expressions.
   It cannot check store existence. Names of dynamic outputs containing
   `!` can be rejected earlier than upstream. See [context boundaries](docs/CONTEXTS.md).
 * Exit 0 means success, 1 a language or I/O error, 2 unsupported input or

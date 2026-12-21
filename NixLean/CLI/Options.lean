@@ -6,23 +6,30 @@ open NixLean.Runtime
 
 def help := "NixLean 0.1.0\n\n" ++
   "  nixlean eval (--expr EXPR | --file PATH) [--json | --raw]\n" ++
+  "  nixlean describe (--expr ATTRS | --file PATH) [--paths]  read-only derivation inputs\n" ++
+  "  nixlean graph (--expr DERIVATION | --file PATH)  read-only derivation closure\n" ++
   "  nixlean parse PATH [--quiet]\n" ++
   "  nixlean compile --dump-bytecode PATH\n\n" ++
   "  --engine interpreter|vm   choose the evaluator (default interpreter)\n" ++
   "  --no-opt | --no-fold | --no-prune   disable VM optimizations\n" ++
   "  --no-fast-intersect       scan the full right set in intersectAttrs\n" ++
-  "  --no-compact-fields       allocate fresh key cells and argument lists\n" ++
+  "  --no-compact-fields       disable key payload reuse and binary call cells\n" ++
   "  --no-linear-fields        insert mapped attributes one at a time\n" ++
   "  --no-shared-ops          rebuild dispatch functions on each descent\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
   "  --impure                 expose system, clock and process environment to expressions\n" ++
-  "  --read-only              allow syntactic /nix/store contexts without realization\n" ++
+  "  --nixpkgs-compat         select the labelled 2.18 profile and Nix dialect 6\n" ++
+  "  --read-only              plan supported derivations without registration\n" ++
+  "  --source-view            read back locally archived paths without registration\n" ++
   "  --root DIR                read root (default source directory)\n" ++
   "  --stats                   write a JSON timing record to stderr\n" ++
   "  --repeat N                reuse parsed input, run N fresh evaluations\n" ++
   "  --max-depth N | --fuel N   dynamic depth/visits or static VM depth/instructions\n" ++
-  "  --max-cells N              interpreter heap limit"
+  "  --max-cells N              interpreter heap limit\n" ++
+  "  --no-batch-stat           query each archived file mode separately\n" ++
+  "  --max-nar-bytes N          encoded source limit (16 MiB default, up to 256 MiB)\n" ++
+  "  --max-derivation-bytes N   strict field limit (2 MiB default, up to 32 MiB)"
 
 structure Options where
   command : String
@@ -35,12 +42,18 @@ structure Options where
   stats : Bool := false
   impure : Bool := false
   readOnly : Bool := false
+  sourceView : Bool := false
+  nixpkgsCompat : Bool := false
+  paths : Bool := false
   dump : Bool := false
   quiet : Bool := false
   repeatCount : Nat := 1
   depth : Nat := 1024
   fuel : Nat := 2000000
   cells : Nat := 1000000
+  batchStat : Bool := true
+  narBytes : Option Nat := none
+  derivationBytes : Option Nat := none
   fold : Bool := true
   prune : Bool := true
   compactFields : Bool := true
@@ -60,22 +73,42 @@ private def flags (o : Options) : List String → Except String Options
     if o.repeatCount == 0 then throw "--repeat requires a positive count"
     if o.depth > 2048 then throw "--max-depth cannot exceed 2048"
     if o.dump && o.command != "compile" then throw "--dump-bytecode requires compile"
-    if o.engine != "vm" && o.command == "eval" && (!o.fold || !o.prune) then
+    let executes := ["eval", "describe", "graph"].contains o.command
+    if o.engine != "vm" && executes && (!o.fold || !o.prune) then
       throw "optimization switches require --engine vm"
-    if o.impure && (o.command != "eval" || o.engine != "interpreter") then
+    if o.sourceView && (!executes || o.engine != "interpreter" || (!o.readOnly && o.command == "eval")) then
+      throw "--source-view requires read-only evaluation"
+    if !o.batchStat && (!executes || o.engine != "interpreter" || (!o.readOnly && o.command == "eval")) then
+      throw "--no-batch-stat requires read-only evaluation"
+    if let some n := o.narBytes then
+      unless executes && o.engine == "interpreter" && (o.readOnly || o.command != "eval") do
+        throw "--max-nar-bytes requires read-only evaluation"
+      if n > Source.maxAllowedBytes then throw "--max-nar-bytes cannot exceed 268435456"
+    if let some n := o.derivationBytes then
+      unless executes && o.engine == "interpreter" && (o.readOnly || o.command != "eval") do
+        throw "--max-derivation-bytes requires read-only evaluation"
+      if n > 33554432 then throw "--max-derivation-bytes cannot exceed 33554432"
+    if o.paths && o.command != "describe" then throw "--paths requires describe"
+    if o.nixpkgsCompat && (!executes || o.engine != "interpreter") then
+      throw "--nixpkgs-compat requires the interpreter"
+    if o.command == "describe" && (o.engine != "interpreter" || o.output == .raw) then
+      throw "describe requires the interpreter and emits JSON"
+    if o.command == "graph" && (o.engine != "interpreter" || o.output == .raw) then
+      throw "graph requires the interpreter and emits JSON"
+    if o.impure && (!executes || o.engine != "interpreter") then
       throw "--impure requires the interpreter"
-    if o.readOnly && (o.command != "eval" || o.engine != "interpreter") then
+    if o.readOnly && (!executes || o.engine != "interpreter") then
       throw "--read-only requires the interpreter"
-    if !o.compactFields && (o.command != "eval" || o.engine != "interpreter") then
+    if !o.compactFields && (!executes || o.engine != "interpreter") then
       throw "--no-compact-fields requires the interpreter"
-    if !o.linearFields && (o.command != "eval" || o.engine != "interpreter") then
+    if !o.linearFields && (!executes || o.engine != "interpreter") then
       throw "--no-linear-fields requires the interpreter"
-    if !o.sharedOps && (o.command != "eval" || o.engine != "interpreter") then
+    if !o.sharedOps && (!executes || o.engine != "interpreter") then
       throw "--no-shared-ops requires the interpreter"
     if (!o.fastIntersect || !o.cacheGlobals) && (o.engine != "interpreter" || o.command != "eval") then
       throw "--no-fast-intersect and --no-globals-cache require the interpreter"
     if o.command != "eval" && o.repeatCount != 1 then throw "--repeat requires eval"
-    if o.command != "eval" && o.output != .nix then throw "--raw and --json require eval"
+    if !executes && o.output != .nix then throw "--raw and --json require eval"
     return o
   | "--expr" :: s :: xs => do
     if o.input.isSome then throw "duplicate expression"
@@ -92,6 +125,9 @@ private def flags (o : Options) : List String → Except String Options
     if pair.2.isEmpty then throw "provide a search path"
     flags { o with entries := pair :: o.entries } xs
   | "--impure" :: xs => flags { o with impure := true } xs
+  | "--nixpkgs-compat" :: xs => flags { o with nixpkgsCompat := true } xs
+  | "--paths" :: xs => flags { o with paths := true } xs
+  | "--source-view" :: xs => flags { o with sourceView := true } xs
   | "--read-only" :: xs => flags { o with readOnly := true } xs
   | "--stats" :: xs => flags { o with stats := true } xs
   | "--quiet" :: xs => flags { o with quiet := true } xs
@@ -113,6 +149,11 @@ private def flags (o : Options) : List String → Except String Options
   | "--repeat" :: n :: xs => do flags { o with repeatCount := ← requireNat "--repeat" n } xs
   | "--max-depth" :: n :: xs => do flags { o with depth := ← requireNat "--max-depth" n } xs
   | "--fuel" :: n :: xs => do flags { o with fuel := ← requireNat "--fuel" n } xs
+  | "--no-batch-stat" :: xs => flags { o with batchStat := false } xs
+  | "--max-nar-bytes" :: n :: xs => do
+    flags { o with narBytes := some (← requireNat "--max-nar-bytes" n) } xs
+  | "--max-derivation-bytes" :: n :: xs => do
+    flags { o with derivationBytes := some (← requireNat "--max-derivation-bytes" n) } xs
   | "--max-cells" :: n :: xs => do flags { o with cells := ← requireNat "--max-cells" n } xs
   | f :: xs => do
     if f.startsWith "-" || o.file.isSome then throw s!"unexpected argument '{f}'"
@@ -120,7 +161,7 @@ private def flags (o : Options) : List String → Except String Options
 
 def options : List String → Except String Options
   | command :: args => do
-    unless ["parse", "compile", "eval"].contains command do throw s!"unknown command '{command}'"
+    unless ["parse", "compile", "eval", "describe", "graph"].contains command do throw s!"unknown command '{command}'"
     flags { command } args
   | [] => .error "expected a command"
 

@@ -4,15 +4,19 @@ namespace NixLean.Runtime
 
 /-- The non-strict, observable layer of derivation. See Nix 2.35.6
     src/libexpr/primops/derivation.nix. Each output refers to the same set
-    of named outputs. Strict fields depend on one unavailable computation.
-    This code cannot generate or register a store path. -/
+    of named outputs. Strict fields share a single delayed plan in
+    read-only mode. This wrapper never registers a store path. -/
 def derivation (ops : Ops) (p : Pos) (arg : Addr) : EvalM Value := do
   let (attrs, sites) ← fieldsWithSites p (← ops.force p arg)
   let outputs ← match attrs.get? "outputs" with
     | some a => listArg ops p a
     | none => do pure #[← ready (.string "out")]
   if outputs.isEmpty then failAt p "index" "head of an empty output list"
-  let strict ← alloc (.suspended (.unavailable "derivationStrict")) p
+  let job ← if (← get).config.readOnly then do
+      let fn ← requireField p (← get).globals "derivationStrict"
+      pure (Work.call fn [arg])
+    else pure (.unavailable "derivationStrict")
+  let strict ← alloc (.suspended job) p
   let mut byName := {}
   let mut all := #[]
   let mut pending := #[]

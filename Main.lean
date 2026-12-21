@@ -2,6 +2,7 @@ import NixLean.Compiler.Pipeline
 import NixLean.CLI.Options
 import NixLean.CLI.Files
 import NixLean.Eval.Builtins
+import NixLean.Store.Description
 import Std.Async.System
 
 open NixLean NixLean.CLI NixLean.Runtime
@@ -78,20 +79,27 @@ private def execute (o : Options) : IO UInt32 := do
       host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)
     let config : Config := {
       host := host
-      files := hostFiles root.toString
+      files := hostFiles root.toString o.batchStat
       cwd := cwd
       lookupPath := o.entries.reverse
       maxSteps := o.fuel
       maxCells := o.cells
+      maxNarBytes := o.narBytes.getD Source.maxBytes
+      maxDerivationBytes := o.derivationBytes.getD 2097152
       symbols := symbols
-      readOnly := o.readOnly
+      readOnly := o.readOnly || o.command == "describe" || o.command == "graph"
+      captureGraph := o.command == "graph"
+      sourceView := o.sourceView
+      nixpkgsCompat := o.nixpkgsCompat
       compactFields := o.compactFields
       linearFields := o.linearFields
       cacheGlobals := o.cacheGlobals }
     for _ in [:o.repeatCount] do
       let prim := builtinTable o.fastIntersect
       let ops := if o.sharedOps then sharedOperations prim o.depth else operations prim o.depth
-      let observer := renderResult o.output
+      let observer := if o.command == "describe" then
+          if o.paths then describePaths else NixLean.Store.describe
+        else if o.command == "graph" then graphResult else renderResult o.output
       let (out, stats, size) ← runWith ops config dir expr observer
       match out with
       | .error d => return ← report d

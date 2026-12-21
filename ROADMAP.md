@@ -17,15 +17,14 @@ record of work, independent of the proposed calendar.
 | [6. Specify behavior](https://github.com/Napolitain/nix-lean/issues/6) | [Independent semantics](SEMANTICS.md), [verification matrix](VERIFICATION.md) and [audits](scripts/audit.py) | Connect the lazy calculus to larger parts of the reference interpreter |
 | [7. Prove a compiler](https://github.com/Napolitain/nix-lean/issues/7) | [Scalar lowering and optimization](docs/COMPILER.md), [structural safety](docs/BYTECODE-SAFETY.md), [direct interpreter comparison](docs/INTERPRETER-PROOF.md) | General recursion, structured values and higher-order closures in the compiler |
 | [8. Measure equivalent work](https://github.com/Napolitain/nix-lean/issues/8) | [Process, stage and repeated benchmarks](BENCHMARKS.md), [real library and package metadata](Tests/corpus.nixpkgs.jsonl) | Complete packages, system configurations and controlled hardware runs |
-| [9. Investigate reuse and integration](https://github.com/Napolitain/nix-lean/issues/9) | [Pure cache soundness](docs/CACHE.md), [refresh experiment](docs/INCREMENTAL-BENCH.md) and [store study](docs/STORE.md) | Persistent reuse, derivation generation and registration |
+| [9. Investigate reuse and integration](https://github.com/Napolitain/nix-lean/issues/9) | [Pure cache soundness](docs/CACHE.md), [refresh experiment](docs/INCREMENTAL-BENCH.md) and [store study](docs/STORE.md) | Persistent reuse and store registration |
 
 ## Next experiments
 
-1. **Reach the standard nixpkgs entry.** [Issue 10](https://github.com/Napolitain/nix-lean/issues/10)
-   tracks the capability gate and strict derivation description. The
-   first target is a real package's canonical inputs, including contexts,
-   outputs and failures. The oracle version must remain distinguishable
-   from the version of NixLean.
+1. **Expand the package corpus.** [Issue 10](https://github.com/Napolitain/nix-lean/issues/10)
+   has a [distinct evaluator profile](docs/PROFILES.md), a [read-only
+   planner](docs/DESCRIPTION.md) and a pinned Hello comparison. Extend
+   coverage of addressing modes and test more real package graphs.
 2. **Prove whole histories for a recursive fragment.** [Issue 11](https://github.com/Napolitain/nix-lean/issues/11)
    now includes [interleaved demands and exact heap histories](docs/RECURSION.md)
    for independently recursive slots, with retry, reentry and productive
@@ -39,14 +38,15 @@ record of work, independent of the proposed calendar.
    Next investigate trusted snapshot acquisition and cross-process entry
    validation. Keep derivations and unmodeled effects out of the cache.
 5. **Compare real store graphs.** [Issue 14](https://github.com/Napolitain/nix-lean/issues/14)
-   follows the pure description milestone. Compare derivation bytes,
-   computed paths, direct references and recursive dependencies. Registration
-   and read-back require an appropriate isolated test store.
+   has [direct comparison evidence](docs/GRAPH.md) for all reachable
+   derivations of three Hello targets. Upstream Nix writes its own oracle
+   graph to a temporary store. Testing the registration of NixLean plans
+   requires a separate authorized adapter.
 
 ## Long-term acceptance gates
 
-* Evaluate a pinned GNU Hello derivation from the standard entry, then
-  real module configurations and flakes. Record exact inputs and force
+* Extend the pinned GNU Hello derivation checks to real module
+  configurations and flakes. Record exact inputs and force
   the same output as the reference. Expand toward Home Manager and
   NixOS toplevels once the dependency graph matches.
 * Preserve the independent interpreter as the observation oracle for

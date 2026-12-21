@@ -1,19 +1,49 @@
 import NixLean.Eval.Operators
+import NixLean.Runtime.SourceView
 
 namespace NixLean.Runtime
 
 private def fileResult (p : Pos) (query : IO (Except String α)) : EvalM α := do
   ofExcept ((← query).mapError fun msg => Diagnostic.mk "io" msg p)
 
-private def pathString (ops : Ops) (p : Pos) (a : Addr) : EvalM String := do
-  let s ← ops.coerce p false false (← ops.force p a)
+private def pathString (ops : Ops) (p : Pos) (value : Value) : EvalM String := do
+  let s ← ops.coerce p false false value
   unless s.context.isEmpty do failAt p "unsupported" "realizing a string context requires a Nix store"
   return s.text
 
-private def pathArg (ops : Ops) (p : Pos) (a : Addr) : EvalM String := do
-  let path ← pathString ops p a
-  unless path.startsWith "/" do failAt p "io" "expected an absolute path"
-  return normalize "/" path
+private def pathArg (ops : Ops) (p : Pos) (value : Value) (followFinal := true) : EvalM ProjectedPath := do
+  let s ← ops.coerce p false false value
+  unless s.text.startsWith "/" do failAt p "io" "expected an absolute path"
+  projectSource p (normalize "/" s.text) s.context value.isCorePath followFinal
+
+/-- Like coerceToPath, inspect the result of __toString before falling
+    back to ordinary text coercion. A path can designate a virtual file. -/
+def sourceValue (ops : Ops) (p : Pos) : Nat → Value → EvalM Value
+  | 0, _ => failAt p "resource" "source path coercion limit exceeded"
+  | fuel + 1, value => do
+    let .attrs fields .. := value | return value
+    let some toStr := fields.get? "__toString" | return value
+    let result ← ops.apply p (← ops.force p toStr) (← ready value)
+    sourceValue ops p fuel result
+
+/-- Project the budget before invoking user code. Keeping a full snapshot of
+    the machine alive across a force makes the next heap write copy the array. -/
+def sourceArgument (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
+  let budget ← modifyGet fun s : Machine => (s.config.maxSteps, s)
+  let value ← ops.force p a
+  sourceValue ops p budget value
+
+theorem sourceArgument_eq (ops : Ops) (p : Pos) (a : Addr) :
+    sourceArgument ops p a =
+      (do sourceValue ops p (← get).config.maxSteps (← ops.force p a)) := by
+  rfl
+
+def fileBytes (ops : Ops) (p : Pos) (a : Addr) : EvalM ByteArray := do
+  let value ← sourceArgument ops p a
+  let path ← pathArg ops p value
+  let base := (← get).config.files
+  let files := if value.isCorePath then CorePackage.files base else base
+  fileResult p (files.readBytes path.physical)
 
 /-- Validate the complete search list first. This order matters when an
     unused entry throws. All local candidates go through the file provider. -/
@@ -24,7 +54,8 @@ def findFile (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     let name ← match m.get? "prefix" with
       | none => pure ""
       | some k => do asName p (← ops.force p k)
-    let path ← pathString ops p (← requireField p m "path")
+    let value ← ops.force p (← requireField p m "path")
+    let path ← pathString ops p value
     entries := entries.push (name, path)
   let key ← asName p (← ops.force p b)
   let files := (← get).config.files
@@ -36,25 +67,28 @@ def findFile (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     let base := normalize (← get).config.cwd path
     let candidate := normalize "/" (base ++ suffix)
     if let some file ← fileResult p (files.resolve candidate false) then return .path file
-  if key.startsWith "nix/" then failAt p "unsupported" "the upstream embedded core packages"
+  if key.startsWith "nix/" then return .corePath (normalize "/" (key.drop 3).toString)
   failAt p "search" s!"file '{key}' was not found in the Nix search path"
 
 def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr := none) :
     EvalM Value := do
-  let files := (← get).config.files
+  let initial ← ops.force p a
+  let value ← sourceValue ops p (← get).config.maxSteps initial
+  let base := (← get).config.files
+  let files := if value.isCorePath then CorePackage.files base else base
   if name == "pathExists" then
-    let value ← ops.force p a
     let s ← ops.coerce p false false value
-    unless s.context.isEmpty do failAt p "unsupported" "realizing a string context requires a Nix store"
     unless s.text.startsWith "/" do failAt p "io" "expected an absolute path"
-    let path := normalize "/" s.text
+    let directory := initial.kind == "string" && (s.text.endsWith "/" || s.text.endsWith "/.")
+    let path := (← projectSource p (normalize "/" s.text) s.context value.isCorePath directory).physical
     -- Nix checks a final symlink itself, including a dangling one, unless
     -- a string ending in slash or slash-dot specifically names a directory.
-    if value.kind == "string" && (s.text.endsWith "/" || s.text.endsWith "/.") then
+    if directory then
       let some target ← fileResult p (files.resolve path false) | return .bool false
       return .bool ((← fileResult p (files.fileType target)) == some "directory")
     return .bool (← fileResult p (files.fileType path)).isSome
-  let path ← pathArg ops p a
+  let projected ← pathArg ops p value (name != "readFileType")
+  let path := projected.physical
   if name == "readFileType" then
     let some kind ← fileResult p (files.fileType path) | failAt p "io" s!"file not found: {path}"
     return .string kind
@@ -66,14 +100,16 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
     return ← newAttrs m
   let extra ← scope.mapM fun k => do asAttrs p (← ops.force p k)
   let resolved ← fileResult p (files.resolve path (name == "import"))
-  let some file := resolved | failAt p "io" s!"file not found: {path}"
+  let some actual := resolved | failAt p "io" s!"file not found: {projected.logical}"
+  let file ← projected.importName files p actual
+  let cacheKey := CorePackage.cacheKey value.isCorePath file
   if name == "import" then
     if file.endsWith ".drv" then failAt p "unsupported" "derivation imports need a store"
     if extra.isNone then
-      if let some addr := (← get).imported[file]? then
+      if let some addr := (← get).imported[cacheKey]? then
         bump fun s => { s with importHits := s.importHits + 1 }
         return ← ops.force p addr
-  let input ← fileResult p (files.read file)
+  let input ← fileResult p (files.read actual)
   if name == "readFile" then
     if input.contains '\x00' then failAt p "serialization" "Nix strings cannot contain NUL bytes"
     return .string input
@@ -90,7 +126,7 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
     return ← ops.eval (env.extend frame) expr
   ofExcept (validateScoped expr names)
   let addr ← alloc (.suspended (.expr env expr)) p
-  modify fun s => { s with imported := s.imported.insert file addr }
+  modify fun s => { s with imported := s.imported.insert cacheKey addr }
   ops.force p addr
 
 end NixLean.Runtime
