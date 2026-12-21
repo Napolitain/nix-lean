@@ -188,7 +188,15 @@ lake build nixlean
 FEATURE_BINARY="$PWD/.lake/build/bin/nixlean" python3 scripts/feature_test.py -v
 ```
 
-The output path for each new run must be unused. To reproduce the first
-run on a platform without Lix, add `--no-lix` to both scales. Report that
-reduced coverage separately. Never include a private input in a published
-benchmark archive.
+The output path for each new run must be unused. On a platform without
+Lix add `--no-lix` to the `feature_bench.py` call inside the function for
+all four runs. Leave `LIX` unset in the execution test. Report that reduced
+coverage separately. Never include a private input in a published benchmark
+archive.
+
+The four `parse-*` workloads deliberately demand only list length. The
+[untimed checks](../scripts/feature_test.py) strip that outer operation and
+check every element at both sizes, including all escaping, interpolations
+and fields. Mutation tests corrupt an interior element while preserving
+length. Grouped counter checks also reject different event runtimes,
+inconsistent multiplexing and branch misses exceeding retired branches.

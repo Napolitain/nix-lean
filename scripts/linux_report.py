@@ -95,6 +95,13 @@ def verify_sample(row):
         require(type(pct) in (float, int) and 99.5 <= pct <= 100, "multiplexed counter")
         if event in ("cycles", "instructions", "branches", "L1-dcache-loads"):
             require(count, "empty group")
+    # These are grouped events with one scheduling interval. A group can
+    # pass a minimum duty threshold despite inconsistent individual fields.
+    require(len(set(row["runtimeNs"].values())) == 1, "inconsistent group duration")
+    require(len(set(row["runningPercent"].values())) == 1, "inconsistent group multiplexing")
+    if phase == "core":
+        require(row["counts"]["branch-misses"] <= row["counts"]["branches"],
+                "inconsistent branch counts")
 
 
 def validate(data):

@@ -1,5 +1,6 @@
 """Check the microbenchmark manifest and optionally execute it in the differential sandbox."""
 from collections import Counter
+from dataclasses import replace
 import json
 import os
 import unittest
@@ -14,7 +15,32 @@ INTERPRETER_SWITCHES = set(SWITCHES.values()) | {
     flag for args in b.INTERPRETER_FLAGS.values() for flag in args}
 
 
+def parser_observers(scale):
+    """Check all the lazy elements once, outside the timed length measurement."""
+    n = 1024 * scale
+    values = {"parse-comments": [1] * n, "parse-integers": list(range(n)),
+              "parse-strings": [f"雪\n{i}" for i in range(n)],
+              "parse-list": [{"k": i, "v": f"item{i}"} for i in range(n)]}
+    cases = workloads(scale)
+    for name, expected in values.items():
+        lazy = cases[name]
+        prefix = "builtins.length "
+        if not lazy.expr.startswith(prefix + "[") or lazy.expected != n:
+            raise ValueError(f"{name} must demand the length of the companion list")
+        yield lazy, replace(lazy, name=name + "-forced", expr=lazy.expr[len(prefix):], expected=expected)
+
+
 class Integrity(unittest.TestCase):
+    def test_list_contents(self):
+        for scale in (1, 2):
+            for lazy, forced in parser_observers(scale):
+                changed = forced.expected.copy()
+                changed[len(changed) // 2] = None
+                b.check(Process(0, json.dumps(len(changed)), ""), "process", "interpreter", lazy, 1)
+                with self.subTest(case=forced.name, scale=scale), self.assertRaises(ValueError):
+                    result = Process(0, json.dumps(changed), "")
+                    b.check(result, "process", "interpreter", forced, 1)
+
     def test_scales(self):
         for size in (True, False, 0, 3, 1.0, "2", None):
             with self.assertRaises(ValueError):
@@ -99,14 +125,23 @@ def execute(engine, binary, case=None, read_only=False, extra=()):
 @unittest.skipUnless(os.environ.get("FEATURE_BINARY"), "set FEATURE_BINARY for sandboxed execution")
 class Execution(unittest.TestCase):
     def test_pinned_oracles_and_native_engines(self):
-        bins = {"nix": b.executable("nix"), "lix": b.executable(os.environ["LIX"]),
-                "nixlean": b.executable(os.environ["FEATURE_BINARY"])}
+        bins = {"nix": b.executable("nix"), "nixlean": b.executable(os.environ["FEATURE_BINARY"])}
+        evaluators = ["nix", "interpreter"]
+        if os.environ.get("LIX"):
+            bins["lix"] = b.executable(os.environ["LIX"])
+            evaluators.append("lix")
+        else:
+            print("LIX absent, checking only Nix and NixLean")
         for name, binary in bins.items():
             execute(name, binary)
         for scale in (1, 2):
             info = metadata(scale)
+            for _, case in parser_observers(scale):
+                for engine in evaluators:
+                    with self.subTest(case=case.name, scale=scale, engine=engine):
+                        execute(engine, bins[b.program(engine)], case)
             for name, case in workloads(scale).items():
-                engines = ["nix", "lix", "interpreter"]
+                engines = evaluators.copy()
                 if case.vm:
                     engines.extend(b.VM_FLAGS)
                 for engine in engines:

@@ -97,6 +97,19 @@ class Results(unittest.TestCase):
         sample(self.data, "core")["runningPercent"]["cycles"] = 99
         self.reject("multiplexed")
 
+    def test_mixed_intervals(self):
+        sample(self.data, "core")["runtimeNs"]["instructions"] += 1
+        self.reject("group duration")
+
+    def test_different_duty(self):
+        sample(self.data, "cache")["runningPercent"]["LLC-loads"] = 99.51
+        self.reject("group multiplexing")
+
+    def test_impossible_branch_count(self):
+        counts = sample(self.data, "core")["counts"]
+        counts["branch-misses"] = counts["branches"] + 1
+        self.reject("branch counts")
+
     def test_empty_event(self):
         sample(self.data, "core")["counts"]["instructions"] = 0
         self.reject("empty group")
