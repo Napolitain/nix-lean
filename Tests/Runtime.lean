@@ -32,7 +32,7 @@ private def expectError (a : Addr) (kind : String) (run : Ops := ops) : EvalM Un
 private def checkRetry : EvalM Unit := do
   let a ← alloc (.suspended (.expr {} (.int 42)))
   expectError a "resource" (operations builtins 1)
-  let .suspended (.expr _ (.int 42)) ← getCell {} a
+  let .expr _ (.int 42) ← getCell {} a
     | failAt {} "internal" "depth exhaustion poisoned the heap"
   for _ in [:2] do
     let .int 42 ← ops.force {} a | failAt {} "internal" "retry gave the wrong value"
@@ -55,6 +55,45 @@ private def checkFailed (compact : Bool) : EvalM Unit := do
   require (after.forced == before.forced + 1 && after.applications == before.applications + 1 &&
     after.hits == middle.hits + 1) "replayed the suspended call on its second demand"
 
+/-- Inspect the real suspended payloads, then force them with a small
+    budget and again with enough depth. Distinct operands expose swapped
+    arguments, and the closure must preserve its lexical capture and label. -/
+private def checkStoredJobs : EvalM Unit := do
+  let reserved ← alloc .reserved
+  expectError reserved "internal"
+  let .reserved ← getCell {} reserved | failAt {} "internal" "write into a reserved slot"
+  let x ← ready (.int 45)
+  let y ← ready (.int 3)
+  let fn ← ready (.prim "sub" 2 [])
+  for compact in [true, false] do
+    let a ← alloc (.suspended (mappedCall compact fn x y))
+    expectError a "resource" (operations builtins 1)
+    match ← getCell {} a with
+    | .call2 f i j => require (compact && f == fn && i == x && j == y) "lost binary call"
+    | .call f [i, j] => require (!compact && f == fn && i == x && j == y) "lost general call"
+    | _ => failAt {} "internal" "retry changed call representation"
+    for _ in [:2] do
+      let .int 42 ← ops.force {} a | failAt {} "internal" "incorrect binary application"
+  let env := ({} : Env).extendParam "saved" x true
+  let f ← alloc (.suspended (.namedLambda env (.lambda (.simple "ignored") (.var "saved")) "test"))
+  expectError f "resource" (operations builtins 1)
+  let .closure _ _ cap _ (some "test") ← ops.force {} f
+    | failAt {} "internal" "lambda label changed"
+  require (cap.lookup "saved" == some x) "lambda lost its environment"
+  let record ← ready (.attrs (.ofList [("x", x), ("y", y)]))
+  let field ← alloc (.suspended (.field record "y"))
+  expectError field "resource" (operations builtins 1)
+  let .int 3 ← ops.force {} field | failAt {} "internal" "wrong field"
+  let unknown ← alloc (.suspended (.unavailable "fixture"))
+  for _ in [:2] do expectError unknown "unsupported"
+  let .failed d ← getCell {} unknown | failAt {} "internal" "missing unsupported diagnostic"
+  require (d.message == "builtins.fixture is not implemented") "unsupported name changed"
+  let path ← alloc (.suspended .lookupPath)
+  let .list #[entry] ← ops.force {} path | failAt {} "internal" "lookup entry missing"
+  let .attrs attrs _ _ ← ops.force {} entry | failAt {} "internal" "invalid lookup entry"
+  let v ← ops.force {} (← requireField {} attrs "path")
+  require ((← asStr {} v).text == "/fixture") "lookup path changed"
+
 private inductive Slot where
   | num (n : Int)
   | unary (compact : Bool) (f x : Addr)
@@ -63,8 +102,8 @@ private inductive Slot where
   deriving BEq, Repr
 
 private def slot : Cell → Slot
-  | .suspended (.call1 f x) => .unary true f x
-  | .suspended (.call f [x]) => .unary false f x
+  | .call1 f x => .unary true f x
+  | .call f [x] => .unary false f x
   | .evaluating => .running
   | .succeeded (.int n) => .num n
   | _ => .unexpected
@@ -241,6 +280,8 @@ private def checkEffects : IO Unit := do
 def main : IO Unit := do
   checkEffects
   testImportProviders
+  let (result, _) ← checkStoredJobs.run.run {config := {files, lookupPath := [("test", "/fixture")]}}
+  IO.ofExcept result
   let checks : EvalM Unit := do
     checkRetry
     for compact in [true, false] do

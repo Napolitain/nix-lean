@@ -36,3 +36,51 @@ lake build NixLean.Proofs.CellLayout
 lake env lean -DwarningAsError=true Tests/CellLayoutAudit.lean
 python3 scripts/audit.py
 ```
+
+## Suspended work
+
+The [runtime cell](../NixLean/Runtime/Types.lean) also stores the fields
+of each pending job directly. An expression cell retains the original
+environment and term. A unary or binary call retains the function address
+and arguments, in order. A general call retains its complete argument
+list. Named lambdas, projections, lookup paths and unavailable builtins
+have dedicated tags. The array still has exactly one entry per address.
+
+`Cell.suspended` takes the same `Work` as before. Its inline definition
+lets the native compiler construct the final cell in one step at sites
+where the kind of work is known. On a first demand, the evaluator saves
+the original cell and writes an evaluating marker at its address. Each
+case of `runPacked` specializes the corresponding `runWork` action. This
+allows native code to pass fields directly to an action. Resource errors
+restore the saved cell. Rendering traces and observing retention counts
+also use the stored tags directly.
+
+The baseline keeps a separate `Work` value inside each suspension.
+Both versions use the same direct layout for successes and failures.
+
+[PackedCell](../NixLean/Proofs/PackedCell.lean) checks both directions of
+the representation conversion against `Heap.Cell Work Value Diagnostic`.
+Every array address has the same inspection outcome, including an
+out-of-bounds read. Completion commutes with conversion for every retry
+predicate and result. Legal transitions on packed cells use the generic
+history relation on decoded arrays. The inverse laws ensure this relation
+preserves and reflects the protocol on all heaps.
+
+[`Runtime.runPacked_exact`](../NixLean/Proofs/Force.lean) proves that a
+pending action always represents a genuine job. For every set of evaluator
+callbacks and source position, dispatch has exactly the same `EvalM` action
+as that job. The defensive diagnostic on attempts to execute a sentinel or
+a completed cell is unreachable from inspection.
+
+`Runtime.force_protocol` uses the actual interpreter. Given a suspended
+slot and a returning nested action on the marked heap, it proves the
+exact post-state, returned result and IO token
+using the generic completion rule on the nested action’s final heap. The
+action may allocate, update another cell, or return a language or resource
+error. The theorem leaves the semantics of that nested action as a premise.
+
+```sh
+lake build NixLean.Proofs.Force nixlean retention
+lake env lean -DwarningAsError=true Tests/PackedCellAudit.lean
+lake env lean -DwarningAsError=true --run Tests/Runtime.lean
+```

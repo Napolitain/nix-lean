@@ -1,6 +1,6 @@
 import NixLean.Proofs.EvalState
 import NixLean.Eval.Force
-import NixLean.Proofs.Heap
+import NixLean.Proofs.PackedCell
 
 /-!
 Theorems about the function called by the native interpreter. The parameter
@@ -41,7 +41,7 @@ theorem force_cached (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (r : Except 
     (found : s.heap[a]? = some (.evaluated r)) :
     (force ops p a).run.run s = pure (r, s.hit) := by
   cases r <;>
-    simp only [force, getCell, bump, found, Heap.inspect_evaluated, EvalState.run_bind, StateT.run_bind,
+    simp only [force, getCell, bump, found, Cell.inspect_evaluated, EvalState.run_bind, StateT.run_bind,
       get_run, modify_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
       EvalState.run_throw, Machine.hit]
 
@@ -49,8 +49,24 @@ theorem force_reentry (ops : Ops) (p : Pos) (a : Addr) (s : Machine)
     (found : s.heap[a]? = some .evaluating) :
     (force ops p a).run.run s =
       pure (.error ⟨"recursion", "infinite recursion encountered", p⟩, s) := by
-  simp only [force, getCell, failAt, found, Heap.inspect, EvalState.run_bind, StateT.run_bind,
+  simp only [force, getCell, failAt, found, Cell.inspect, EvalState.run_bind, StateT.run_bind,
     get_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, EvalState.run_throw]
+
+theorem runPacked_suspended (ops : Ops) (p : Pos) (w : Work) :
+    runPacked ops p (.suspended w) = runWork ops p w := by
+  cases w <;> rfl
+
+/-- Each dispatched action runs exactly the job prescribed by the
+    protocol. In particular no running slot, reservation or completed
+    value can reach dispatch as a pending action. -/
+theorem runPacked_exact (ops : Ops) (p : Pos) (c pending : Cell)
+    (request : c.inspect = .run pending) :
+    ∃ w, c.unpack = .suspended w ∧ pending = .suspended w ∧
+      runPacked ops p pending = runWork ops p w := by
+  have view := Cell.inspect_pack c.unpack
+  rw [Cell.pack_unpack, request] at view
+  cases h : c.unpack <;> rw [h] at view <;> cases view
+  exact ⟨_, rfl, rfl, runPacked_suspended _ _ _⟩
 
 /-- If the work returns, forwarding its complete state and token, including
     intervening allocations, is compatible with updating just this slot. -/
@@ -60,13 +76,33 @@ theorem force_suspended (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Wo
     (work : (runWork ops p job).run.run (s.beginDemand a) w = .ok (r, after) w') :
     (force ops p a).run.run s w =
       .ok (r, { after with
-        heap := Heap.write after.heap a (Heap.complete (·.category == "resource") job r) }) w' := by
+        heap := Heap.write after.heap a (Cell.complete (·.category == "resource") (.suspended job) r) }) w' := by
   unfold Machine.beginDemand at work
   cases r <;>
-    simp only [force, getCell, putCell, bump, found, Heap.inspect, EvalState.run_bind, StateT.run_bind,
+    simp only [force, getCell, putCell, bump, found, Cell.inspect_suspended, runPacked_suspended,
+      EvalState.run_bind, StateT.run_bind,
       get_run, modify_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
       EvalState.run_throw, EvalState.run_tryCatch, io_start, io_step, work]
   rfl
+
+/-- Execute one demand on the actual interpreter using the generic heap
+    as the specification of allocation and completion. The new heap is
+    exactly its pointwise encoding, including every other slot produced by
+    nested work. The result, remaining state and IO token are unchanged. -/
+theorem force_protocol (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Work)
+    (found : (s.heap.map Cell.unpack)[a]? = some (.suspended job))
+    (w w' : Void IO.RealWorld) (r : Except Diagnostic Value) (after : Machine)
+    (work : (runWork ops p job).run.run (s.beginDemand a) w = .ok (r, after) w') :
+    let done := Heap.complete (·.category == "resource") job r
+    let final := Heap.write (after.heap.map Cell.unpack) a done
+    (force ops p a).run.run s w = .ok (r, { after with heap := final.map Cell.pack }) w' := by
+  have slot : s.heap[a]? = some (.suspended job) := by
+    change s.heap[a]? = some (Cell.pack (.suspended job))
+    simpa [Function.comp_def, Cell.pack_unpack] using congrArg (Option.map Cell.pack) found
+  dsimp only
+  rw [force_suspended ops p a s job slot w w' r after work]
+  rw [← Cell.unpack_complete, ← Cell.unpack_write]
+  simp [Function.comp_def, Cell.pack_unpack]
 
 /-- For every outcome other than resource exhaustion, a second force in
     any subsequent legal heap returns the first result without executing
@@ -78,17 +114,17 @@ theorem force_once (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Work)
     (live : after.heap[a]? = some .evaluating)
     (permanent : ∀ e, r = .error e → e.category ≠ "resource") :
     ∃ final : Machine, (force ops p a).run.run s w = .ok (r, final) w' ∧
-      ∀ (other : Machine), Heap.History final.heap other.heap →
+      ∀ (other : Machine), Cell.History final.heap other.heap →
         ∀ (ops' : Ops) (q : Pos), (force ops' q a).run.run other = pure (r, other.hit) := by
   refine ⟨_, force_suspended ops p a s job found w w' r after work, ?_⟩
   intro other legal ops' q
   apply force_cached ops' q a other r
   apply legal.stable
   have lt := (Array.getElem?_eq_some_iff.mp live).choose
-  have settled : Heap.complete (·.category == "resource") job r = Heap.Cell.evaluated r := by
+  have settled : Cell.complete (·.category == "resource") (.suspended job) r = Cell.evaluated r := by
     cases r with
     | ok => rfl
-    | error e => simp [Heap.complete, Heap.Cell.evaluated, permanent e rfl]
+    | error e => simp [Cell.complete, Cell.evaluated, permanent e rfl]
   simp [settled, Heap.write, lt]
 
 theorem force_retry (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Work)
@@ -100,6 +136,6 @@ theorem force_retry (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Work)
       final.heap[a]? = some (.suspended job) := by
   refine ⟨_, force_suspended ops p a s job found w w' _ after work, ?_⟩
   have lt := (Array.getElem?_eq_some_iff.mp live).choose
-  simp [Heap.complete, resource, Heap.write, lt]
+  simp [Cell.complete, resource, Heap.write, lt]
 
 end NixLean.Runtime

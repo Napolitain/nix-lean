@@ -94,7 +94,55 @@ inductive Work where
   | unavailable (name : String)
   deriving Inhabited
 
-abbrev Cell := Heap.Cell Work Value Diagnostic
+/-- Runtime storage inlines the payload of each pending job. In particular
+    an expression retains its environment and term directly, and compact
+    calls contain just the function and argument addresses. -/
+inductive Cell where
+  | reserved
+  | evaluating
+  | succeeded (value : Value)
+  | failed (error : Diagnostic)
+  | expr (env : Env) (term : Expr)
+  | namedLambda (env : Env) (term : Expr) (name : String)
+  | call (fn : Addr) (args : List Addr)
+  | call1 (fn x : Addr)
+  | call2 (fn x y : Addr)
+  | field (source : Addr) (name : String)
+  | lookupPath
+  | unavailable (name : String)
+  deriving Inhabited
+
+namespace Cell
+
+@[inline] def suspended : Work → Cell
+  | .expr env term => .expr env term
+  | .namedLambda env term name => .namedLambda env term name
+  | .call f args => .call f args
+  | .call1 f x => .call1 f x
+  | .call2 f x y => .call2 f x y
+  | .field a key => .field a key
+  | .lookupPath => .lookupPath
+  | .unavailable name => .unavailable name
+
+@[inline] def evaluated : Except Diagnostic Value → Cell
+  | .ok v => .succeeded v
+  | .error e => .failed e
+
+/-- The active job retains its original cell until completion. The
+    interpreter can restore that very cell when retrying a resource error. -/
+@[inline] def inspect : Cell → Heap.Demand Cell Value Diagnostic
+  | .reserved => .invalid
+  | .evaluating => .reentry
+  | .succeeded v => .cached (.ok v)
+  | .failed e => .cached (.error e)
+  | pending => .run pending
+
+@[inline] def complete (retry : Diagnostic → Bool) (pending : Cell) (r : Except Diagnostic Value) : Cell :=
+  match r with
+  | .ok v => .succeeded v
+  | .error e => if retry e then pending else .failed e
+
+end Cell
 
 /-- Intern the immutable contents of a field name. Each use still owns a
     distinct address. The index excludes any string with a context. -/

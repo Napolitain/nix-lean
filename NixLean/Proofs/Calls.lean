@@ -45,10 +45,10 @@ theorem force_unary (ops : Ops) (p : Pos) (s : Machine) (a f x : Addr)
   rw [force_suspended ops p a _ _ found w w' r after (by
     rw [runWork_unary, begin_install]; exact work)]
   cases r with
-  | ok => simp [needsRetry, Heap.complete, Heap.Cell.evaluated]
+  | ok => simp [needsRetry, Cell.complete, Cell.evaluated]
   | error d =>
     by_cases retry : d.category = "resource" <;>
-      simp [needsRetry, Heap.complete, Heap.Cell.evaluated, retry, install]
+      simp [needsRetry, Cell.complete, Cell.evaluated, retry, install]
 
 /-- With the running slot still live, the next legal demands observe a
     memoized result or the original suspension ready to retry. -/
@@ -59,7 +59,7 @@ theorem later_demand (ops : Ops) (p : Pos) (s : Machine) (a f x : Addr)
     (live : after.heap[a]? = some .evaluating) (compact : Bool) :
     ∃ next, (force ops p a).run.run (install s a f x compact) w = .ok (r, next) w' ∧
       if needsRetry r then next.heap[a]? = some (.suspended (unary compact f x))
-      else ∀ (other : Machine), Heap.History next.heap other.heap →
+      else ∀ (other : Machine), Cell.History next.heap other.heap →
         ∀ (ops' : Ops) (q : Pos), (force ops' q a).run.run other = pure (r, other.hit) := by
   refine ⟨_, force_unary ops p s a f x existsSlot w w' r after work compact, ?_⟩
   have lt := (Array.getElem?_eq_some_iff.mp live).choose

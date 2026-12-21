@@ -1,5 +1,5 @@
 import NixLean.Proofs.FieldIndex
-import NixLean.Proofs.Heap
+import NixLean.Proofs.PackedCell
 import NixLean.Runtime.MappedFields
 import NixLean.Eval.Force
 
@@ -35,7 +35,7 @@ theorem mappedBatch_fallback {α : Type} (fields : Std.TreeMap String α) (strid
 namespace FieldIndex
 
 structure Extends (before after : Array Cell) : Prop where
-  legal : Heap.History before after
+  legal : Cell.History before after
   kept : ∀ {i : Nat} {c : Cell}, before[i]? = some c → after[i]? = some c
 
 theorem Extends.push (heap : Array Cell) (cell : Cell) : Extends heap (heap.push cell) := by

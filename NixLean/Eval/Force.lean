@@ -18,7 +18,7 @@ def evalNamed (ops : Ops) (env : Env) (e : Expr) (label : Option String) : EvalM
       | other => return other
     ops.eval env e
 
-def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
+@[inline] def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
   | .expr env term => ops.eval env term
   | .namedLambda env term name => evalNamed ops env term (some name)
   | .call fn args => do appMany ops p (← ops.force p fn) args
@@ -36,23 +36,37 @@ def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
     return .list entries
   | .unavailable name => failAt p "unsupported" s!"builtins.{name} is not implemented"
 
+/-- Each constructor specializes the same action used in the protocol.
+    The final branch cannot be reached from a successful demand. -/
+def runPacked (ops : Ops) (p : Pos) : Cell → EvalM Value
+  | .expr env term => runWork ops p (.expr env term)
+  | .namedLambda env term name => runWork ops p (.namedLambda env term name)
+  | .call f args => runWork ops p (.call f args)
+  | .call1 f x => runWork ops p (.call1 f x)
+  | .call2 f x y => runWork ops p (.call2 f x y)
+  | .field a key => runWork ops p (.field a key)
+  | .lookupPath => runWork ops p .lookupPath
+  | .unavailable name => runWork ops p (.unavailable name)
+  | .reserved | .evaluating | .succeeded _ | .failed _ =>
+    failAt p "internal" "expected suspended work"
+
 def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
-  match Heap.inspect (← getCell p a) with
+  match Cell.inspect (← getCell p a) with
   | .invalid => failAt p "internal" "uninitialized recursive binding"
   | .reentry => failAt p "recursion" "infinite recursion encountered"
   | .cached result =>
     bump fun s => { s with hits := s.hits + 1 }
     ofExcept result
-  | .run work =>
+  | .run pending =>
     putCell a .evaluating
     bump fun s => { s with forced := s.forced + 1 }
     try
-      let v ← runWork ops p work
-      putCell a (Heap.complete (·.category == "resource") work (.ok v))
+      let v ← runPacked ops p pending
+      putCell a (Cell.complete (·.category == "resource") pending (.ok v))
       return v
     catch err =>
       -- A fuel limit is a property of the run. Never memoize it as a Nix exception.
-      putCell a (Heap.complete (·.category == "resource") work (.error err))
+      putCell a (Cell.complete (·.category == "resource") pending (.error err))
       throw err
 
 def deep (ops : Ops) (p : Pos) (seen : Std.HashSet Addr) (a : Addr) :

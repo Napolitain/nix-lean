@@ -94,7 +94,9 @@ available to Lean's kernel. A total recursive call consumes depth without
 requiring a termination claim about Nix programs.
 
 The [heap layout](docs/CELL-LAYOUT.md) distinguishes successful and
-failed cells directly. [Unary calls](docs/CALLS.md) can retain two
+failed cells directly. A pending cell holds its job's payload directly
+until a demand marks the slot as evaluating. A retry restores the original
+cell. [Unary calls](docs/CALLS.md) can retain two
 addresses without a list. A batch that would exceed the allocation limit
 takes the checked loop, preserving the exact first failure.
 

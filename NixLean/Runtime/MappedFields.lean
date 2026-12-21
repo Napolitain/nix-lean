@@ -12,7 +12,7 @@ def fieldCell (key : String) (table : FieldNames) : Cell × FieldNames :=
     let cell : Cell := .evaluated (.ok (.string key))
     (cell, table.insert key ⟨cell, rfl⟩)
 
-def mappedCall (compact : Bool) (fn x y : Addr) : Work :=
+@[inline] def mappedCall (compact : Bool) (fn x y : Addr) : Work :=
   if compact then .call2 fn x y else .call fn [x, y]
 
 def fieldName (compact : Bool) (key : String) : EvalM Addr := do

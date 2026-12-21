@@ -119,7 +119,7 @@ theorem visit_heap (s : Machine) (event : Event) : (visit s event).heap = s.heap
 
 theorem active (s : Machine) (a : Addr) (job : Work)
     (ready : s.heap[a]? = some (.suspended job)) :
-    Heap.History s.heap (s.beginDemand a).heap ∧
+    Cell.History s.heap (s.beginDemand a).heap ∧
     ∀ event, (visit (s.beginDemand a) event).heap[a]? = some .evaluating := by
   refine ⟨.update (.refl _) ready (.start _), ?_⟩
   intro event
@@ -129,8 +129,8 @@ theorem active (s : Machine) (a : Addr) (job : Work)
 private theorem completion (c : Code) (outer : Env) (a : Addr) (p : Pos) (s : Machine) (n : Nat) :
     let event := request c.kind false (room s) (n+1)
     let ran := visit (s.beginDemand a) event.2
-    {ran with heap := Heap.write ran.heap a (Heap.complete (·.category == "resource")
-        (c.job outer a) (c.readback outer a p event.1))} = c.next outer a s event.2 := by
+    {ran with heap := Heap.write ran.heap a (Cell.complete (·.category == "resource")
+        (.suspended (c.job outer a)) (c.readback outer a p event.1))} = c.next outer a s event.2 := by
   simp only [request, Bool.false_eq_true, ↓reduceIte]
   split
   · rfl
@@ -174,7 +174,7 @@ theorem other (c : Code) (outer : Env) (s : Machine) (event : Event) {a i : Addr
 theorem history (c : Code) (outer : Env) (s : Machine) (depth : Nat) (a : Addr) (cached : Bool)
     (ready : s.heap[a]? = some (c.cell outer a cached)) :
     let event := (request c.kind cached (room s) depth).2
-    Heap.History s.heap (c.next outer a s event).heap := by
+    Cell.History s.heap (c.next outer a s event).heap := by
   cases depth with
   | zero => exact .refl _
   | succ depth =>
@@ -195,7 +195,7 @@ theorem history (c : Code) (outer : Env) (s : Machine) (depth : Nat) (a : Addr) 
 /-- A legal history alone need not protect outstanding work. In this
     fragment even a failed demand leaves all enclosing active slots live. -/
 structure Protects (s t : Machine) : Prop where
-  legal : Heap.History s.heap t.heap
+  legal : Cell.History s.heap t.heap
   live : ∀ i : Addr, s.heap[i]? = some .evaluating → t.heap[i]? = some .evaluating
 
 theorem Protects.trans {s t u : Machine} (st : Protects s t) (tu : Protects t u) : Protects s u :=
@@ -231,7 +231,7 @@ theorem settle (prim : Primitives) (depth : Nat) (p : Pos) (outer : Env) (c : Co
     let r := c.view outer a (meaning c.kind)
     let t := c.next outer a s .settle
     ((operations prim (depth+3)).force p a).run.run s = pure (r, t) ∧ Protects s t ∧
-      ∀ (u : Machine), Heap.History t.heap u.heap → ∀ (ops : Ops) (q : Pos),
+      ∀ (u : Machine), Cell.History t.heap u.heap → ∀ (ops : Ops) (q : Pos),
         (force ops q a).run.run u = pure (r, u.hit) := by
   have adequate :
       request c.kind false (room s) (depth+3) = (.answer (meaning c.kind), .settle) := by

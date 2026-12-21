@@ -188,7 +188,7 @@ theorem install_full (ops : Ops) (p : Pos) (outer : Env) (c : Code) (s : Machine
     simp only [Code.group, extra, pair_binder _ _ _ _ _ _ name, bind_error fail]
 
 theorem install_history (outer : Env) (c : Code) (s : Machine) :
-    Heap.History s.heap (c.install outer s).heap := by
+    Cell.History s.heap (c.install outer s).heap := by
   unfold Code.install
   dsimp only
   rw [← replace_last s.heap .reserved (.suspended _)]
@@ -216,7 +216,7 @@ theorem unused (prim : Primitives) (depth : Nat) (p q : Pos) (outer : Env) (c : 
     (direct : s.redirects.isEmpty) :
     ((operations prim (depth+2)).eval outer (c.term p (.loc q (.int n.toInt)))).run.run s =
       pure (.ok (.int n.toInt), c.install outer (advance s 2)) ∧
-    Heap.History s.heap (c.install outer (advance s 2)).heap := by
+    Cell.History s.heap (c.install outer (advance s 2)).heap := by
   refine ⟨?_, install_history outer c s⟩
   refine (enter (operations prim (depth+1)) p outer c s _ space (by omega) name direct).trans ?_
   exact eval_int (operations prim depth) (c.scope outer s.heap.size) q n

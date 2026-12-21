@@ -38,16 +38,14 @@ private def Census.inc (c : Census) (tag : String) : Census :=
 private def count (calls : Bool) (c : Census) : Cell → Census
   | .reserved => c.inc "reserved"
   | .evaluating => c.inc "evaluating"
-  | .suspended w =>
-    match w with
-    | .call1 .. => c.inc (if calls then "packed1" else "call1")
-    | .call2 .. => c.inc "packed2"
-    | .call _ args => c.inc s!"call{args.length}"
-    | .field .. => c.inc "field"
-    | .lookupPath => c.inc "lookupPath"
-    | .unavailable .. => c.inc "unavailable"
-    | .expr env term => (c.capture env term).inc "expr"
-    | .namedLambda env term _ => (c.capture env term).inc "namedLambda"
+  | .call1 .. => c.inc (if calls then "packed1" else "call1")
+  | .call2 .. => c.inc "packed2"
+  | .call _ args => c.inc s!"call{args.length}"
+  | .field .. => c.inc "field"
+  | .lookupPath => c.inc "lookupPath"
+  | .unavailable .. => c.inc "unavailable"
+  | .expr env term => (c.capture env term).inc "expr"
+  | .namedLambda env term _ => (c.capture env term).inc "namedLambda"
   | .failed _ => c.inc "failed"
   | .succeeded v =>
     let c := c.inc ("value." ++ v.kind)

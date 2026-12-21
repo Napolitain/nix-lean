@@ -33,7 +33,7 @@ inductive Demand (Task Value Error : Type) where
   | .succeeded v => .cached (.ok v)
   | .failed e => .cached (.error e)
 
-def write (h : Array (Cell τ ν ε)) (a : Addr) (v : Cell τ ν ε) : Array (Cell τ ν ε) :=
+def write (h : Array α) (a : Addr) (v : α) : Array α :=
   h.setIfInBounds a v
 
 /-- Resource exhaustion may be retried under a new budget. Language

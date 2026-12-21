@@ -77,7 +77,7 @@ private def active (s : Machine) (env : Env) (arg : Expr) : Machine :=
 /-- The first read evaluates the argument exactly once and installs the
     result with the interpreter's usual retry policy. -/
 def complete (s : Machine) (env : Env) (arg : Expr) (spent : Nat) (out : Core.Outcome) : Machine :=
-  let cell := Heap.complete (·.category == "resource") (.expr env arg : Work) (observe out)
+  let cell := Cell.complete (·.category == "resource") (.suspended (.expr env arg)) (observe out)
   {s with heap := s.heap.push cell
           stats := { s.stats with expressions := s.stats.expressions + 4 + spent
                                   applications := s.stats.applications + 1
@@ -105,7 +105,7 @@ private theorem first_read (prim : Primitives) (depth : Nat) (q : Pos) (x : Stri
   rw [next, lexical_read _ _ _ _ ordinary found budget, same]
   have reserved : pending.heap[a]? = some (.suspended job) := Array.getElem?_push_size
   have update : { done with
-      heap := Heap.write done.heap a (Heap.complete (·.category == "resource") job (observe out)) } =
+      heap := Heap.write done.heap a (Cell.complete (·.category == "resource") (.suspended job) (observe out)) } =
       complete s env arg spent out := by
     simp only [done, active, a, before, advance, call, suspend, Machine.beginDemand, job,
       complete, replace_last]
