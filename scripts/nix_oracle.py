@@ -114,6 +114,23 @@ def limits(timeout, *, lean=False, output=MAX_OUTPUT):
         bound(resource.RLIMIT_AS, 2 * MEMORY)
 
 
+def darwin_resident(pid):
+    """Sample a child directly using the macOS sys/proc_info.h task ABI."""
+    import ctypes
+
+    # struct proc_taskinfo starts with six uint64_t counters (virtual size,
+    # then resident bytes) followed by twelve int32_t fields. Check bytes read.
+    task = (ctypes.c_uint64 * 12)()
+    pidinfo = ctypes.CDLL(None, use_errno=True).proc_pidinfo
+    pidinfo.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_int)
+    pidinfo.restype = ctypes.c_int
+    proc_pidtaskinfo = 4
+    if pidinfo(pid, proc_pidtaskinfo, 0, task, ctypes.sizeof(task)) != ctypes.sizeof(task):
+        code = ctypes.get_errno()
+        raise OSError(code, "could not sample child memory")
+    return task[1]
+
+
 def wait(proc, timeout):
     deadline = time.monotonic() + timeout
     while True:
@@ -126,9 +143,18 @@ def wait(proc, timeout):
         except subprocess.TimeoutExpired:
             # Darwin rejects RLIMIT_AS and RLIMIT_DATA. Sample RSS instead.
             if sys.platform == "darwin" and remaining > 0.1:
-                result = subprocess.run(["/bin/ps", "-o", "rss=", "-p", str(proc.pid)],
-                                        capture_output=True, text=True)
-                if result.returncode == 0 and int(result.stdout) * 1024 > MEMORY:
+                try:
+                    rss = darwin_resident(proc.pid)
+                except (OSError, AttributeError):
+                    # A process can disappear from the task table a little
+                    # before waitpid can reap it. Keep the original deadline.
+                    grace = max(0, min(0.05, deadline - time.monotonic()))
+                    try:
+                        return proc.wait(grace), ""
+                    except subprocess.TimeoutExpired:
+                        failure = "timeout" if time.monotonic() >= deadline else "memory-monitor"
+                        break
+                if rss > MEMORY:
                     failure = "memory-limit"
                     break
     try:

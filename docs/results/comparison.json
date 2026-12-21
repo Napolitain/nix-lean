@@ -1013,7 +1013,7 @@
     "Tests/corpus.nixpkgs.jsonl": "404d2d45f8883e57abefb23516d7a403d0716136d46f98ccbd2a3006a5daf29a",
     "scripts/nix_fuzz.py": "b422eee677d53e449b1a7af9c3acb3a89287f6ee296095b3432c9388180978f4",
     "scripts/differential.py": "52147e5acfbe1e77745d003c6801bd3afe4984dc4edfac081897b791ecac32c7",
-    "scripts/nix_oracle.py": "ba0da99f4d9ae4cd8fab98bf1aa101c9a6a8bc788c229a1338cf5d73355f7296",
+    "scripts/nix_oracle.py": "f21a43dce2246d8d869bfbbc6c825eb6f0cf3860306148481ef747f366d1a3e3",
     "scripts/upstream_sweep.py": "72f43a713ddd8b41c90bec7ef5d5843980fbf49232bfcf8c81be5926cce4eb16",
     "Tests/Contexts.py": "ba44cb35e2e33415691f1d8fb8df147f035d5a1b92eaa3ac3c858e780c35a2ed",
     "Tests/Sharing.py": "ed7f927b7683b4ea5d15ca5a395e7ce118a06fa85ef67e168b1b31bc055ba14b"

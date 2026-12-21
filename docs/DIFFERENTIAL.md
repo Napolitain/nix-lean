@@ -302,5 +302,11 @@ and do not guarantee identical usable heap sizes.
 
 macOS rejects those limits, so the runner samples resident memory
 roughly every 100 ms and kills an evaluator observed above 1 GiB.
+The parent reads the child's resident bytes through
+[proc_pidinfo](https://github.com/apple-oss-distributions/xnu/blob/main/libsyscall/wrappers/libproc/libproc.h)
+and checks the [task record size](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/proc_info.h).
+This works inside a Darwin package sandbox where `/bin/ps` is unavailable.
+Failure to sample a live process aborts that attempt. The
+[monitor tests](../scripts/test_child_limits.py) run in the package checks.
 Fast memory spikes can escape sampling. The once-per-run NAR hash
 check has a separate 120-second limit.

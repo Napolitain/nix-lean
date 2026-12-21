@@ -9,6 +9,7 @@ python3 scripts/audit.py
 python3 scripts/builtin_matrix.py --check
 python3 scripts/test_cli.py -v
 python3 Tests/Fields.py
+python3 scripts/test_child_limits.py -v
 python3 Tests/Profiles.py --smoke
 .lake/build/bin/retention 'builtins.mapAttrs (n: v: v) { x = 1; }' >/dev/null
 python3 scripts/bench_test.py -v
