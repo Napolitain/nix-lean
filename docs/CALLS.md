@@ -79,6 +79,10 @@ The [proofs](../NixLean/Proofs/Calls.lean) distinguish the two transformations.
   the same chosen unary representation. This includes errors and their
   partial heaps. `batch_fallback` characterizes all declined batches.
 
+[Repeated forcing](CALL-HISTORY.md) extends the comparison to any finite
+sequence of demands on the same slot. It handles host errors and removes
+the returning-action premise by comparing the entire observed IO actions.
+
 The single-slot comparison fixes the rest of the machine. Equivalence of
 arbitrary computations over two heaps that differ at many addresses remains
 open. These results also leave general agreement with upstream Nix open.

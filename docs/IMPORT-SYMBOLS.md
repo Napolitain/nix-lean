@@ -42,8 +42,9 @@ direct view to repeated insertion. `staged_exact` proves equal table size,
 every rank and every committed lookup. `staged_order` proves the additions
 are fresh and match the direct IDs in order, without gaps. `valid_commit`
 preserves validity from any valid incoming table. These properties apply
-to every prefix of a name stream. Equivalence of the grammar's operations
-and interpreter state transitions is tested separately.
+to every prefix of a name stream. [Replay](SYMBOL-REPLAY.md) also preserves the entire table for any such
+stream and any subsequent interpreter action. The grammar's generation
+of the stream is compared in tests with separate scoped-import witnesses.
 
 Run focused checks inside the pinned development environment.
 
