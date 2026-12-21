@@ -27,9 +27,9 @@ record of work, independent of the proposed calendar.
    outputs and failures. The oracle version must remain distinguishable
    from the version of NixLean.
 2. **Prove whole histories for a recursive fragment.** [Issue 11](https://github.com/Napolitain/nix-lean/issues/11)
-   connects actual evaluation to legal heap updates and distinguishes
-   divergence, black holes, shared failures and productive recursive data.
-   Preserve observations of nested functions before attempting inlining.
+   now includes [interleaved demands and exact heap histories](docs/RECURSION.md)
+   for independently recursive slots, with retry, reentry and productive
+   observations. Next cover mutually recursive groups and redirected slots.
 3. **Reduce package evaluation cost.** [Issue 12](https://github.com/Napolitain/nix-lean/issues/12)
    uses metadata and module workloads to investigate retention, environment
    cost and the time spent parsing imports. Require a switchable comparison,

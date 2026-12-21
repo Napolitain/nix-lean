@@ -20,12 +20,12 @@ The [audit script](scripts/audit.py) checks Lean sources for forbidden
 proof mechanisms. It builds the library and asks `leanchecker` to replay
 each compiled declaration against its module's imports. The audit checks
 the replay log against every library source, currently the umbrella module
-and 83 modules under `NixLean/`, including [31 proof modules](NixLean/Proofs).
+and 91 modules under `NixLean/`, including [37 proof modules](NixLean/Proofs).
 Replay uses the same Lean kernel. It adds a check on the compiled library
 and leaves the kernel in the trusted base.
 
 The script also runs each `Tests/*Audit.lean` file with warnings as errors.
-The current twelve files request **221 dependency reports** via
+The current thirteen files request **280 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
 witnesses and helper lemmas. It measures audit coverage, never the number
@@ -88,6 +88,7 @@ identifies work with no such proof, including unsupported features.
 | Lexical scope and closures | [Nearest slot, shadowing, captured frames and argument forwarding](docs/LEXICAL.md). `shared_argument` compares both engines for `(x: x + x) E` with a nonliteral certified integer argument, normal globals, no redirects and sufficient resources | Dynamic `with` lookup, pattern defaults, aliasing in general recursive groups and higher-order equality are tested |
 | Lazy evaluation and recursion | [`run_iff`, `diverges_iff` and `prefix_shares`](NixLean/Proofs/Lazy.lean) for an [independent lazy calculus](NixLean/Semantics/Lazy.lean). [Examples](NixLean/Proofs/LazyExamples.lean) distinguish reentry, ignored arguments, successful and failing memoization, and divergence | A simulation of the entire reference interpreter by that calculus is open. One exhausted budget cannot establish divergence |
 | Real heap and forcing | [Heap stability](NixLean/Proofs/Heap.lean), [`force_once` and `force_retry`](NixLean/Proofs/Force.lean) and [actual execution examples](NixLean/Proofs/ForceExamples.lean). A returned non-resource outcome with a live active slot persists through legal heap changes | Requires that recursive jobs preserve the live slot and later changes satisfy `Heap.History`. Proving this for every interpreter operation is open |
+| Recursive interpreter histories | [Real binders and arbitrary finite demand schedules](docs/RECURSION.md) for independent recursive groups with aliases, failures, retries, productive cycles and a shared step budget. The closure and reentry fragment refines the separate lazy relation | General mutual recursion, redirected slots and arbitrary intervening jobs remain open |
 | String contexts | [Append and join](NixLean/Proofs/Context.lean) preserve exactly the union of dependency memberships. [Dependency conversions](NixLean/Proofs/Dependencies.lean) characterize discarding and adding outputs | [Read-only transformations](docs/CONTEXTS.md) are tested. Store existence, realization and copy semantics are open |
 | Attributes | [Static path demand, defaults and merge](docs/SELECTION.md), right-biased [lookup and source positions](NixLean/Proofs/Context.lean) and [fast vs scanning intersection](NixLean/Proofs/Intersection.lean) for every key | Dynamic names, `__overrides`, order and pointer-sensitive equality are tested |
 | Arithmetic | [Checked bounds](NixLean/Proofs/Scalar.lean), [interpreter arithmetic and division](NixLean/Proofs/InterpreterArithmetic.lean), [bitwise operations](Tests/VersionsAudit.lean) | Mixed and floating-point arithmetic, decimal conversion and JSON rendering are tested |
