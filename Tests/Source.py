@@ -350,7 +350,10 @@ def check(nix, binary, root):
     lean = subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", "--run",
                            "Tests/Source.lean", "--manifest"], cwd=ROOT, timeout=90,
                           input=json.dumps(requests), capture_output=True, text=True)
-    require(lean.returncode == 0, "Lean source tests failed: " + lean.stderr)
+    if lean.returncode:
+        # Lean sends elaboration errors to stdout. Only bounded diagnostics
+        # from this fixed, synthetic manifest are suitable for CI logs.
+        raise ValueError(f"Lean source tests exited {lean.returncode}: " + (lean.stderr or lean.stdout)[:1024])
     results = json.loads(lean.stdout)
     require(len(results) == len(expected), "manifest result count")
     for (key, archive, path), got in zip(expected, results):
@@ -369,6 +372,8 @@ def main():
     parser.add_argument("--nix", default="nix")
     parser.add_argument("--archive-only", action="store_true", help="omit the native CLI checks")
     args = parser.parse_args()
+    # The default native build omits proof-only imports of Tests/Source.lean.
+    subprocess.run(["lake", "build", "NixLean.Proofs.SourceArchive"], cwd=ROOT, timeout=180, check=True)
     nix = Engine("nix", args.nix, TIMEOUT)
     with tempfile.TemporaryDirectory(prefix="nixlean-source-") as directory:
         root = Path(directory).resolve() / "input"

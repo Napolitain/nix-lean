@@ -124,8 +124,12 @@ retains its own policy.
    operations. The running evaluator, sandbox, caches, GC and activation
    remain under Nix control.
 
-The first two steps have evidence for a restricted subset, including
-the public [test report](results/graph.json). Only upstream Nix registers
-objects in these tests. The last two steps require a separate adapter
-and authorization to use its target. A read-only evaluation cannot
-transition to registration.
+The first three steps have evidence for a restricted subset. See the
+[direct comparison](results/graph.json) and the [registration
+test](REGISTRATION.md) using Nix's CLI and disposable local stores
+with no concurrent garbage collector. Only upstream Nix writes objects.
+The registration test seeds authenticated source objects separately
+and reads back the complete reachable derivations after registration.
+Production use still needs source materialization, protection against
+concurrent collection and an authorized destination. The executable
+remains read-only.

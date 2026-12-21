@@ -25,7 +25,9 @@ The interpreter can compute a **read-only GNU Hello derivation graph**
 from the standard pinned nixpkgs entry. [Three package targets](docs/GRAPH.md)
 matched the upstream oracle on 1,398 derivation observations and 4,265,310
 literal bytes, including direct references and output paths. NixLean writes
-nothing to a store. These are compatibility tests. The
+nothing to a store. A [separate test](docs/REGISTRATION.md) passed
+these plans to Nix for registration and verified their contents in
+disposable stores. These are compatibility tests. The
 [graph proof](docs/GRAPH-PROOF.md) establishes reachability for the supplied
 plans and leaves the correctness of their contents open.
 

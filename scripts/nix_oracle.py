@@ -78,7 +78,25 @@ def sandbox(binary, cwd, engine):
     raise ValueError("the differential suite requires macOS sandbox-exec or Linux bubblewrap")
 
 
-def limits(timeout):
+def lean_process(command):
+    """Recognize the direct or bubblewrapped native snapshot, never an expression argument."""
+    i = 0
+    if Path(command[0]).name == "bwrap":
+        if "--" not in command:
+            return False
+        i = command.index("--") + 1
+    return i < len(command) and Path(command[i]).name == "nixlean"
+
+
+def runtime_env():
+    # A Linux Lean 4.35 executable reserves a 1 GiB thread stack before main.
+    # Limit the *second* stack and arena reservation within the same 2 GiB AS cap.
+    if sys.platform.startswith("linux"):
+        return {"LEAN_STACK_SIZE_KB": "65536", "MIMALLOC_ARENA_RESERVE": "32768"}
+    return {}
+
+
+def limits(timeout, *, lean=False, output=MAX_OUTPUT):
     """Only invoked by subprocess from this single-threaded test runner."""
     def bound(kind, limit):
         _, hard = resource.getrlimit(kind)
@@ -87,10 +105,12 @@ def limits(timeout):
 
     bound(resource.RLIMIT_CORE, 0)
     bound(resource.RLIMIT_CPU, math.ceil(timeout) + 1)
-    bound(resource.RLIMIT_FSIZE, MAX_OUTPUT)
+    bound(resource.RLIMIT_FSIZE, output)
     bound(resource.RLIMIT_NOFILE, 256)
     if sys.platform.startswith("linux"):
-        bound(resource.RLIMIT_DATA, MEMORY)
+        # Linux charges anonymous pthread stacks to DATA. The extra GiB is
+        # already reserved before the evaluator starts. Keep the AS cap fixed.
+        bound(resource.RLIMIT_DATA, 2 * MEMORY if lean else MEMORY)
         bound(resource.RLIMIT_AS, 2 * MEMORY)
 
 
@@ -133,11 +153,13 @@ def run(command, cwd, timeout):
         "NIX_USER_CONF_FILES": "/dev/null", "NIX_PATH": "",
         "PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC", "NO_COLOR": "1",
     }
+    env.update(runtime_env())
+    lean = lean_process(command)
     # Parent-owned, unlinked files also bound the amount of output we buffer.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         with subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                               stdout=out, stderr=err, start_new_session=True,
-                              preexec_fn=lambda: limits(timeout)) as proc:
+                              preexec_fn=lambda: limits(timeout, lean=lean)) as proc:
             code, failure = wait(proc, timeout)
             if not failure:
                 if max(out.tell(), err.tell()) >= MAX_OUTPUT or code == -signal.SIGXFSZ:
@@ -187,7 +209,7 @@ CATEGORIES = [
     ("search", r"^file .* was not found in the nix search path|"
                r"^cannot look up .* in pure evaluation mode"),
     ("io", r"does not exist|no such file or directory|cannot read file|"
-           r"doesn't represent an absolute path|not a directory"),
+           r"doesn't represent an absolute path|not a directory|can not be resolved in pure mode"),
     ("type", r"requires a function|expected |cannot (?:add|coerce|compare|concatenate|subtract|multiply|divide)|"
              r"not a function|cannot update|not comparable|cannot convert"),
 ]

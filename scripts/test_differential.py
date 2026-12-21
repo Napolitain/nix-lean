@@ -5,11 +5,24 @@ import unittest
 
 from differential import CORPORA, comparable, read_cases
 from nix_fuzz import FAMILIES, generate, minimize
-from nix_oracle import Engine, ROOT, Process, normalized, observe, snapshot, snix_observation
+from nix_oracle import Engine, ROOT, Process, lean_process, normalized, observe, snapshot, snix_observation
 from upstream_sweep import eval_status, unsupported_feature
 
 
 class ObservationTests(unittest.TestCase):
+    def test_native_command_selection(self):
+        wrapper = ["/nix/store/tool/bin/bwrap", "--unshare-all", "--ro-bind", "/tmp", "/tmp"]
+        for command in (["/tmp/work/nixlean", "--version"],
+                        wrapper + ["--", "/tmp/work/nixlean", "eval", "--expr", "true"]):
+            self.assertTrue(lean_process(command))
+        for command in (wrapper, wrapper + ["--"], ["/tmp/nix", "--", "/tmp/nixlean"],
+                        wrapper + ["--", "/bin/nix", "eval", "--expr", "/tmp/nixlean"]):
+            self.assertFalse(lean_process(command))
+
+    def test_pure_home_error(self):
+        frame = {"raw_msg": "the path '~/example' can not be resolved in pure mode", "level": 0}
+        self.assertEqual(observe(Process(1, "", "@nix " + json.dumps(frame)), True), {"exit": 1, "error": "io"})
+
     def test_strict_json(self):
         def observe_json(text):
             return observe(Process(0, text, ""), False)

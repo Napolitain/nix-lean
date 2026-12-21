@@ -101,7 +101,8 @@ process's resident memory, native stack or the cost of each primitive.
 directories and Nix store read-only, clears the ambient environment,
 blocks networking, limits files and CPU, and kills timed-out process
 groups. Darwin RSS monitoring is sampled and may miss transient peaks.
-The Linux policy additionally uses address-space and data limits. No
+The [Linux policy](docs/DIFFERENTIAL.md#isolation-and-limits) caps
+address space and accounts for Lean's runtime stack in its data limit. No
 weaker fallback runs generated programs. Fixed package checks execute
 trusted repository cases inside the Nix build. The timing harness uses
 trusted frozen inputs without differential sandbox startup overhead.
@@ -129,6 +130,13 @@ has no store client or registration path. A name alone cannot establish
 that an object exists. A future adapter would need explicit contracts
 for authorization, closure registration, content identity, protocol and
 read-back. See [the store study](docs/STORE.md).
+
+The [registration test](docs/REGISTRATION.md) separately trusts Nix to
+authenticate the source copy, validate derivation additions and report
+store validity. The adapter translates a restricted ATerm format to
+version 4 JSON outside the evaluator. Reading back both literal bytes
+and structured data tests this translation. No mathematical proof
+connects the adapter, the database or Nix's CLI to the graph theorem.
 
 The [incremental prototype](docs/CACHE.md) assumes complete, current,
 materialized scalar inputs. Its type-indexed entries carry proofs of

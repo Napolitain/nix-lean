@@ -39,9 +39,10 @@ record of work, independent of the proposed calendar.
    validation. Keep derivations and unmodeled effects out of the cache.
 5. **Compare real store graphs.** [Issue 14](https://github.com/Napolitain/nix-lean/issues/14)
    has [direct comparison evidence](docs/GRAPH.md) for all reachable
-   derivations of three Hello targets. Upstream Nix writes its own oracle
-   graph to a temporary store. Testing the registration of NixLean plans
-   requires a separate authorized adapter.
+   derivations of three Hello targets. A [test adapter](docs/REGISTRATION.md)
+   registered those plans with Nix in disposable stores using authenticated
+   source objects from the oracle. Next test independent materialization of
+   sources and broaden the package corpus.
 
 ## Long-term acceptance gates
 

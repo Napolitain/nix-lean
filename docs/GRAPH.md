@@ -4,6 +4,8 @@
 transitively. It evaluates in read-only mode. It never writes a store
 object or contacts a daemon. The separate comparison test lets **upstream
 Nix only** register its own derivations in a temporary local store.
+A [second test](REGISTRATION.md) hands the NixLean plans to upstream
+Nix for registration and read-back in another disposable store.
 
 ## Inspecting a graph
 

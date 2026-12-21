@@ -2,20 +2,20 @@
   "nix": "nix (Nix) 2.35.6",
   "sandbox": "darwin",
   "timeout_seconds": 15.0,
-  "nixlean_sha256": "8c6131998fb852ea43bb3f2087b91f460aafa195c2dc55d1b926aa97b0fc0d22",
+  "nixlean_sha256": "f66c99a725783777622d2ed1644d09b7ba18cb0ba06634f48043520e47a79a25",
   "suites": {
     "nix-lang": {
       "narHash": "sha256-zy3nFndFDX1VcE0kF2rsbRNxHgtIAfgFFhLP2+1NgE4=",
       "counts": {
         "skip-fixture": 16,
-        "matched-error": 210,
+        "matched-error": 215,
         "skip-flags": 19,
         "reference-unclassified": 30,
         "reference-output-limit": 3,
         "skip-postprocess": 1,
-        "candidate-unsupported": 36,
+        "candidate-unsupported": 28,
         "skip-non-utf8": 1,
-        "matched-value": 107,
+        "matched-value": 110,
         "skip-exp.xml": 3,
         "different": 1,
         "reference-non-json": 1,
@@ -862,38 +862,33 @@
         },
         {
           "file": "eval-fail-fromTOML-keyWithNullByte.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-error",
           "nix": "serialization",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "serialization"
         },
         {
           "file": "eval-fail-fromTOML-overflow.nix",
           "status": "reference-unclassified",
           "nix": "unclassified",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "serialization"
         },
         {
           "file": "eval-fail-fromTOML-timestamps.nix",
           "status": "reference-unclassified",
           "nix": "unclassified",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "serialization"
         },
         {
           "file": "eval-fail-fromTOML-underflow.nix",
           "status": "reference-unclassified",
           "nix": "unclassified",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "serialization"
         },
         {
           "file": "eval-fail-fromTOML-valueWithNullByte.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-error",
           "nix": "serialization",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "serialization"
         },
         {
           "file": "eval-fail-functionArgs-1.nix",
@@ -1047,31 +1042,28 @@
         },
         {
           "file": "eval-fail-hashString-1.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-error",
           "nix": "type",
-          "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "interpreter": "type"
         },
         {
           "file": "eval-fail-hashString-2.nix",
           "status": "reference-unclassified",
           "nix": "unclassified",
-          "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "interpreter": "hash"
         },
         {
           "file": "eval-fail-hashString-3.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-error",
           "nix": "type",
-          "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "interpreter": "type"
         },
         {
           "file": "eval-fail-hashfile-missing.nix",
           "status": "candidate-unsupported",
           "nix": "io",
           "interpreter": "unsupported",
-          "feature": "builtins.hashFile"
+          "feature": "other"
         },
         {
           "file": "eval-fail-head-1.nix",
@@ -1355,10 +1347,9 @@
         },
         {
           "file": "eval-fail-placeholder-1.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-error",
           "nix": "type",
-          "interpreter": "unsupported",
-          "feature": "builtins.placeholder"
+          "interpreter": "type"
         },
         {
           "file": "eval-fail-readDir-nonexistent-1.nix",
@@ -2068,10 +2059,9 @@
         },
         {
           "file": "eval-okay-fromTOML.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-value",
           "nix": "value",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "value"
         },
         {
           "file": "eval-okay-fromjson-escapes.nix",
@@ -2115,24 +2105,23 @@
         },
         {
           "file": "eval-okay-groupBy.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-value",
           "nix": "value",
-          "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "interpreter": "value"
         },
         {
           "file": "eval-okay-hashfile.nix",
           "status": "candidate-unsupported",
           "nix": "value",
           "interpreter": "unsupported",
-          "feature": "builtins.hashFile"
+          "feature": "other"
         },
         {
           "file": "eval-okay-hashstring.nix",
           "status": "candidate-unsupported",
           "nix": "value",
           "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "feature": "other"
         },
         {
           "file": "eval-okay-home-path-warn.nix",
@@ -2546,10 +2535,9 @@
         },
         {
           "file": "eval-okay-zipAttrsWith.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-value",
           "nix": "value",
-          "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "interpreter": "value"
         },
         {
           "file": "imported.nix",
@@ -2910,17 +2898,14 @@
       ],
       "unsupported_features": {
         "builtins.derivationStrict": 27,
-        "builtins.fromTOML": 6,
-        "builtins.hashString": 6,
         "builtins.filterSource": 5,
         "store-copy": 4,
         "builtins.fetchurl": 3,
+        "other": 3,
         "builtins.fetchTree": 2,
         "builtins.flakeRefToString": 2,
-        "builtins.hashFile": 2,
         "builtins.toXML": 2,
         "pipe-operator": 1,
-        "builtins.placeholder": 1,
         "builtins.storePath": 1,
         "builtins.break": 1,
         "builtins.convertHash": 1,
@@ -3223,7 +3208,7 @@
           "status": "candidate-unsupported",
           "nix": "value",
           "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "feature": "other"
         },
         {
           "file": "eval-okay-builtins-head-propagate-catchable.nix",
@@ -4442,7 +4427,7 @@
       ],
       "unsupported_features": {
         "builtins.path": 2,
-        "builtins.hashString": 1,
+        "other": 1,
         "builtins.nixVersion": 1
       }
     },
@@ -4451,8 +4436,8 @@
       "counts": {
         "skip-fixture": 11,
         "matched-error": 7,
-        "candidate-unsupported": 5,
-        "matched-value": 52,
+        "candidate-unsupported": 3,
+        "matched-value": 54,
         "skip-exp.xml": 2,
         "reference-output-limit": 1,
         "reference-unclassified": 1,
@@ -4516,7 +4501,7 @@
           "status": "candidate-unsupported",
           "nix": "io",
           "interpreter": "unsupported",
-          "feature": "builtins.hashFile"
+          "feature": "other"
         },
         {
           "file": "eval-fail-path-slash.nix",
@@ -4650,24 +4635,23 @@
         },
         {
           "file": "eval-okay-fromTOML.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-value",
           "nix": "value",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "value"
         },
         {
           "file": "eval-okay-hashfile.nix",
           "status": "candidate-unsupported",
           "nix": "value",
           "interpreter": "unsupported",
-          "feature": "builtins.hashFile"
+          "feature": "other"
         },
         {
           "file": "eval-okay-hashstring.nix",
           "status": "candidate-unsupported",
           "nix": "value",
           "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "feature": "other"
         },
         {
           "file": "eval-okay-if.nix",
@@ -4861,10 +4845,9 @@
         },
         {
           "file": "eval-okay-zipAttrsWith.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-value",
           "nix": "value",
-          "interpreter": "unsupported",
-          "feature": "builtins.hashString"
+          "interpreter": "value"
         },
         {
           "file": "imported.nix",
@@ -4882,8 +4865,7 @@
           "file": "notyetpassing/eval-fail-fromTOML-timestamps.nix",
           "status": "reference-unclassified",
           "nix": "unclassified",
-          "interpreter": "unsupported",
-          "feature": "builtins.fromTOML"
+          "interpreter": "serialization"
         },
         {
           "file": "notyetpassing/eval-okay-attrs6.nix",
@@ -5075,9 +5057,7 @@
         }
       ],
       "unsupported_features": {
-        "builtins.hashFile": 2,
-        "builtins.fromTOML": 2,
-        "builtins.hashString": 2
+        "other": 3
       }
     }
   }

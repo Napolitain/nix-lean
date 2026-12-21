@@ -214,14 +214,16 @@ outside a matching status.
 
 The [file-level report](results/upstream.json) records the source hashes,
 native binary digest, case classifications and unsupported features.
-The comparison ran on macOS with a 15-second wall limit per process.
+The comparison used the default evaluator profile from `31593db` on
+macOS with a 15-second wall limit per process. The optional derivation
+and source features have [separate compatibility checks](GRAPH.md).
 
 | Fixture source | Files | Matching JSON values | Matching errors | Parse decisions only | Different | Unsupported | Reference unavailable | Skipped |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Nix language | 483 | 107 | 210 | 54 | 1 | 36 | 34 | 41 |
+| Nix language | 483 | 110 | 215 | 54 | 1 | 28 | 34 | 41 |
 | Snix native | 251 | 218 | 14 | 0 | 0 | 4 | 8 | 7 |
-| Snix Nix 2.3 | 106 | 52 | 7 | 25 | 0 | 5 | 2 | 15 |
-| Total | 840 | 377 | 231 | 79 | 1 | 45 | 44 | 63 |
+| Snix Nix 2.3 | 106 | 54 | 7 | 25 | 0 | 3 | 2 | 15 |
+| Total | 840 | 382 | 236 | 79 | 1 | 35 | 44 | 63 |
 
 * The 79 parse decisions comprised 24 acceptances and 55 rejections.
 * Skips include helper files, disabled tests, XML output, tests requiring
@@ -284,7 +286,21 @@ service for arbitrary untrusted inputs.
 The default wall timeout is four seconds per evaluator. Expiry kills its
 process group. CPU time is bounded just above the wall timeout, each output
 stream is limited to 1 MiB and the descriptor limit is 256. Linux also
-sets 1 GiB data and 2 GiB address-space limits. macOS rejects those limits,
-so the runner samples resident memory roughly every 100 ms and kills an
-evaluator observed above 1 GiB. Fast memory spikes can escape sampling.
-The once-per-run NAR hash check has a separate 120-second limit.
+sets a 2 GiB address-space limit for every engine. The data limit is
+1 GiB for external evaluators. It is 2 GiB for the NixLean snapshot
+because Linux charges an additional 1 GiB runtime stack reservation to
+this limit before user code executes. Under the original pair of limits,
+even `nixlean --version` failed to start. The
+[Lean 4.35 thread implementation](https://github.com/leanprover/lean4/blob/v4.35.0/src/runtime/thread.cpp#L21-L26)
+defaults to a 1 GiB stack on 64-bit platforms.
+The Linux test environment sets `LEAN_STACK_SIZE_KB=65536` for
+[the main function](https://github.com/leanprover/lean4/blob/v4.35.0/src/runtime/thread.cpp#L160-L185)
+and `MIMALLOC_ARENA_RESERVE=32768` for the allocator. Every engine sees
+the same environment. The earlier runtime stack remains part of the
+unchanged address-space limit. These limits cover virtual mappings
+and do not guarantee identical usable heap sizes.
+
+macOS rejects those limits, so the runner samples resident memory
+roughly every 100 ms and kills an evaluator observed above 1 GiB.
+Fast memory spikes can escape sampling. The once-per-run NAR hash
+check has a separate 120-second limit.

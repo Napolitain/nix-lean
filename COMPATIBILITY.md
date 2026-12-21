@@ -36,7 +36,8 @@ returns an explicit diagnostic. The impure profile adds `currentTime` and
 ## Reproduced observations
 
 The [comparison report](docs/results/comparison.json) records the binary
-digest, seed, source hashes and separate counts for each engine. Tests ran
+digest, seed, source hashes and separate counts for each engine. The
+recorded build used evaluator sources at `31593db`. Tests ran
 on arm64 macOS in a sandbox with the pinned inputs. Values, error
 categories, traces and exit status are compared where applicable. A
 matching expected language error counts as a match. Timeouts, unclassified
@@ -70,9 +71,9 @@ not estimate compatibility with arbitrary Nix source.
 ### Checks beyond the selected corpus
 
 * The [external sweep](docs/DIFFERENTIAL.md#external-sweep-results) covers
-  840 files from Nix and Snix. There were 377 matching values, 231 matching
+  840 files from Nix and Snix. There were 382 matching values, 236 matching
   errors, 79 matching parse decisions, **one difference** under the default
-  read root, 45 unsupported observations, 44 unavailable references and
+  read root, 35 unsupported observations, 44 unavailable references and
   63 skips. See the [complete file list](docs/results/upstream.json).
 * The [syntax sweep](docs/PARSER.md) accepted 45,955 of 45,956 regular
   `.nix` files in the locked tree. One used a home-relative path.

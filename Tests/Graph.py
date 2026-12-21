@@ -1,14 +1,12 @@
 """Compare read-only NixLean graphs against disposable upstream Nix stores."""
 import argparse
 from collections import defaultdict
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
-import resource
 import shutil
 import signal
 import sqlite3
@@ -19,7 +17,8 @@ import tempfile
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from nix_oracle import Engine, FIXTURES, ROOT, executable, run, sandbox, snapshot, unique_keys, wait
+from nix_oracle import (Engine, FIXTURES, ROOT, executable, lean_process, limits, run, runtime_env,
+                        sandbox, snapshot, unique_keys, wait)
 from source_oracle import source_sandbox
 
 TIMEOUT = 90
@@ -52,7 +51,7 @@ def temporary_root():
 
 
 def isolated_local(nix, cwd, root):
-    """Only upstream Nix gets a writable mount, always a fresh empty directory."""
+    """Only upstream Nix gets a writable mount, always a dedicated temporary store."""
     command = sandbox(nix, cwd, "nix")
     if sys.platform == "darwin":
         i = command.index("-p")
@@ -70,29 +69,24 @@ def isolated_local(nix, cwd, root):
     return command
 
 
-def limit_child():
-    # The complete graph and SQLite files can exceed the normal 1 MiB JSON cap.
-    limits = [(resource.RLIMIT_CORE, 0), (resource.RLIMIT_CPU, math.ceil(TIMEOUT) + 1),
-              (resource.RLIMIT_FSIZE, LIMIT), (resource.RLIMIT_NOFILE, 256)]
-    if sys.platform.startswith("linux"):
-        limits += [(resource.RLIMIT_DATA, 1024**3), (resource.RLIMIT_AS, 2 * 1024**3)]
-    for kind, requested in limits:
-        _, ceiling = resource.getrlimit(kind)
-        n = requested if ceiling == resource.RLIM_INFINITY else min(requested, ceiling)
-        resource.setrlimit(kind, (n, n))
-
-
-def execute(command, cwd, label, root=None):
+def execute(command, cwd, label, root=None, *, input_bytes=None, plain=False):
     """No ambient settings. A read-only process never sees the private store."""
     home = root if root else FIXTURES
     env = dict(HOME=str(home), TMPDIR=str(home), USER="nixlean", LOGNAME="nixlean",
                NIX_STATE_DIR=str(home / "nix/var/nix"), NIX_CONF_DIR=str(home),
                NIX_USER_CONF_FILES="/dev/null", NIX_PATH="", PATH="/usr/bin:/bin",
                LC_ALL="C", TZ="UTC", NO_COLOR="1")
-    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-        with subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+    env.update(runtime_env())
+    lean = lean_process(command)
+    stream = tempfile.TemporaryFile() if input_bytes is not None else nullcontext(subprocess.DEVNULL)
+    with stream as stdin, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        if input_bytes is not None:
+            require(len(input_bytes) <= LIMIT, f"{label} input limit")
+            stdin.write(input_bytes)
+            stdin.seek(0)
+        with subprocess.Popen(command, cwd=cwd, env=env, stdin=stdin,
                               stdout=stdout, stderr=stderr, start_new_session=True,
-                              preexec_fn=limit_child) as proc:
+                              preexec_fn=lambda: limits(TIMEOUT, lean=lean, output=LIMIT)) as proc:
             try:
                 code, failure = wait(proc, TIMEOUT)
             except BaseException:
@@ -110,7 +104,8 @@ def execute(command, cwd, label, root=None):
             stderr.seek(0)
             require(b"unknown setting" not in stderr.read(), f"{label} did not recognize an isolation option")
             stdout.seek(0)
-            return json.loads(stdout.read().decode("utf-8"), object_pairs_hook=unique_keys)
+            text = stdout.read().decode("utf-8")
+            return text if plain else json.loads(text, object_pairs_hook=unique_keys)
 
 
 def upstream(nix, cwd, expr, include, root=None):
