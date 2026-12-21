@@ -20,6 +20,15 @@ explain why the lead often disappeared. Adding 10,000 closures cost
 [scaling table](Benchmarks/results/micro-scaling.csv) includes per-unit
 changes for time, memory, instructions and cache events.
 
+### Call stacks for the read-only planner
+
+The [cycle profiles](docs/HOTSPOTS.md) trace interpreter costs to the
+nearest recognizable project frame. Of 10,755 samples on the complete
+Hello path, 28.96% led to the SHA-256 provider and 22.48% to scanning
+or parsing. The distribution differs substantially on closures and
+map/filter, where allocator and reference-counting symbols together
+accounted for over half of the samples.
+
 ## Interpreter follow-up
 
 The [dispatch and field report](docs/FIELD-BENCHMARKS.md) compares clean

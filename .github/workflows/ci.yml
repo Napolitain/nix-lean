@@ -57,6 +57,8 @@ jobs:
             done
             python3 scripts/feature_scaling.py --check
             python3 scripts/feature_report_test.py -v
+            python3 scripts/profile_test.py -v
+            python3 scripts/profile_report.py --prefix Benchmarks/results/planner-profile --revision 31593db --check
             FEATURE_BINARY="$PWD/.lake/build/bin/nixlean" python3 scripts/feature_test.py -v
           '
       - name: Reproduce both measured Apple silicon binaries from their original commit
