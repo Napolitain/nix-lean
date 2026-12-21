@@ -5,6 +5,33 @@
 [Tables](Benchmarks/results/observations.md) · [Summary](Benchmarks/results/final.summary.csv) · [Raw samples](Benchmarks/results/final.csv) ·
 [Environment and counters](Benchmarks/results/final.json)
 
+## Interpreter follow-up
+
+The [dispatch and field report](docs/FIELD-BENCHMARKS.md) compares clean
+release builds of `1f2d496` and `b4f00ed` across 1,269 checked observations
+on an Apple M4. The Linux Hello metadata process fell from 392.18 to
+329.29 ms and peak RSS from 137.44 to 120.27 MiB. Upstream took 104.40 ms.
+For the Darwin target the corresponding times were 608.91, 530.48 and
+138.83 ms. Both builds performed identical logical demand.
+
+The interpreter beat the Nix command in five of eleven process comparisons,
+including the 10,000-closure case. Startup contributes substantially to
+these wins. In the repeated, parsed-input measurements, dispatch sharing
+made the largest difference on closure-heavy programs. The linear index
+helped Hello more than compact keys alone. Compact fields primarily reduce
+resident memory. Repeated literal time regressed from 0.496 to 0.603 µs.
+The grouped switch measurements and the two separate commits have different
+code layouts. Treat small differences cautiously.
+
+The census found 599,501 heap entries in the Linux Hello batch. The separate
+pure run had 206,863 pending compact calls. Sampled stacks frequently included
+parsing, maps, reference counting and system calls. A stack containing a
+function does not measure that function's exclusive time. The machine has
+128-byte cache lines, a 16 MiB L2 shared by four performance cores and a
+4 MiB L2 shared by six efficiency cores. Placement and cache misses were
+unobserved on this host. The next steps are to measure actual counter events
+and test representations with less indirection on the same outputs.
+
 ## Reproduction
 
 Run from the repository root. The locked development shell supplies Lean,

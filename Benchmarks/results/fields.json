@@ -1,0 +1,526 @@
+{
+  "binarySha256": {
+    "current": "0b21d52472f7f04790e61d0133251d2af5af17c90e3d61f022c44e4cdb71786c",
+    "lix": "ad6bb4a83caa88cfafe870ddf9a1ec190018763328f1acc5ba67a1fba0b440d1",
+    "nix": "f5c0536db92c06ea98444e9d2aed9178d4f21a4b2bc43adbfa484be2705929be",
+    "previous": "0f46bb387bdaf6c7af18b8e8ba0e45de345ef54fc7616d851bbacb50593d0de5",
+    "retention": "7e281eed3f6bf9a58e7e984d15f860708a5aa5a7653e0e947c2f3751839a5bba",
+    "snix": "67a21e3d7a155a7a6b9d95bb9d4c41da8783258506a00253d87a7dc790bc3788"
+  },
+  "builds": {
+    "current": {
+      "binaryBytes": 104908152,
+      "cc": "clang version 21.1.8",
+      "ccFlags": [
+        "-fstack-clash-protection",
+        "-ffp-contract=off",
+        "-fdata-sections",
+        "-ffunction-sections",
+        "-fvisibility=hidden",
+        "-Wno-unused-command-line-argument",
+        "-O3",
+        "-DNDEBUG",
+        "-DLEAN_EXPORTING"
+      ],
+      "commit": "b4f00edc6479aec804cf44726b8638c409bf2f5e",
+      "rssBytes": 723763200,
+      "systemUs": 11821693,
+      "userUs": 41748884,
+      "wallNs": 9411333000
+    },
+    "previous": {
+      "binaryBytes": 104870584,
+      "cc": "clang version 21.1.8",
+      "ccFlags": [
+        "-fstack-clash-protection",
+        "-ffp-contract=off",
+        "-fdata-sections",
+        "-ffunction-sections",
+        "-fvisibility=hidden",
+        "-Wno-unused-command-line-argument",
+        "-O3",
+        "-DNDEBUG",
+        "-DLEAN_EXPORTING"
+      ],
+      "commit": "1f2d4965389c57f93d362dc8ab9cace17c32561d",
+      "rssBytes": 726155264,
+      "systemUs": 11860502,
+      "userUs": 39743624,
+      "wallNs": 12473909875
+    }
+  },
+  "cache": "Fresh process per cell. One complete warm-up round, no OS cache flush or CPU isolation. Nix and Lix eval caches disabled, dummy store, offline. Each batch reuses parsed input with a fresh heap per run.",
+  "cases": {
+    "closures-10000": {
+      "bytes": 72,
+      "encoded": false,
+      "expectedSha256": "36982a89e54213c6a077d066797a69699fb3194ef55664164bf21d89562cd965",
+      "exprSha256": "29c46a9e3b2fea261f927a9ba58bce83cb7878d9a9db7a52bac6db65926b466d",
+      "lib": false
+    },
+    "functions": {
+      "bytes": 12173,
+      "encoded": false,
+      "expectedSha256": "5f7db5244b16211c1956e2852d0eb5a527f3ac9c8603ed54ec49fa9043405427",
+      "exprSha256": "5dcfc37de5beb989eac62bb57696669a51d03f63562b426601ce37d5aeab7eae",
+      "lib": false
+    },
+    "hello-aarch64-darwin": {
+      "bytes": 332,
+      "encoded": true,
+      "expectedSha256": "d64593f50b40e268be433a653e96e87fca97a0c84b307ae814c7a27705e9dfcb",
+      "exprSha256": "0be0979820308fda0995675c373a0007004f79a932f9cda7fa01f11524f24229",
+      "lib": true
+    },
+    "hello-x86_64-linux": {
+      "bytes": 330,
+      "encoded": true,
+      "expectedSha256": "7b18ae9ef42f9d9d0615819c235bd0a430255f2e4a9981430e5c5bf5609ba68d",
+      "exprSha256": "01baad6148553e7b8e7fdc2116028b3111400f635ae4e5f3857d3dc507c69f4e",
+      "lib": true
+    },
+    "lib-modules": {
+      "bytes": 515,
+      "encoded": true,
+      "expectedSha256": "fefd30842854c5b8275f1d6d43bd990c1ec218d96258903077654f108e92e844",
+      "exprSha256": "02a13dd55d91c9c166be4b796dbff073e8478f79fd7fceb508896f4705c29b04",
+      "lib": true
+    },
+    "literal": {
+      "bytes": 2,
+      "encoded": false,
+      "expectedSha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+      "exprSha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+      "lib": false
+    },
+    "map-filter": {
+      "bytes": 112,
+      "encoded": false,
+      "expectedSha256": "df778cb7e04443f052d48eb4d7c4cfffc92647abc48bf0e90e370a93acad5c83",
+      "exprSha256": "69e67ef7914853b2f93134777870b0cb34055634c7074d044bf11a3cc4aa17a4",
+      "lib": false
+    },
+    "mapped": {
+      "bytes": 225,
+      "encoded": false,
+      "expectedSha256": "9ff4bd94330bbf5b940fbb72ffd427b707d1ff09abd9d36c6a8cd4b2da95c6c7",
+      "exprSha256": "0ce1eb5866dc70e6ad6c87ff1aafd358594bbea2be96aa8c5c0d1fd6b3479658",
+      "lib": false
+    },
+    "nixos-ids": {
+      "bytes": 138,
+      "encoded": true,
+      "expectedSha256": "a2245cd2959743f81766e8df8744dfa4e574293e8ba49f5156a4d5ae909fbd02",
+      "exprSha256": "eddbfa31636ac520b2619f3914e19104be8cba62161fc51830cb395bf7f10d0a",
+      "lib": true
+    },
+    "thunks": {
+      "bytes": 116,
+      "encoded": false,
+      "expectedSha256": "ed5f327e7ec8caaf6deae1af2bdb1a39e15840e7345f7879b5781bf23f79e76c",
+      "exprSha256": "84154b74738d95ea64e2984f09be4af9c0d70efb86800a2988f4f66fbb775cb3",
+      "lib": false
+    },
+    "zipped": {
+      "bytes": 271,
+      "encoded": false,
+      "expectedSha256": "f0fc4eee55ca5ea0232aedc0057b9dcc9f4ea7a44f87f7395a434467c1b544e5",
+      "exprSha256": "fb6c26ef27087f79a8fab721cabe28362e309baa26acb402ad0ba27b010d31dd",
+      "lib": false
+    }
+  },
+  "census": {
+    "hello-aarch64-darwin": {
+      "current": {
+        "attrEntries": 6724458,
+        "captureSources": 155,
+        "captures": 132474,
+        "cells": {
+          "call1": 48,
+          "expr": 124268,
+          "field": 15717,
+          "lookupPath": 1,
+          "namedLambda": 2480,
+          "packed2": 248328,
+          "unavailable": 317,
+          "value.bool": 5233,
+          "value.int": 923,
+          "value.lambda": 6070,
+          "value.list": 10486,
+          "value.null": 114,
+          "value.path": 1441,
+          "value.set": 39484,
+          "value.string": 307193
+        },
+        "frameFieldRefs": 18803719,
+        "frameRefs": 684422,
+        "heap": 762103,
+        "importEntries": 155,
+        "imports": 155,
+        "internedKeys": 38517,
+        "listEntries": 83214,
+        "positionEntries": 1332096,
+        "readBytes": 3105941,
+        "symbols": 45634,
+        "withRefs": 78348
+      },
+      "reference": {
+        "attrEntries": 6724458,
+        "captureSources": 155,
+        "captures": 132474,
+        "cells": {
+          "call1": 48,
+          "call2": 248328,
+          "expr": 124268,
+          "field": 15717,
+          "lookupPath": 1,
+          "namedLambda": 2480,
+          "unavailable": 317,
+          "value.bool": 5233,
+          "value.int": 923,
+          "value.lambda": 6070,
+          "value.list": 10486,
+          "value.null": 114,
+          "value.path": 1441,
+          "value.set": 39484,
+          "value.string": 307193
+        },
+        "frameFieldRefs": 18803719,
+        "frameRefs": 684422,
+        "heap": 762103,
+        "importEntries": 155,
+        "imports": 155,
+        "internedKeys": 0,
+        "listEntries": 83214,
+        "positionEntries": 1332096,
+        "readBytes": 3105941,
+        "symbols": 45634,
+        "withRefs": 78348
+      }
+    },
+    "hello-x86_64-linux": {
+      "current": {
+        "attrEntries": 4077165,
+        "captureSources": 103,
+        "captures": 81718,
+        "cells": {
+          "call1": 35,
+          "expr": 76919,
+          "field": 9954,
+          "lookupPath": 1,
+          "namedLambda": 1483,
+          "packed2": 206863,
+          "unavailable": 164,
+          "value.bool": 1989,
+          "value.int": 457,
+          "value.lambda": 3593,
+          "value.list": 5635,
+          "value.null": 94,
+          "value.path": 1019,
+          "value.set": 31515,
+          "value.string": 259778
+        },
+        "frameFieldRefs": 11444394,
+        "frameRefs": 458054,
+        "heap": 599499,
+        "importEntries": 103,
+        "imports": 103,
+        "internedKeys": 26556,
+        "listEntries": 77009,
+        "positionEntries": 653375,
+        "readBytes": 1799607,
+        "symbols": 33451,
+        "withRefs": 43964
+      },
+      "reference": {
+        "attrEntries": 4077165,
+        "captureSources": 103,
+        "captures": 81718,
+        "cells": {
+          "call1": 35,
+          "call2": 206863,
+          "expr": 76919,
+          "field": 9954,
+          "lookupPath": 1,
+          "namedLambda": 1483,
+          "unavailable": 164,
+          "value.bool": 1989,
+          "value.int": 457,
+          "value.lambda": 3593,
+          "value.list": 5635,
+          "value.null": 94,
+          "value.path": 1019,
+          "value.set": 31515,
+          "value.string": 259778
+        },
+        "frameFieldRefs": 11444394,
+        "frameRefs": 458054,
+        "heap": 599499,
+        "importEntries": 103,
+        "imports": 103,
+        "internedKeys": 0,
+        "listEntries": 77009,
+        "positionEntries": 653375,
+        "readBytes": 1799607,
+        "symbols": 33451,
+        "withRefs": 43964
+      }
+    },
+    "nixos-ids": {
+      "current": {
+        "attrEntries": 18455,
+        "captureSources": 9,
+        "captures": 2274,
+        "cells": {
+          "expr": 1523,
+          "field": 621,
+          "lookupPath": 1,
+          "namedLambda": 224,
+          "packed2": 15,
+          "unavailable": 24,
+          "value.bool": 834,
+          "value.int": 1641,
+          "value.lambda": 695,
+          "value.list": 909,
+          "value.null": 14,
+          "value.path": 10,
+          "value.set": 2275,
+          "value.string": 1750
+        },
+        "frameFieldRefs": 557057,
+        "frameRefs": 15771,
+        "heap": 10536,
+        "importEntries": 9,
+        "imports": 9,
+        "internedKeys": 248,
+        "listEntries": 1316,
+        "positionEntries": 14533,
+        "readBytes": 375605,
+        "symbols": 1491,
+        "withRefs": 0
+      },
+      "reference": {
+        "attrEntries": 18455,
+        "captureSources": 9,
+        "captures": 2274,
+        "cells": {
+          "call2": 15,
+          "expr": 1523,
+          "field": 621,
+          "lookupPath": 1,
+          "namedLambda": 224,
+          "unavailable": 24,
+          "value.bool": 834,
+          "value.int": 1641,
+          "value.lambda": 695,
+          "value.list": 909,
+          "value.null": 14,
+          "value.path": 10,
+          "value.set": 2275,
+          "value.string": 1750
+        },
+        "frameFieldRefs": 557057,
+        "frameRefs": 15771,
+        "heap": 10536,
+        "importEntries": 9,
+        "imports": 9,
+        "internedKeys": 0,
+        "listEntries": 1316,
+        "positionEntries": 14533,
+        "readBytes": 375605,
+        "symbols": 1491,
+        "withRefs": 0
+      }
+    }
+  },
+  "dateUTC": "2026-12-21T09:06:21.526510+00:00",
+  "flags": {
+    "current": [],
+    "disabled": [
+      "--no-shared-ops",
+      "--no-compact-fields",
+      "--no-linear-fields"
+    ],
+    "no-compact": [
+      "--no-compact-fields"
+    ],
+    "no-linear": [
+      "--no-linear-fields"
+    ],
+    "no-sharing": [
+      "--no-shared-ops"
+    ]
+  },
+  "loadEnd": [
+    4.6259765625,
+    3.07177734375,
+    2.9755859375
+  ],
+  "loadStart": [
+    3.240234375,
+    2.69091796875,
+    2.90185546875
+  ],
+  "machine": {
+    "arch": "arm64",
+    "build": "26C62",
+    "cpu": "Apple M4",
+    "kernel": "27.3.0",
+    "logicalCPUs": 10,
+    "macOS": "27.3",
+    "os": "Darwin",
+    "python": "3.14.10",
+    "ramBytes": 17179869184
+  },
+  "nixpkgs": {
+    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575"
+  },
+  "samples": {
+    "hello-aarch64-darwin": {
+      "current": {
+        "inclusive": {
+          "allocator": 148,
+          "filesystem": 89,
+          "force": 719,
+          "maps": 220,
+          "parser": 315,
+          "rc": 99
+        },
+        "intervalMs": 2,
+        "main": 127,
+        "runs": 14,
+        "samples": 749,
+        "seconds": 2
+      },
+      "previous": {
+        "inclusive": {
+          "allocator": 141,
+          "filesystem": 73,
+          "force": 703,
+          "maps": 208,
+          "parser": 281,
+          "rc": 137
+        },
+        "intervalMs": 2,
+        "main": 186,
+        "runs": 14,
+        "samples": 752,
+        "seconds": 2
+      }
+    },
+    "hello-x86_64-linux": {
+      "current": {
+        "inclusive": {
+          "allocator": 136,
+          "filesystem": 131,
+          "force": 712,
+          "maps": 184,
+          "parser": 244,
+          "rc": 107
+        },
+        "intervalMs": 2,
+        "main": 218,
+        "runs": 14,
+        "samples": 748,
+        "seconds": 2
+      },
+      "previous": {
+        "inclusive": {
+          "allocator": 123,
+          "filesystem": 103,
+          "force": 708,
+          "maps": 201,
+          "parser": 208,
+          "rc": 135
+        },
+        "intervalMs": 2,
+        "main": 219,
+        "runs": 14,
+        "samples": 747,
+        "seconds": 2
+      }
+    },
+    "nixos-ids": {
+      "current": {
+        "inclusive": {
+          "allocator": 95,
+          "filesystem": 4,
+          "force": 574,
+          "maps": 23,
+          "parser": 373,
+          "rc": 71
+        },
+        "intervalMs": 2,
+        "main": 584,
+        "runs": 160,
+        "samples": 584,
+        "seconds": 2
+      },
+      "previous": {
+        "inclusive": {
+          "allocator": 147,
+          "filesystem": 4,
+          "force": 562,
+          "maps": 33,
+          "parser": 307,
+          "rc": 132
+        },
+        "intervalMs": 2,
+        "main": 578,
+        "runs": 160,
+        "samples": 578,
+        "seconds": 2
+      }
+    }
+  },
+  "scripts": {
+    "bench_cases.py": "08f527e53f96b951534332a01e4f8bbdd3e60a338337a47bd32dad8a48a16d95",
+    "bench_report.py": "bf5825b10f1ab4053d60ec65b9e2fd346761c2b18f42303f288a37267340d7e9",
+    "benchmark.py": "a09aee2f333cbba23c4e6d9b7aaecf20ca0f8fd6e5b5622d88c30147830f2d10",
+    "field_measure.py": "749f0fdf20ae5abea7bae5a8a6ddf90df999ba20ff50f5047f47fe4cc45c3fa9",
+    "field_profile.py": "03456a476aa3290217bd360e9c4874d8d92a10de25dbb3b42e0f3f6266d6cebe",
+    "hardware.py": "9dc9f46eb1cf8ecf8e893c5dd4299a22d014aa1d229bbcf7147cfb2405184c9c",
+    "nix_oracle.py": "2e6c88f1d23b053c99bc76c1f134db6895eac6c1dac23f8f037c6e1a4cfa7824"
+  },
+  "sha256CSV": "d648beb3abddc1281aa5446280170b1a55082b70ae59c3b7da74b686c78a942c",
+  "shuffleSeed": 1731,
+  "snixSource": "a05e4a25ebd76e6995d4fe43f204157c63e114f4",
+  "toolchain": {
+    "cc": "clang version 21.1.8",
+    "lake": "Lake version 5.0.0-src (Lean version 4.35.0)",
+    "lean": "Lean (version 4.35.0, arm64-apple-darwin, Release)"
+  },
+  "topology": {
+    "levels": [
+      {
+        "cpusperl2": 4,
+        "l1dcachesize": 131072,
+        "l1icachesize": 196608,
+        "l2cachesize": 16777216,
+        "logicalcpu": 4,
+        "name": "Performance",
+        "physicalcpu": 4
+      },
+      {
+        "cpusperl2": 6,
+        "l1dcachesize": 65536,
+        "l1icachesize": 131072,
+        "l2cachesize": 4194304,
+        "logicalcpu": 6,
+        "name": "Efficiency",
+        "physicalcpu": 6
+      }
+    ],
+    "lineBytes": 128,
+    "pageBytes": 16384,
+    "source": "sysctl"
+  },
+  "trials": 9,
+  "versions": {
+    "lix": "nix (Lix, like Nix) 2.95.4",
+    "nix": "nix (Nix) 2.35.6",
+    "nixlean": "nixlean 0.1.0",
+    "snix": "snix-cli-eval 0.1.0"
+  }
+}
