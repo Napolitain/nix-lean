@@ -39,3 +39,11 @@ root = "Benchmarks.Retention"
 [[lean_exe]]
 name = "parse-view"
 root = "Tests.ParseView"
+
+[[lean_exe]]
+name = "lexer-check"
+root = "Tests.Lexer"
+
+[[lean_exe]]
+name = "import-check"
+root = "Tests.ImportSymbols"

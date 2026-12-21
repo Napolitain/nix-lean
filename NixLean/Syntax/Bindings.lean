@@ -1,4 +1,4 @@
-import NixLean.Syntax.Symbols
+import NixLean.Syntax.ImportSymbols
 
 namespace NixLean.Parser
 
@@ -30,7 +30,7 @@ private def fields : Binding Expr → Option (List (Binding Expr) × FieldSites)
     on a tie after the second stable sort. An alias of a *later* name
     stays in place, so it still precedes that name. Each alias has at most
     one target, and delays propagate through chains in a single pass. -/
-private def groupAliases (ids : Symbols) (ordered : List (Nat × Binding Expr)) :
+private def groupAliases (ids : SymbolView) (ordered : List (Nat × Binding Expr)) :
     List (Nat × Binding Expr) := Id.run do
   let mut delayed : Std.HashMap String Nat := {}
   let mut result := #[]
@@ -51,7 +51,7 @@ private def groupAliases (ids : Symbols) (ordered : List (Nat × Binding Expr)) 
 
 /-- Reorder only the finished recursive group. Stable sorting keeps the
     evaluation order of dynamic keys. -/
-private def orderBindings (ids : Symbols) (recursive : Bool) (bs : List (Binding Expr)) :
+private def orderBindings (ids : SymbolView) (recursive : Bool) (bs : List (Binding Expr)) :
     List (Binding Expr) := Id.run do
   unless recursive do return bs
   let rank (b : Binding Expr) := match b with
@@ -67,7 +67,7 @@ private def orderBindings (ids : Symbols) (recursive : Bool) (bs : List (Binding
     set's rec flag. Group all contributions before descending to avoid
     repeatedly rebuilding a large prefix for sibling dotted definitions.
     Dynamic keys are left in order for the evaluator. -/
-def mergeBindings (ids : Symbols) (recursive : Bool) (depth : Nat)
+def mergeBindings (ids : SymbolView) (recursive : Bool) (depth : Nat)
     (bs : Array (Pos × Binding Expr)) :
     Except Diagnostic (List (Binding Expr)) := do
   match depth with

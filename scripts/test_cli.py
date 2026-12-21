@@ -294,6 +294,18 @@ in [ (pos "zeta") (pos "apple") (pos "args") ]
         (self.root / "loop.nix").write_text("import ./loop.nix")
         self.expr("import ./loop.nix", status=1, category="recursion")
 
+    def test_staged_symbols(self):
+        (self.root / "order.nix").write_text(
+            'let z = alias; alias = x: x; in [ [z] [alias] ([z] == [alias]) ]')
+        src = 'let xs = import ./order.nix; in [ (builtins.elemAt xs 2) (builtins.length (import ./order.nix)) ]'
+        for flags in ([], ["--staged-symbols"]):
+            result = self.expr(src, "--stats", "--json", *flags)
+            self.assertEqual(result.stdout, "[false,3]\n")
+            counts = json.loads(result.stderr)
+            self.assertEqual(counts["stagedSymbols"], bool(flags))
+            self.assertEqual((counts["imports"], counts["importHits"]), (1, 1))
+        self.expr("42", "--engine", "vm", "--staged-symbols", status=2)
+
     def test_scoped_imports(self):
         (self.root / "inc.nix").write_text("x + 1")
         self.expr("let x = 41; in import ./inc.nix", status=1, category="undefined")

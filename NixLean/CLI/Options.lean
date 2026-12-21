@@ -15,6 +15,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --no-fast-intersect       scan the full right set in intersectAttrs\n" ++
   "  --no-compact-fields       disable key payload reuse and binary call cells\n" ++
   "  --no-linear-fields        insert mapped attributes one at a time\n" ++
+  "  --staged-symbols          collect new import names before updating the table\n" ++
   "  --no-shared-ops          rebuild dispatch functions on each descent\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
@@ -58,6 +59,7 @@ structure Options where
   prune : Bool := true
   compactFields : Bool := true
   linearFields : Bool := true
+  stagedSymbols : Bool := false
   sharedOps : Bool := true
   cacheGlobals : Bool := true
   fastIntersect : Bool := true
@@ -103,6 +105,8 @@ private def flags (o : Options) : List String → Except String Options
       throw "--no-compact-fields requires the interpreter"
     if !o.linearFields && (!executes || o.engine != "interpreter") then
       throw "--no-linear-fields requires the interpreter"
+    if o.stagedSymbols && (!executes || o.engine != "interpreter") then
+      throw "--staged-symbols requires the interpreter"
     if !o.sharedOps && (!executes || o.engine != "interpreter") then
       throw "--no-shared-ops requires the interpreter"
     if (!o.fastIntersect || !o.cacheGlobals) && (o.engine != "interpreter" || o.command != "eval") then
@@ -135,6 +139,7 @@ private def flags (o : Options) : List String → Except String Options
   | "--no-fast-intersect" :: xs => flags { o with fastIntersect := false } xs
   | "--no-compact-fields" :: xs => flags { o with compactFields := false } xs
   | "--no-linear-fields" :: xs => flags { o with linearFields := false } xs
+  | "--staged-symbols" :: xs => flags { o with stagedSymbols := true } xs
   | "--no-shared-ops" :: xs => flags { o with sharedOps := false } xs
   | "--no-globals-cache" :: xs => flags { o with cacheGlobals := false } xs
   | "--no-opt" :: xs => flags { o with fold := false, prune := false } xs

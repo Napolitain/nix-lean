@@ -80,7 +80,7 @@ private def execute (o : Options) : IO UInt32 := do
       host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)
     let config : Config := {
       host := host
-      files := hostFiles root.toString home o.batchStat
+      files := hostFiles root.toString home o.stagedSymbols o.batchStat
       cwd := cwd
       lookupPath := o.entries.reverse
       maxSteps := o.fuel
@@ -111,6 +111,7 @@ private def execute (o : Options) : IO UInt32 := do
           ("cells", toJson size), ("imports", toJson stats.imports),
           ("importHits", toJson stats.importHits), ("globalsCache", toJson o.cacheGlobals),
           ("compactFields", toJson o.compactFields),
+          ("stagedSymbols", toJson o.stagedSymbols),
           ("linearFields", toJson o.linearFields),
           ("fastIntersect", toJson o.fastIntersect), ("sharedOps", toJson o.sharedOps)]
   let done ← IO.monoNanosNow

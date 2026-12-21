@@ -74,11 +74,65 @@ private def checkString : EvalM Unit := do
   let json ← (ops.render {} .toJSON [] (.list #[s])).run' {}
   require (json.context == joined.context) "JSON rendering lost context"
 
+/-- Use only the pure parser callbacks from the host adapter. Each file
+    body is synthetic and resolution stays inside this fixture. -/
+private def importFiles (staged : Bool) : Files :=
+  let host := CLI.hostFiles "/fixture" none staged
+  { files with
+    resolve := fun path _ => pure (.ok (some path))
+    read := fun path => pure <| match path with
+      | "/bad" => .ok "{ rollbackField = 1; rollbackField = 2; }"
+      | "/invalid" => .ok "let parsedBeforeError = 1; in unknownAfterParse"
+      | "/plain" => .ok "let importedName = 42; in importedName"
+      | "/scoped" => .ok "fromScope"
+      | _ => .error "unknown fixture"
+    parseWithSymbols := host.parseWithSymbols
+    parseImport? := host.parseImport? }
+
+private def expectImportError (path kind : String) : EvalM Unit := do
+  try
+    discard <| fileOp ops {} "import" (← ready (.path path))
+    failAt {} "internal" "expected import failure"
+  catch d =>
+    require (d.category == kind && d.pos.source == path) s!"unexpected import diagnostic {d}"
+
+private def checkImports : EvalM Unit := do
+  internName "priorDynamic"
+  let base := (← get).symbols
+  expectImportError "/bad" "duplicate"
+  require ((← get).symbols == base) "a failed parse leaked partial symbols"
+  expectImportError "/invalid" "undefined"
+  let parsed := (base.intern "parsedBeforeError").intern "unknownAfterParse"
+  require ((← get).symbols == parsed) "validation failure lost completed parse symbols"
+  for _ in [:2] do
+    let .int 42 ← fileOp ops {} "import" (← ready (.path "/plain"))
+      | failAt {} "internal" "wrong cached import result"
+  for n in [11, 12] do
+    let scope ← ready (.attrs (({} : Attrs).insert "fromScope" (← ready (.int n))))
+    let .int result ← fileOp ops {} "import" (← ready (.path "/scoped")) (some scope)
+      | failAt {} "internal" "wrong scoped import type"
+    require (result == n) "a scoped import reused the other scope"
+  let s ← get
+  require (s.symbols == (parsed.intern "importedName").intern "fromScope") "incorrect import IDs"
+  require (s.stats.imports == 4 && s.stats.importHits == 1) "import cache or validation order changed"
+
+private def testImportProviders : IO Unit := do
+  for staged in [false, true] do
+    let provider := importFiles staged
+    unless provider.parseImport?.isSome == staged do throw (IO.userError "wrong import parser selected")
+    let (result, _) ← checkImports.run.run {config := {files := provider}}
+    IO.ofExcept result
+  let custom := { importFiles false with
+    parseWithSymbols := fun _ path _ => .error ⟨"provider", "custom parser", ⟨path, 4, 7⟩⟩ }
+  let (result, _) ← (expectImportError "/plain" "provider").run.run {config := {files := custom}}
+  IO.ofExcept result
+
 def main : IO Unit := do
+  testImportProviders
   let checks : EvalM Unit := do
     checkRetry
     checkFailed
     checkString
   let (result, _) ← checks.run.run {config := {files}}
   IO.ofExcept result
-  IO.println "heap retry, exception sharing and string dependency checks passed"
+  IO.println "import symbol state, heap retry, exception sharing and string dependency checks passed"

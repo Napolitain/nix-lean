@@ -1,4 +1,4 @@
-import NixLean.Syntax.Symbols
+import NixLean.Syntax.ImportSymbols
 import NixLean.Runtime.Heap
 import NixLean.Runtime.StringContext
 import NixLean.Source.Archive
@@ -100,6 +100,11 @@ structure Files where
   parse : String → String → Except Diagnostic Expr
   parseWithSymbols : String → String → Parser.Symbols → Except Diagnostic (Expr × Parser.Symbols) :=
     fun text source ids => (parse text source).map (fun e => (e, ids))
+  /-- Optional parser capability. Its fresh names must be in allocation
+      order relative to the supplied IDs. Existing providers keep the
+      full-table callback and its exact error behavior by default. -/
+  parseImport? : Option (String → String → Parser.Symbols →
+    Except Diagnostic (Expr × Array String)) := none
 
 /-- Host observations are supplied only in the explicitly selected impure
     profile. Time and system are sampled once per command invocation. -/

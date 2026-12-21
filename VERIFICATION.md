@@ -20,13 +20,13 @@ The [audit script](scripts/audit.py) checks Lean sources for forbidden
 proof mechanisms. It builds the library and asks `leanchecker` to replay
 each compiled declaration against its module's imports. The audit checks
 the replay log against every library source, currently the umbrella module
-and 117 modules under `NixLean/`, including [47 proof modules](NixLean/Proofs).
+and 123 modules under `NixLean/`, including [50 proof modules](NixLean/Proofs).
 It also replays the [six vendored Lean modules](vendor/lean4-hash).
 Replay uses the same Lean kernel. It adds a check on the compiled library
 and leaves the kernel in the trusted base.
 
 The script also runs each `Tests/*Audit.lean` file with warnings as errors.
-The current twenty files request **381 dependency reports** via
+The current 22 files request **392 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
 witnesses and helper lemmas. It measures audit coverage, never the number
@@ -94,6 +94,7 @@ identifies work with no such proof, including unsupported features.
 | String contexts | [Append and join](NixLean/Proofs/Context.lean) preserve exactly the union of dependency memberships. [Dependency conversions](NixLean/Proofs/Dependencies.lean) characterize discarding and adding outputs | [Read-only transformations](docs/CONTEXTS.md) are tested. Store existence, realization and copy semantics are open |
 | Attributes | [Static path demand, defaults and merge](docs/SELECTION.md), right-biased [lookup and source positions](NixLean/Proofs/Context.lean) and [fast vs scanning intersection](NixLean/Proofs/Intersection.lean) for every key | Dynamic names, `__overrides`, order and pointer-sensitive equality are tested |
 | Arithmetic | [Checked bounds](NixLean/Proofs/Scalar.lean), [interpreter arithmetic and division](NixLean/Proofs/InterpreterArithmetic.lean), [bitwise operations](Tests/VersionsAudit.lean) | Mixed and floating-point arithmetic, decimal conversion and JSON rendering are tested |
+| Scanner and imports | [Fused scans and punctuation dispatch](docs/PARSER.md) preserve tokens, locations and failures for every input relative to the reference scanner. [Staged import interning](docs/IMPORT-SYMBOLS.md) preserves order, ranks and table contents for each name stream | Shared grammar mistakes are possible. Exact token agreement with Nix and general parser correctness remain open. Direct and staged grammar outputs are compared experimentally |
 | Parsing and lexing | [Integer scan, literal round trip and token-level `a + b * c` precedence](NixLean/Proofs/Integer.lean), [symbol table validity and projection](NixLean/Proofs/Symbols.lean). `parsed_correct` composes successful parsing and lowering | The source round trip above is limited to numerals and products. General syntax recognition and pretty-print round trip remain open. The [parser sweep](docs/PARSER.md) measures acceptance only |
 | Incremental reuse | [Cache](docs/CACHE.md) validity and refresh agree with fresh scalar evaluation including absent inputs and errors. The key fixes the exact term, and callers supply current materialized inputs | Experimental in-memory API. No persistence or derivation reuse |
 | JSON strings | [Exact byte scan and quoting](NixLean/Proofs/JsonOutput.lean) for every Lean string. The production UTF-8 test detects exactly the characters requiring escapes. The encoder equals an independent scalar traversal with a separate hexadecimal table | The decoder, composite objects and the rest of rendering are tested. Two proof-only macros refer to the private scanner by Lean name. The kernel checks the resulting terms |

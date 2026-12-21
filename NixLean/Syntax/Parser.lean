@@ -9,7 +9,7 @@ private structure Cursor where
   tokens : Array Token
   index : Nat := 0
   nesting : Nat := 0
-  symbols : Symbols := initialSymbols
+  symbols : SymbolView
   home : Option String := none
 
 private abbrev P := StateT Cursor (Except Diagnostic)
@@ -17,17 +17,19 @@ private abbrev P := StateT Cursor (Except Diagnostic)
 private def intern (name : String) : P Unit :=
   modify fun s => { s with symbols := s.symbols.intern name }
 
-private def peek (offset : Nat := 0) : P Token := do
+-- These cursor reads and updates occur repeatedly per token. Inlining
+-- lets the compiler eliminate intermediate Except and state-pair values.
+@[inline] private def peek (offset : Nat := 0) : P Token := do
   let s ← get
   return s.tokens[s.index + offset]?.getD ⟨.eof, {}⟩
 
-private def current : P TokenKind := do return (← peek).kind
+@[inline] private def current : P TokenKind := do return (← peek).kind
 
-private def advance : P Unit :=
+@[inline] private def advance : P Unit :=
   modify fun s => { s with index := s.index + 1 }
 
 /-- The token count bounds all loops that consume at least one token per iteration. -/
-private def remaining : P Nat := do
+@[inline] private def remaining : P Nat := do
   let s ← get
   return s.tokens.size - s.index
 
@@ -48,13 +50,13 @@ private def nested (parser : P Expr) : P Expr := do
   modify fun s => { s with nesting := n }
   return term
 
-private def eat (name : String) : P Bool := do
+@[inline] private def eat (name : String) : P Bool := do
   if (← current) == .symbol name then
     advance
     return true
   return false
 
-private def expect (name : String) : P Unit := do
+@[inline] private def expect (name : String) : P Unit := do
   unless ← eat name do expectError s!"'{name}'"
 
 private def identifier : P String := do
@@ -385,14 +387,26 @@ private def expression : Nat → P Expr
     | _ => pure ()
     operators sub (n+1) 0
 
-def parseTokensWith (tokens : Array Token) (symbols : Symbols) (home : Option String := none) :
-    Except Diagnostic (Expr × Symbols) := do
+private def parseFrame (tokens : Array Token) (symbols : SymbolView) (home : Option String) :
+    Except Diagnostic (Expr × SymbolView) := do
   let parser : P Expr := do
     let result ← expression 512
     if (← current) != .eof then expectError "end of input"
     return result
   let (e, state) ← parser.run { tokens, symbols, home }
   return (e, state.symbols)
+
+def parseTokensWith (tokens : Array Token) (symbols : Symbols) (home : Option String := none) :
+    Except Diagnostic (Expr × Symbols) := do
+  let (e, view) ← parseFrame tokens {ids := symbols} home
+  return (e, view.ids)
+
+/-- Return just the names added in grammar order. Nothing escapes on a
+    failed parse. Importers commit these names before resolving the AST. -/
+def parseImport (input source : String) (symbols : Symbols) (home : Option String := none) :
+    Except Diagnostic (Expr × Array String) := do
+  let (e, view) ← parseFrame (← Lexer.lex input source) {inherited := some symbols} home
+  return (e, view.added)
 
 def parseTokens (tokens : Array Token) : Except Diagnostic Expr := do
   return (← parseTokensWith tokens initialSymbols).1

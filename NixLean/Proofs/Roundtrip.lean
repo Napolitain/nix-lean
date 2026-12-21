@@ -1,4 +1,5 @@
 import NixLean.Proofs.Integer
+import NixLean.Proofs.Lexer
 import NixLean.Proofs.InterpreterRun
 import Lean.PrivateName
 
@@ -68,9 +69,9 @@ private theorem after_chars (cs tail : List Char) (p : String.Pos.Raw) (i : Nat)
     · simpa only [String.Pos.Raw.byteIdx_add_char, Nat.add_assoc] using ih (p + c)
 
 private theorem after_prefix (pre tail : String) (i : Nat) (h : i < tail.utf8ByteSize) :
-    lexer! atByte (pre ++ tail) (pre.utf8ByteSize + i) =
+    Scan.atByte (pre ++ tail) (pre.utf8ByteSize + i) =
     String.Pos.Raw.utf8GetAux tail.toList ⟨pre.utf8ByteSize⟩ ⟨pre.utf8ByteSize + i⟩ := by
-  unfold_lexer atByte
+  unfold Scan.atByte
   rw [ite_eq_left (by simp [h]), String.Pos.Raw.get, String.toList_append]
   simpa using after_chars pre.toList tail.toList 0 i
 
@@ -112,8 +113,8 @@ private theorem repr_pos (n : Nat) : 0 < n.repr.utf8ByteSize := by
     rw [String.ofList_cons, String.utf8ByteSize_append, String.utf8ByteSize_singleton]
     exact Nat.add_pos_left c.utf8Size_pos _
 
-private theorem eof (s : String) : lexer! atByte s s.utf8ByteSize = '\x00' := by
-  unfold_lexer atByte
+private theorem eof (s : String) : Scan.atByte s s.utf8ByteSize = '\x00' := by
+  unfold Scan.atByte
   exact ite_eq_right (Nat.lt_irrefl _)
 
 /-! ## Longest-match lookahead and byte advancement -/
@@ -123,13 +124,13 @@ private theorem eof (s : String) : lexer! atByte s s.utf8ByteSize = '\x00' := by
 private structure Decimal (s : String) (a b : Nat) : Prop where
   nonempty : a < b
   fits : b ≤ s.utf8ByteSize
-  digit : ∀ i, a ≤ i → i < b → (lexer! atByte s i).isDigit
-  boundary : lexer! atByte s b = '\x00' ∨ lexer! atByte s b = '*'
+  digit : ∀ i, a ≤ i → i < b → (Scan.atByte s i).isDigit
+  boundary : Scan.atByte s b = '\x00' ∨ Scan.atByte s b = '*'
 
 private theorem repr_segment (pre tail : String) (n : Nat)
-    (after : lexer! atByte (pre ++ (n.repr ++ tail))
+    (after : Scan.atByte (pre ++ (n.repr ++ tail))
       (pre.utf8ByteSize + n.repr.utf8ByteSize) = '\x00' ∨
-      lexer! atByte (pre ++ (n.repr ++ tail))
+      Scan.atByte (pre ++ (n.repr ++ tail))
       (pre.utf8ByteSize + n.repr.utf8ByteSize) = '*') :
     Decimal (pre ++ (n.repr ++ tail)) pre.utf8ByteSize (pre.utf8ByteSize + n.repr.utf8ByteSize) := by
   refine ⟨by simpa using repr_pos n, by simp, ?_, after⟩
@@ -173,8 +174,8 @@ private theorem scan_range {m : Type → Type} [Monad m] [LawfulMonad m] {β : T
 private theorem skip_decimal {s : String} {a b : Nat} (hs : Decimal s a b) (accept : Char → Bool)
     (ha : ∀ c : Char, c.isDigit → accept c) (hstar : accept '*' = false)
     (hnul : accept '\x00' = false) :
-    lexer! skipWhile s a accept = b := by
-  unfold_lexer skipWhile
+    Scan.skipWhile s a accept = b := by
+  unfold Scan.skipWhile
   dsimp only
   rw [scan_range (fun i => i) (Nat.le_of_lt hs.nonempty) hs.fits]
   · rfl
@@ -188,7 +189,7 @@ private def step (b : Nat) (k : TokenKind) :=
   lexer! Step.mk b (some k) (lexer! Transition.stay)
 
 private theorem number_decimal {s : String} {a b : Nat} (p : Pos) (hs : Decimal s a b) :
-    lexer! number s a p = (do
+    lexer! number Scan.atByte Scan.skipWhile s a p = (do
       let k ← Integer.literal s a (b-a) p
       return step b k) := by
   unfold_lexer number
@@ -196,8 +197,8 @@ private theorem number_decimal {s : String} {a b : Nat} (p : Pos) (hs : Decimal 
   dsimp only
   rcases hs.boundary with h | h <;> rw [h] <;> rfl
 
-private theorem is_path_char (c : Char) (hc : c.isDigit) : lexer! pathChar c := by
-  unfold_lexer pathChar
+private theorem is_path_char (c : Char) (hc : c.isDigit) : Scan.pathChar c := by
+  unfold Scan.pathChar
   simp [Char.isAlphanum, hc]
 
 private theorem is_not_alpha (c : Char) (hc : c.isDigit) : c.isAlpha = false := by
@@ -221,16 +222,16 @@ private theorem is_not_space (c : Char) (hc : c.isDigit) : c.isWhitespace = fals
     (beq_eq_false_iff_ne.mp (ne_digit hc '\r' rfl)),
     (beq_eq_false_iff_ne.mp (ne_digit hc '\n' rfl))]
 
-private theorem normal_decimal {s : String} {a b : Nat} (p : Pos) (hs : Decimal s a b) :
-    lexer! normal s a b 0 p = (do
+private theorem normal_decimal {s : String} {a b ident : Nat} (p : Pos) (hs : Decimal s a b) :
+    lexer! normal Scan.atByte Scan.skipWhile (Scan.original Scan.atByte Scan.singleReference) s a b 0 ident p = (do
       let k ← Integer.literal s a (b-a) p
       return step b k) := by
   have h := hs.digit a (Nat.le_refl _) hs.nonempty
-  have noSlash : (lexer! atByte s b == '/') = false := by
+  have noSlash : (Scan.atByte s b == '/') = false := by
     rcases hs.boundary with e | e <;> rw [e] <;> rfl
   unfold_lexer normal
   unfold_lexer isHole
-  unfold_lexer idStart
+  unfold Scan.idStart
   simp only [is_not_space _ h, is_not_alpha _ h, ne_digit h '#' rfl, ne_digit h '/' rfl,
     ne_digit h '"' rfl, ne_digit h '\'' rfl, ne_digit h '{' rfl, ne_digit h '}' rfl,
     ne_digit h '$' rfl, ne_digit h '~' rfl, ne_digit h '<' rfl, ne_digit h '_' rfl,
@@ -257,8 +258,9 @@ private theorem lex_decimal (s source : String) (hs : Decimal s 0 s.utf8ByteSize
   let endToken : Token := ⟨.eof, ⟨source,1,s.utf8ByteSize+1⟩⟩
   let state := fun (out : Option (Array Token)) =>
     (out, s.utf8ByteSize, 1, 0, ([] : List (lexer! Mode)), #[token], s.utf8ByteSize, 0)
-  unfold lex
-  dsimp only
+  rw [lex_eq_reference]
+  unfold lexReference lexWith
+  dsimp only [Scan.separate]
   rw [first_two (state none) (state (some #[token,endToken])) (by omega)]
   · rfl
   · have hc := hs.digit 0 (Nat.le_refl _) h0
@@ -315,8 +317,9 @@ private theorem first_error {β : Type}
 
 private theorem lex_overflow (n : Nat) (source : String) (h : 2 ^ 63 ≤ n) :
     lex n.repr source = .error (overflow ⟨source,1,1⟩) := by
-  unfold lex
-  dsimp only
+  rw [lex_eq_reference]
+  unfold lexReference lexWith
+  dsimp only [Scan.separate]
   rw [first_error (overflow ⟨source,1,1⟩) (by omega)]
   · rfl
   · have hs := repr_digits n
@@ -342,16 +345,16 @@ private theorem first_four {m : Type → Type} [Monad m] [LawfulMonad m] {β : T
   rw [show n = n-4+1+1+1+1 by omega]
   simp only [List.range'_succ, List.forIn_cons, first, second, third, last, pure_bind]
 
-private theorem normal_star {s : String} {i : Nat} (p : Pos) (h : lexer! atByte s i = '*') :
-    lexer! normal s i i 0 p = .ok (step (i+1) (.symbol "*")) := by
+private theorem normal_star {s : String} {i ident : Nat} (p : Pos) (h : Scan.atByte s i = '*') :
+    lexer! normal Scan.atByte Scan.skipWhile (Scan.original Scan.atByte Scan.singleReference) s i i 0 ident p = .ok (step (i+1) (.symbol "*")) := by
   unfold_lexer normal
   unfold_lexer isHole
-  dsimp only
+  dsimp only [Scan.original]
   rw [h]
   rfl
 
 private theorem star_at (pre tail : String) :
-    lexer! atByte (pre ++ ("*" ++ tail)) pre.utf8ByteSize = '*' := by
+    Scan.atByte (pre ++ ("*" ++ tail)) pre.utf8ByteSize = '*' := by
   rw [← Nat.add_zero pre.utf8ByteSize,
     after_prefix _ _ _ (by simp [show "*".utf8ByteSize = 1 by rfl]; omega),
     String.toList_append, show "*".toList = ['*'] by rfl, List.cons_append,
@@ -375,7 +378,7 @@ private theorem lex_product (a b : Nat) (source : String) (ha : a < 2 ^ 63) (hb 
     (out, i, 1, 0, ([] : List (lexer! Mode)), tokens, slash, 0)
   have size : s.utf8ByteSize = r+1+b.repr.utf8ByteSize := by
     simp [s, r, show "*".utf8ByteSize = 1 by rfl, Nat.add_assoc]
-  have star : lexer! atByte s r = '*' := star_at _ _
+  have star : Scan.atByte s r = '*' := star_at _ _
   have lhs : Decimal s 0 r := by
     simpa [s, r] using repr_segment "" ("*" ++ b.repr) a
       (Or.inr (by simpa using star_at a.repr b.repr))
@@ -393,8 +396,9 @@ private theorem lex_product (a b : Nat) (source : String) (ha : a < 2 ^ 63) (hb 
   have h1 := rhs.nonempty
   have same : (lexer! Mode.normal == lexer! Mode.normal) = true := rfl
   change lex s source = .ok #[x,op,y,doneToken]
-  unfold lex
-  dsimp only
+  rw [lex_eq_reference]
+  unfold lexReference lexWith
+  dsimp only [Scan.separate]
   rw [first_four (state r r #[x] none) (state (r+1) r #[x,op] none)
     (state s.utf8ByteSize s.utf8ByteSize #[x,op,y] none)
     (state s.utf8ByteSize s.utf8ByteSize #[x,op,y] (some #[x,op,y,doneToken])) (by omega)]
@@ -415,7 +419,7 @@ private theorem lex_product (a b : Nat) (source : String) (ha : a < 2 ^ 63) (hb 
       exact absurd he (Nat.lt_irrefl _)
   · simp only [state, List.headD, Nat.sub_zero, beq_eq_false_iff_ne.mpr (by omega : r ≠ s.utf8ByteSize),
       Bool.false_and, Bool.false_eq_true, same, ↓reduceIte, star,
-      show ('*' == '/') = false by rfl, show lexer! pathChar '*' = false by rfl,
+      show ('*' == '/') = false by rfl, show Scan.pathChar '*' = false by rfl,
       show '*'.isAlpha = false by rfl, Bool.false_or, Bool.and_false, normal_star _ star,
       show Except.ok (step (r+1) (.symbol "*")) =
         (pure (step (r+1) (.symbol "*")) : Except Diagnostic (lexer! Step)) by rfl, pure_bind]

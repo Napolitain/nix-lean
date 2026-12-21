@@ -3,7 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 expected=$(sed 's/leanprover\/lean4:v//' lean-toolchain)
 lean --version | grep -F "version $expected,"
-lake build nixlean checkpoint incremental read-cache retention
+lake build nixlean checkpoint incremental read-cache retention lexer-check import-check
+.lake/build/bin/lexer-check
+.lake/build/bin/import-check
 python3 -W error::SyntaxWarning -m compileall -q -f scripts Tests
 python3 scripts/audit.py
 python3 scripts/builtin_matrix.py --check

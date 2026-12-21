@@ -89,15 +89,11 @@ Static paths preserve their spelling after substitution. For example,
 ends in `/b`. Filesystem access still normalizes paths and enforces the
 read root. These paths are outside the verified scalar VM subset.
 
-The [path interpolation tests](PATH-INTERPOLATION.md) cover normalization
-before and after joining fragments, context checks and error order.
-
 Run the synthetic home and pinned oracle checks with
 
 ```sh
 python3 scripts/test_cli.py CLI.test_home_paths -v
 python3 scripts/test_differential.py ObservationTests.test_home_paths -v
-python3 Tests/PathInterpolation.py
 ```
 
 ## Scope and limits
@@ -114,6 +110,78 @@ The grammar uses structural recursion and token-counted loops. A shared
 limit of 512 nested parser calls and a separate limit of 512 recursive
 attribute merges protect the host stack. Reaching a limit reports
 `resource`. These constraints leave flat lists and field counts unbounded.
+
+## Comparing scanner implementations
+
+[`Lexer.lex`](../NixLean/Syntax/Lexer.lean) and `Lexer.lexReference` share
+the token grammar, mode stack and source location rules. The reference
+keeps separate range scans. The [optimized scanner](../NixLean/Syntax/Scan.lean)
+reads ASCII bytes directly, falls back to the same UTF-8 character
+reader, and specializes each predicate loop around one offset. When both
+lookahead caches need refreshing at a letter, it scans the shared run of
+letters, digits and hyphens once. Each of the path, URI scheme and
+identifier scans then resumes from that boundary if needed.
+[Punctuation dispatch](../NixLean/Syntax/Punctuation.lean) inspects at
+most two characters after handling paths, comments and ellipses.
+It returns a static token kind for 18 single characters and nine paired
+operators, avoiding substring extraction even for unsuccessful pair
+lookahead. Each token still gets its own source position.
+
+The [equivalence proof](../NixLean/Proofs/Lexer.lean) covers arbitrary
+Lean strings and source names. `Scan.read_eq` includes offsets within
+multibyte characters and beyond EOF. `Scan.skip_eq` holds for every
+character predicate, and `Scan.resume` justifies reusing a prefix when
+its predicate implies the next scanner's predicate. `Scan.fused_eq`
+preserves all three endpoints for arbitrary incoming cache offsets.
+`Scan.single_eq` proves that the static spellings agree with the original
+membership test. [`Scan.dispatch_eq`](../NixLean/Proofs/Punctuation.lean)
+proves that direct dispatch agrees with slicing the original input and
+testing operator spellings at every byte offset. This includes a final
+operator at EOF, a multibyte follower and unsupported pipes.
+Substitution yields `Lexer.lex_eq_reference` for the whole result,
+including token payloads and locations or the entire diagnostic.
+Both implementations can still share a grammar error relative to Nix.
+
+The standalone checker compares four variants on synthetic inputs by
+default. These are the reference, optimized scans alone, scans with
+static single-character strings and the complete optimization. Give it a
+directory to compare every regular `.nix` file beneath it in sorted
+order. It skips symbolic links, fails on an
+unreadable file or empty tree, checks binary64 token bits and compares
+the category, message and position of failures. Matching lexer failures
+count as diagnostics. The checker counts token classes on successful
+lexes during comparison.
+
+At nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, all four native
+variants agreed on 45,956 files, 119,781,240 bytes and 14,690,157 tokens
+including EOF markers. They emitted zero diagnostics.
+
+| Successful token stream | Count |
+|---|---:|
+| Single punctuation tokens | 5,592,226 |
+| Symbols starting with a possible paired operator | 1,636,536 |
+| Actual paired operators among those symbols | 51,841 |
+| Identifiers | 4,459,742 |
+| Distinct identifier spellings summed across files | 1,818,212 |
+| Text fragments | 1,103,171 |
+| UTF-8 bytes in fragment payloads | 39,701,748 |
+
+These counts overlap. They describe the opportunities for reuse and
+do not measure parser symbol lookups, allocations or speed. Identifier
+and text payloads remain strings, so retaining an AST requires no new
+references to the whole input. In the parser, small cursor operations
+such as `peek` and `advance` are marked for native inlining to expose
+temporary state and result pairs to the compiler. This leaves the Lean
+definitions and the shapes of the tokens and AST unchanged.
+
+Use `--reference DIRECTORY`, `--scans-only DIRECTORY`,
+`--static-strings DIRECTORY` or `--optimized DIRECTORY` for one
+implementation at a time. These runs
+include directory traversal, file reads and lexing. Their counts do not
+replace the full equality check. The reference shares the refactored
+grammar, which computes identifier endpoints alongside path and URI
+lookahead before choosing a token. Timing this reference alone cannot
+establish an improvement over a previous revision of the evaluator.
 
 ## Verified boundary
 
@@ -147,7 +215,10 @@ boundary can change whether a key is static and how indentation is stripped.
 Within `nix develop`, run the following from the repository root.
 
 ```sh
-lake build NixLean.Proofs.Integer parse-corpus nixlean
+lake build NixLean.Proofs.Integer NixLean.Proofs.Lexer lexer-check parse-corpus nixlean
+lake env lean Tests/LexerAudit.lean
+.lake/build/bin/lexer-check
+.lake/build/bin/lexer-check "$NIXLEAN_NIXPKGS"
 lake env lean Tests/IntegerAudit.lean
 lake env lean --run Tests/Parser.lean
 .lake/build/bin/parse-corpus "$NIXLEAN_NIXPKGS"
@@ -169,14 +240,14 @@ reports diagnostics to stderr and writes totals to stdout. It exits with
 failure for an empty tree, unreadable file, syntax rejection or resource
 error. It counts explicitly unsupported syntax separately.
 
-At nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, the sweep gave
+Before home-relative syntax support, at nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, the sweep produced
 
 ```text
-files=45956 accepted=45956 unsupported=0 rejected=0 unreadable=0
+files=45956 accepted=45955 unsupported=1 rejected=0 unreadable=0
 ```
 
-The previous sweep left one home-relative path unsupported. The corpus
-tool now supplies a fixed synthetic `/syntax-home` for those literals. This
+The one exception used a home-relative path. The current tool supplies
+a fixed synthetic `/syntax-home` to parse these literals. The historical
 sweep measures **syntax acceptance only**. It does not compare trees
 with the upstream parser, resolve free variables, force values or establish
 a parser correctness theorem. A syntactically valid but incorrectly grouped

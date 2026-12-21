@@ -169,9 +169,11 @@ private def sourceNode (root : String) (batchStat : Bool) (path : String) (remai
 
 /-- Both resolution and reading check the canonical root. The host tree must
     remain stable across checks and reads. This is not a process sandbox. -/
-def hostFiles (root : String) (home : Option String := none) (batchStat := true) : Files where
+def hostFiles (root : String) (home : Option String := none) (stagedSymbols : Bool := false)
+    (batchStat := true) : Files where
   parse := fun s src => (parseWithHome s src Parser.initialSymbols home).map Prod.fst
   parseWithSymbols := fun s src ids => parseWithHome s src ids home
+  parseImport? := if stagedSymbols then some (fun s src ids => Parser.parseImport s src ids home) else none
   resolve := resolve root
   fileType := fileType root
   sourceReader := { read := sourceNode root batchStat, ownerModes }

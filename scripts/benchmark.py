@@ -232,6 +232,8 @@ def check(result, phase, engine, case, runs):
         if (stats["globalsCache"] is not (engine != "interpreter-no-globals")
                 or stats["fastIntersect"] is not (engine != "interpreter-scan")):
             raise ValueError("unexpected interpreter optimization flags")
+        if stats.pop("stagedSymbols", False) is not False:
+            raise ValueError("unexpected import parser variant")
         for field in ("cells", "applications", "forced", "expressions", "imports", "importHits",
                       "readyReads"):
             if type(stats[field]) is not int or stats[field] < 0:

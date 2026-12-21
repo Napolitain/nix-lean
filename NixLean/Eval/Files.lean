@@ -122,8 +122,15 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
   if name == "readFile" then
     if input.contains '\x00' then failAt p "serialization" "Nix strings cannot contain NUL bytes"
     return .string input
-  let (expr, symbols) ← ofExcept (files.parseWithSymbols input file (← get).symbols)
-  modify fun s => { s with symbols }
+  let expr ← match files.parseImport? with
+    | some parseImport => do
+      let (expr, added) ← ofExcept (parseImport input file (← get).symbols)
+      modify fun s => { s with symbols := s.symbols.commit added }
+      pure expr
+    | none => do
+      let (expr, symbols) ← ofExcept (files.parseWithSymbols input file (← get).symbols)
+      modify fun s => { s with symbols }
+      pure expr
   let dir := ((System.FilePath.mk file).parent.getD "/").toString
   let env : Env := { frames := [(← get).globals], dir }
   bump fun s => { s with imports := s.imports + 1 }
