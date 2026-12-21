@@ -1,0 +1,499 @@
+{
+  "nixpkgs": {
+    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575"
+  },
+  "rows": {
+    "closure": {
+      "cells": {
+        "expr": 1,
+        "lookupPath": 1,
+        "unavailable": 19,
+        "value.bool": 2,
+        "value.lambda": 91,
+        "value.null": 1,
+        "value.set": 1,
+        "value.string": 1
+      },
+      "exprSha256": "1562a436e7974fbcb8b70a9bea52550b3284ab36d8be339f36154f1d11b1e074",
+      "heap": 117,
+      "kind": "lambda",
+      "observation": "whnf",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 2,
+        "fromValue": 117,
+        "occupiedBlocks": 2,
+        "outside": 0,
+        "outsideCells": {},
+        "runs": 1,
+        "withGlobals": 117,
+        "withImports": 117,
+        "withRedirects": 117
+      }
+    },
+    "closures-10000": {
+      "cells": {
+        "lookupPath": 1,
+        "unavailable": 19,
+        "value.bool": 2,
+        "value.int": 30002,
+        "value.lambda": 10093,
+        "value.list": 1,
+        "value.null": 1,
+        "value.set": 1,
+        "value.string": 1
+      },
+      "expectedSha256": "36982a89e54213c6a077d066797a69699fb3194ef55664164bf21d89562cd965",
+      "exprSha256": "29c46a9e3b2fea261f927a9ba58bce83cb7878d9a9db7a52bac6db65926b466d",
+      "heap": 40121,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 627,
+        "fromValue": 0,
+        "occupiedBlocks": 2,
+        "outside": 40005,
+        "outsideCells": {
+          "value.int": 30002,
+          "value.lambda": 10002,
+          "value.list": 1
+        },
+        "runs": 1,
+        "withGlobals": 116,
+        "withImports": 116,
+        "withRedirects": 116
+      }
+    },
+    "drv-x86_64-linux": {
+      "cells": {
+        "call1": 117,
+        "expr": 83858,
+        "field": 11385,
+        "namedLambda": 2195,
+        "packed1": 47,
+        "packed2": 212727,
+        "unavailable": 13,
+        "value.bool": 7232,
+        "value.int": 12614,
+        "value.lambda": 8016,
+        "value.list": 24526,
+        "value.null": 1203,
+        "value.path": 2143,
+        "value.set": 54831,
+        "value.string": 309434
+      },
+      "expectedSha256": "4fee88cd84550179081153ee9e2bbdfa2680cbf3cad82acfe02a9afd74c05b88",
+      "exprSha256": "1b15b5770609949586e6d5a9ae1e0cab8e94ffba40992060f95d0e0727b91e76",
+      "heap": 730341,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 11412,
+        "fromValue": 0,
+        "occupiedBlocks": 2393,
+        "outside": 630888,
+        "outsideCells": {
+          "call1": 117,
+          "expr": 59359,
+          "field": 10748,
+          "namedLambda": 1921,
+          "packed2": 206676,
+          "value.bool": 7228,
+          "value.int": 6543,
+          "value.lambda": 7033,
+          "value.list": 18638,
+          "value.null": 1202,
+          "value.path": 2101,
+          "value.set": 48239,
+          "value.string": 261083
+        },
+        "runs": 8393,
+        "withGlobals": 116,
+        "withImports": 99453,
+        "withRedirects": 99453
+      }
+    },
+    "hello-aarch64-darwin": {
+      "cells": {
+        "expr": 124302,
+        "field": 15717,
+        "lookupPath": 1,
+        "namedLambda": 2480,
+        "packed1": 48,
+        "packed2": 248328,
+        "unavailable": 312,
+        "value.bool": 5233,
+        "value.int": 923,
+        "value.lambda": 6075,
+        "value.list": 10486,
+        "value.null": 114,
+        "value.path": 1441,
+        "value.set": 39484,
+        "value.string": 307159
+      },
+      "expectedSha256": "d64593f50b40e268be433a653e96e87fca97a0c84b307ae814c7a27705e9dfcb",
+      "exprSha256": "0be0979820308fda0995675c373a0007004f79a932f9cda7fa01f11524f24229",
+      "heap": 762103,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 11908,
+        "fromValue": 0,
+        "occupiedBlocks": 1402,
+        "outside": 711398,
+        "outsideCells": {
+          "expr": 101349,
+          "field": 15047,
+          "namedLambda": 2213,
+          "packed1": 4,
+          "packed2": 248310,
+          "unavailable": 293,
+          "value.bool": 5231,
+          "value.int": 816,
+          "value.lambda": 5288,
+          "value.list": 10297,
+          "value.null": 113,
+          "value.path": 1380,
+          "value.set": 39023,
+          "value.string": 282034
+        },
+        "runs": 2369,
+        "withGlobals": 116,
+        "withImports": 50705,
+        "withRedirects": 50705
+      }
+    },
+    "hello-x86_64-linux": {
+      "cells": {
+        "expr": 76954,
+        "field": 9954,
+        "lookupPath": 1,
+        "namedLambda": 1483,
+        "packed1": 35,
+        "packed2": 206863,
+        "unavailable": 159,
+        "value.bool": 1989,
+        "value.int": 457,
+        "value.lambda": 3598,
+        "value.list": 5635,
+        "value.null": 94,
+        "value.path": 1019,
+        "value.set": 31515,
+        "value.string": 259743
+      },
+      "expectedSha256": "7b18ae9ef42f9d9d0615819c235bd0a430255f2e4a9981430e5c5bf5609ba68d",
+      "exprSha256": "01baad6148553e7b8e7fdc2116028b3111400f635ae4e5f3857d3dc507c69f4e",
+      "heap": 599499,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 9368,
+        "fromValue": 0,
+        "occupiedBlocks": 1362,
+        "outside": 549085,
+        "outsideCells": {
+          "expr": 54010,
+          "field": 9291,
+          "namedLambda": 1223,
+          "packed1": 11,
+          "packed2": 206842,
+          "unavailable": 140,
+          "value.bool": 1987,
+          "value.int": 374,
+          "value.lambda": 2905,
+          "value.list": 5446,
+          "value.null": 93,
+          "value.path": 1002,
+          "value.set": 31066,
+          "value.string": 234695
+        },
+        "runs": 2203,
+        "withGlobals": 116,
+        "withImports": 50414,
+        "withRedirects": 50414
+      }
+    },
+    "ids-set-json": {
+      "cells": {
+        "expr": 1523,
+        "field": 621,
+        "lookupPath": 1,
+        "namedLambda": 224,
+        "packed2": 15,
+        "unavailable": 19,
+        "value.bool": 834,
+        "value.int": 1641,
+        "value.lambda": 700,
+        "value.list": 909,
+        "value.null": 14,
+        "value.path": 10,
+        "value.set": 2274,
+        "value.string": 1750
+      },
+      "expectedSha256": "a2245cd2959743f81766e8df8744dfa4e574293e8ba49f5156a4d5ae909fbd02",
+      "exprSha256": "80de8b2d946cc50ed71dcc770e621a223656eda1f27f54ad955227018af5258c",
+      "heap": 10535,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 165,
+        "fromValue": 408,
+        "occupiedBlocks": 45,
+        "outside": 8772,
+        "outsideCells": {
+          "expr": 1336,
+          "namedLambda": 21,
+          "packed2": 8,
+          "value.bool": 832,
+          "value.int": 1227,
+          "value.lambda": 467,
+          "value.list": 908,
+          "value.null": 13,
+          "value.path": 10,
+          "value.set": 2235,
+          "value.string": 1715
+        },
+        "runs": 445,
+        "withGlobals": 524,
+        "withImports": 1763,
+        "withRedirects": 1763
+      }
+    },
+    "ids-set-whnf": {
+      "cells": {
+        "expr": 260,
+        "field": 633,
+        "lookupPath": 1,
+        "namedLambda": 217,
+        "packed2": 23,
+        "unavailable": 19,
+        "value.bool": 18,
+        "value.int": 13,
+        "value.lambda": 253,
+        "value.list": 81,
+        "value.null": 10,
+        "value.path": 10,
+        "value.set": 177,
+        "value.string": 115
+      },
+      "exprSha256": "80de8b2d946cc50ed71dcc770e621a223656eda1f27f54ad955227018af5258c",
+      "heap": 1830,
+      "kind": "set",
+      "observation": "whnf",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 29,
+        "fromValue": 1645,
+        "occupiedBlocks": 29,
+        "outside": 176,
+        "outsideCells": {
+          "expr": 13,
+          "value.bool": 9,
+          "value.int": 8,
+          "value.lambda": 30,
+          "value.list": 33,
+          "value.null": 1,
+          "value.path": 9,
+          "value.set": 47,
+          "value.string": 26
+        },
+        "runs": 83,
+        "withGlobals": 1645,
+        "withImports": 1654,
+        "withRedirects": 1654
+      }
+    },
+    "lib-modules": {
+      "cells": {
+        "expr": 2464,
+        "field": 615,
+        "lookupPath": 1,
+        "namedLambda": 728,
+        "packed2": 15,
+        "unavailable": 19,
+        "value.bool": 787,
+        "value.int": 2723,
+        "value.lambda": 1831,
+        "value.list": 2153,
+        "value.null": 12,
+        "value.path": 8,
+        "value.set": 5711,
+        "value.string": 2037
+      },
+      "expectedSha256": "fefd30842854c5b8275f1d6d43bd990c1ec218d96258903077654f108e92e844",
+      "exprSha256": "02a13dd55d91c9c166be4b796dbff073e8478f79fd7fceb508896f4705c29b04",
+      "heap": 19104,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 299,
+        "fromValue": 0,
+        "occupiedBlocks": 31,
+        "outside": 17774,
+        "outsideCells": {
+          "expr": 2286,
+          "namedLambda": 532,
+          "packed2": 8,
+          "value.bool": 785,
+          "value.int": 2719,
+          "value.lambda": 1594,
+          "value.list": 2152,
+          "value.null": 11,
+          "value.path": 8,
+          "value.set": 5677,
+          "value.string": 2002
+        },
+        "runs": 33,
+        "withGlobals": 116,
+        "withImports": 1330,
+        "withRedirects": 1330
+      }
+    },
+    "map-filter": {
+      "cells": {
+        "lookupPath": 1,
+        "unavailable": 19,
+        "value.bool": 2,
+        "value.int": 61501,
+        "value.lambda": 95,
+        "value.list": 3,
+        "value.null": 1,
+        "value.set": 1,
+        "value.string": 1
+      },
+      "expectedSha256": "df778cb7e04443f052d48eb4d7c4cfffc92647abc48bf0e90e370a93acad5c83",
+      "exprSha256": "69e67ef7914853b2f93134777870b0cb34055634c7074d044bf11a3cc4aa17a4",
+      "heap": 61624,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 963,
+        "fromValue": 0,
+        "occupiedBlocks": 2,
+        "outside": 61508,
+        "outsideCells": {
+          "value.int": 61501,
+          "value.lambda": 4,
+          "value.list": 3
+        },
+        "runs": 1,
+        "withGlobals": 116,
+        "withImports": 116,
+        "withRedirects": 116
+      }
+    },
+    "mapped-list-json": {
+      "cells": {
+        "lookupPath": 1,
+        "unavailable": 19,
+        "value.bool": 2,
+        "value.int": 3073,
+        "value.lambda": 93,
+        "value.list": 1,
+        "value.null": 1,
+        "value.set": 1,
+        "value.string": 1
+      },
+      "expectedSha256": "944baa61372932e26b124b5c96feec2bb5b5020614097292388c81f76dcea510",
+      "exprSha256": "dcba6b792c15e4aa5f35ff4e951846a039319c162928ca7f1811cf43c9476339",
+      "heap": 3192,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 50,
+        "fromValue": 1024,
+        "occupiedBlocks": 19,
+        "outside": 2052,
+        "outsideCells": {
+          "value.int": 2049,
+          "value.lambda": 2,
+          "value.list": 1
+        },
+        "runs": 2,
+        "withGlobals": 1140,
+        "withImports": 1140,
+        "withRedirects": 1140
+      }
+    },
+    "mapped-list-whnf": {
+      "cells": {
+        "lookupPath": 1,
+        "packed1": 2048,
+        "unavailable": 19,
+        "value.bool": 2,
+        "value.int": 1025,
+        "value.lambda": 93,
+        "value.list": 1,
+        "value.null": 1,
+        "value.set": 1,
+        "value.string": 1
+      },
+      "exprSha256": "dcba6b792c15e4aa5f35ff4e951846a039319c162928ca7f1811cf43c9476339",
+      "heap": 3192,
+      "kind": "list",
+      "observation": "whnf",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 50,
+        "fromValue": 3190,
+        "occupiedBlocks": 50,
+        "outside": 2,
+        "outsideCells": {
+          "value.int": 1,
+          "value.list": 1
+        },
+        "runs": 3,
+        "withGlobals": 3190,
+        "withImports": 3190,
+        "withRedirects": 3190
+      }
+    },
+    "nixos-ids": {
+      "cells": {
+        "expr": 1523,
+        "field": 621,
+        "lookupPath": 1,
+        "namedLambda": 224,
+        "packed2": 15,
+        "unavailable": 19,
+        "value.bool": 834,
+        "value.int": 1641,
+        "value.lambda": 700,
+        "value.list": 909,
+        "value.null": 14,
+        "value.path": 10,
+        "value.set": 2275,
+        "value.string": 1750
+      },
+      "expectedSha256": "a2245cd2959743f81766e8df8744dfa4e574293e8ba49f5156a4d5ae909fbd02",
+      "exprSha256": "eddbfa31636ac520b2619f3914e19104be8cba62161fc51830cb395bf7f10d0a",
+      "heap": 10536,
+      "observation": "json",
+      "reachability": {
+        "blockWidth": 64,
+        "blocks": 165,
+        "fromValue": 0,
+        "occupiedBlocks": 30,
+        "outside": 9181,
+        "outsideCells": {
+          "expr": 1336,
+          "namedLambda": 21,
+          "packed2": 8,
+          "value.bool": 832,
+          "value.int": 1633,
+          "value.lambda": 467,
+          "value.list": 908,
+          "value.null": 13,
+          "value.path": 10,
+          "value.set": 2238,
+          "value.string": 1715
+        },
+        "runs": 37,
+        "withGlobals": 116,
+        "withImports": 1355,
+        "withRedirects": 1355
+      }
+    }
+  }
+}

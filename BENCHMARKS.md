@@ -29,6 +29,15 @@ or parsing. The distribution differs substantially on closures and
 map/filter, where allocator and reference-counting symbols together
 accounted for over half of the samples.
 
+### Retained heap slots
+
+The [reachability study](docs/HEAP-REACHABILITY.md) counts addresses in
+the final machine. Of 730,341 slots present after the x86-64 Linux Hello
+path was rendered, 99,453 were reachable from the result, globals, imports
+or redirects. The table separates weak head evaluation from JSON traversal
+and includes a structural test for cycles. These counts do not estimate
+peak resident bytes or safe collection points.
+
 ## Interpreter follow-up
 
 The [dispatch and field report](docs/FIELD-BENCHMARKS.md) compares clean
