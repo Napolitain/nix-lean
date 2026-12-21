@@ -1,3 +1,4 @@
+import NixLean.Store.Digest
 import NixLean.Eval.Files
 
 namespace NixLean.Runtime
@@ -54,7 +55,7 @@ private def keepSource (ops : Ops) (p : Pos) (files : Files) (fn : Option Value)
 private def addPath (ops : Ops) (p : Pos) (input : SourceInput) (name : String)
     (fn : Option Value) (method : Store.Ingestion) (expected : Option String) : EvalM Value := do
   let label := if name.isEmpty then (System.FilePath.mk input.path).fileName.getD "" else name
-  let sha := Hash.Sha256.Fast.sha256
+  let sha := NixLean.Store.digest
   let storePath := fun hash => ofExcept ((Store.fixedPath sha { method, hash } label).mapError fun msg =>
     Diagnostic.mk "store" msg p)
   -- Nix first computes any supplied expected store path. Without an

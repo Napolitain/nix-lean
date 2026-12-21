@@ -20,13 +20,13 @@ The [audit script](scripts/audit.py) checks Lean sources for forbidden
 proof mechanisms. It builds the library and asks `leanchecker` to replay
 each compiled declaration against its module's imports. The audit checks
 the replay log against every library source, currently the umbrella module
-and 130 modules under `NixLean/`, including [55 proof modules](NixLean/Proofs).
+and 132 modules under `NixLean/`, including [56 proof modules](NixLean/Proofs).
 It also replays the [six vendored Lean modules](vendor/lean4-hash).
 Replay uses the same Lean kernel. It adds a check on the compiled library
 and leaves the kernel in the trusted base.
 
 The script also runs each `Tests/*Audit.lean` file with warnings as errors.
-The current 27 files request **470 dependency reports** via
+The current 28 files request **475 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
 witnesses and helper lemmas. It measures audit coverage, never the number
@@ -100,7 +100,7 @@ identifies work with no such proof, including unsupported features.
 | Parsing and lexing | [Integer scan, literal round trip and token-level `a + b * c` precedence](NixLean/Proofs/Integer.lean), [symbol table validity and projection](NixLean/Proofs/Symbols.lean). `parsed_correct` composes successful parsing and lowering | The source round trip above is limited to numerals and products. General syntax recognition and pretty-print round trip remain open. The [parser sweep](docs/PARSER.md) measures acceptance only |
 | Incremental reuse | [Cache](docs/CACHE.md) validity and refresh agree with fresh scalar evaluation including absent inputs and errors. The key fixes the exact term, and callers supply current materialized inputs | Experimental in-memory API. No persistence or derivation reuse |
 | JSON strings | [Exact byte scan and quoting](NixLean/Proofs/JsonOutput.lean) for every Lean string. The production UTF-8 test detects exactly the characters requiring escapes. The encoder equals an independent scalar traversal with a separate hexadecimal table | The decoder, composite objects and the rest of rendering are tested. Two proof-only macros refer to the private scanner by Lean name. The kernel checks the resulting terms |
-| Source encoding | [Field recovery and regular file round trip](NixLean/Proofs/SourceArchive.lean), permission insertion and [digest bridge](NixLean/Proofs/Hash.lean) | Directory traversal, stable filesystem observations and agreement with the external digest standard are assumptions or tests |
+| Source encoding | [Field recovery and regular file round trip](NixLean/Proofs/SourceArchive.lean), permission insertion and [digest bridge](NixLean/Proofs/Hash.lean). [The specialized provider](docs/DIGEST.md) preserves every byte and the checked planning action | Directory traversal, stable filesystem observations and agreement with the external digest standard are assumptions or tests |
 | Derivations | [Masking and exact dependency projection](NixLean/Proofs/Description.lean), [fixed-output identity and declared output coverage](NixLean/Proofs/DescriptionPlan.lean) | Complete byte serialization, store naming, error order and producer substitution are compared empirically |
 | Store registration in tests | [Register and read back 1,398 Hello and 19 synthetic plans](docs/REGISTRATION.md) with Nix 2.35.6 | Empirical only. Disposable stores and pre-seeded source objects, no daemon or builds |
 | Graph traversal | [Exact reachable plans or a missing reachable node](docs/GRAPH-PROOF.md) over arbitrary finite tables, including cycles | Assumes the supplied table. The contents of the records, registration and build effects are outside the graph theorem |

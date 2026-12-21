@@ -124,8 +124,11 @@ evidence. The Lean kernel does not depend on their success.
 ## Store and future cache
 
 The [SHA-256 dependency](vendor/lean4-hash/README.md) is written in Lean.
-[Kernel checks](NixLean/Proofs/Hash.lean) connect the chosen function to
-the dependency's specification. Interpreting that specification as the
+[Kernel checks](NixLean/Proofs/Hash.lean) connect the pinned provider to
+the dependency's specification. The [state layout](docs/DIGEST.md) used
+for planning, source paths and hash builtins gives the same bytes on
+every input. The [substitution theorems](NixLean/Proofs/Digest.lean)
+include the full checked planning action. Interpreting that specification as the
 standard hash, and the correctness of store-name and addressing rules,
 remain assumptions for interoperability. The proof makes no claim about
 cryptographic strength. Other declared fixed-output digests are parsed

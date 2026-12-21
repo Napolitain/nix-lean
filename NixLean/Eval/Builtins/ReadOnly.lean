@@ -1,4 +1,4 @@
-import Hash.Sha256.Fast
+import NixLean.Store.Digest
 import NixLean.Store.Plan
 
 namespace NixLean.Runtime
@@ -9,12 +9,12 @@ private def producers : EvalM Store.ProducerTable := do
   return (← get).derivationHashes
 
 def describePaths (ops : Ops) (p : Pos) (input : Value) : EvalM String :=
-  Store.plan Hash.Sha256.Fast.sha256 ops p input producers
+  Store.plan NixLean.Store.digest ops p input producers
 
 def derivationStrict (ops : Ops) (p : Pos) (arg : Addr) : EvalM Value := do
   unless (← get).config.readOnly do
     failAt p "unsupported" "derivation registration requires a store"
-  let d ← Store.checkedPlan Hash.Sha256.Fast.sha256 ops p (← ops.force p arg) producers
+  let d ← Store.checkedPlan NixLean.Store.digest ops p (← ops.force p arg) producers
   let mut fields := ({} : Attrs)
   let drv ← ready (.str ⟨d.drvPath, [.allOutputs d.drvPath]⟩)
   fields := fields.insert "drvPath" drv
@@ -52,7 +52,7 @@ def textObject (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     let .path path := dep | failAt p "context" "files created by builtins.toFile cannot reference derivations"
     refs := refs.insert path
   let kind := String.intercalate ":" ("text" :: refs.toList)
-  let sha := Hash.Sha256.Fast.sha256
+  let sha := NixLean.Store.digest
   let fingerprint ← ofExcept ((Store.hexDigest sha contents.text).mapError fun msg => Diagnostic.mk "internal" msg p)
   let path ← ofExcept ((Store.pathFor sha kind fingerprint name).mapError fun msg => Diagnostic.mk "store" msg p)
   return .str ⟨path, [.path path]⟩

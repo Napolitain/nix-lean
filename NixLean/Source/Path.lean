@@ -1,6 +1,6 @@
 import NixLean.Source.Archive
 import NixLean.Store.Plan
-import Hash.Sha256.Fast
+import NixLean.Store.Digest
 
 namespace NixLean.Source
 
@@ -14,8 +14,8 @@ private def checkName (name : String) : Except String Unit := do
 def fromArchive (name : String) (nar : ByteArray) (limit := maxBytes) : Except String String := do
   checkName name
   if nar.size > limit || limit > maxAllowedBytes then throw "source archive exceeds byte limit"
-  let fingerprint ← Store.hexBytes Hash.Sha256.Fast.sha256 nar
-  Store.pathFor Hash.Sha256.Fast.sha256 "source" fingerprint name
+  let fingerprint ← Store.hexBytes NixLean.Store.digest nar
+  Store.pathFor NixLean.Store.digest "source" fingerprint name
 
 /-- Predict the source path for Nix's read-only interpolation of an
     absolute local path. All reads pass through the supplied capability.

@@ -1,10 +1,10 @@
-import Hash.Sha256.Fast
+import NixLean.Store.Digest
 import NixLean.Store.Plan
 import NixLean.Eval.Files
 
 namespace NixLean.Runtime
 
-private def sha256 := Hash.Sha256.Fast.sha256
+private def sha256 := NixLean.Store.digest
 
 /-- Nix placeholders distinguish unresolved output names. They do not
     refer to store objects or carry a dependency context. -/
