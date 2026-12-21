@@ -35,9 +35,9 @@ record of work, independent of the proposed calendar.
    cost and the time spent parsing imports. Require a switchable comparison,
    equivalent observations and a clear proof boundary for each change.
 4. **Invalidate file dependencies safely.** [Issue 13](https://github.com/Napolitain/nix-lean/issues/13)
-   extends reuse to a restricted read-only model. Track changes to files,
-   failed lookups, directory contents, source context, builtin semantics
-   and evaluation settings. Treat an unvalidated entry as a miss.
+   has a [verified read-only model and single-file edit benchmark](docs/READ-CACHE.md).
+   Next investigate trusted snapshot acquisition and cross-process entry
+   validation. Keep derivations and unmodeled effects out of the cache.
 5. **Compare real store graphs.** [Issue 14](https://github.com/Napolitain/nix-lean/issues/14)
    follows the pure description milestone. Compare derivation bytes,
    computed paths, direct references and recursive dependencies. Registration

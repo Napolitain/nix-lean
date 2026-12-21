@@ -21,3 +21,7 @@ root = "Tests.ParseCorpus"
 [[lean_exe]]
 name = "incremental"
 root = "Benchmarks.Incremental"
+
+[[lean_exe]]
+name = "read-cache"
+root = "Benchmarks.ReadCache"

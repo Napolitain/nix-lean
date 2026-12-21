@@ -46,6 +46,7 @@ jobs:
         run: |
           nix develop --command python3 scripts/evidence.py --check
           nix develop --command python3 scripts/performance_report.py --check
+          nix develop --command python3 scripts/read_cache_report.py --check
       - name: Reproduce both measured Apple silicon binaries from their original commit
         run: bash scripts/reproduce-native.sh
       - name: Check benchmark observations and timing records
