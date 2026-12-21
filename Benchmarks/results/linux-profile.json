@@ -1,0 +1,282 @@
+{
+  "binary": "53fc743fb5ffff7509536c83a616a331a5549528488b14b7b8c1d25335106edf",
+  "cpu": 2,
+  "nixpkgs": {
+    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575"
+  },
+  "perf": "perf version 7.3.9",
+  "period": 150001,
+  "rounds": 3,
+  "rows": {
+    "closures-10000": [
+      {
+        "counts": {
+          "allocation": 415,
+          "apply": 204,
+          "array": 1,
+          "compilerStartup": 126,
+          "evaluator": 301,
+          "loader": 25,
+          "maps": 76,
+          "other": 189,
+          "referenceCounting": 507,
+          "strings": 24
+        },
+        "lost": 0,
+        "total": 1868
+      },
+      {
+        "counts": {
+          "allocation": 438,
+          "apply": 193,
+          "array": 6,
+          "compilerStartup": 116,
+          "evaluator": 272,
+          "loader": 28,
+          "maps": 72,
+          "other": 175,
+          "parser": 1,
+          "referenceCounting": 543,
+          "strings": 9
+        },
+        "lost": 0,
+        "total": 1853
+      },
+      {
+        "counts": {
+          "allocation": 407,
+          "apply": 185,
+          "array": 5,
+          "compilerStartup": 127,
+          "evaluator": 306,
+          "lexer": 1,
+          "loader": 27,
+          "maps": 60,
+          "other": 189,
+          "parser": 1,
+          "referenceCounting": 528,
+          "strings": 22
+        },
+        "lost": 0,
+        "total": 1858
+      }
+    ],
+    "hello-aarch64-darwin": [
+      {
+        "counts": {
+          "allocation": 5056,
+          "apply": 1127,
+          "array": 83,
+          "compilerStartup": 115,
+          "evaluator": 2951,
+          "lexer": 3218,
+          "loader": 22,
+          "maps": 4772,
+          "other": 2463,
+          "parser": 1416,
+          "referenceCounting": 4315,
+          "strings": 2676
+        },
+        "lost": 0,
+        "total": 28214
+      },
+      {
+        "counts": {
+          "allocation": 5310,
+          "apply": 1170,
+          "array": 78,
+          "compilerStartup": 128,
+          "evaluator": 3054,
+          "lexer": 3231,
+          "loader": 27,
+          "maps": 4812,
+          "other": 2458,
+          "parser": 1482,
+          "referenceCounting": 4136,
+          "strings": 2663
+        },
+        "lost": 0,
+        "total": 28549
+      },
+      {
+        "counts": {
+          "allocation": 5136,
+          "apply": 1162,
+          "array": 90,
+          "compilerStartup": 122,
+          "evaluator": 2988,
+          "lexer": 3334,
+          "loader": 23,
+          "maps": 4738,
+          "other": 2544,
+          "parser": 1461,
+          "referenceCounting": 4163,
+          "strings": 2644
+        },
+        "lost": 0,
+        "total": 28405
+      }
+    ],
+    "hello-x86_64-linux": [
+      {
+        "counts": {
+          "allocation": 3193,
+          "apply": 660,
+          "array": 69,
+          "compilerStartup": 122,
+          "evaluator": 1972,
+          "lexer": 1809,
+          "loader": 28,
+          "maps": 2998,
+          "other": 1515,
+          "parser": 812,
+          "referenceCounting": 2539,
+          "strings": 1621
+        },
+        "lost": 0,
+        "total": 17338
+      },
+      {
+        "counts": {
+          "allocation": 3147,
+          "apply": 634,
+          "array": 56,
+          "compilerStartup": 129,
+          "evaluator": 1927,
+          "lexer": 1801,
+          "loader": 27,
+          "maps": 2980,
+          "other": 1516,
+          "parser": 746,
+          "referenceCounting": 2604,
+          "strings": 1587
+        },
+        "lost": 0,
+        "total": 17154
+      },
+      {
+        "counts": {
+          "allocation": 3048,
+          "apply": 664,
+          "array": 60,
+          "compilerStartup": 107,
+          "evaluator": 1979,
+          "lexer": 1813,
+          "loader": 27,
+          "maps": 2882,
+          "other": 1472,
+          "parser": 792,
+          "referenceCounting": 2520,
+          "strings": 1581
+        },
+        "lost": 0,
+        "total": 16945
+      }
+    ],
+    "literal": [
+      {
+        "counts": {
+          "allocation": 148,
+          "apply": 119,
+          "compilerStartup": 112,
+          "loader": 29,
+          "maps": 71,
+          "other": 121,
+          "referenceCounting": 272,
+          "strings": 14
+        },
+        "lost": 0,
+        "total": 886
+      },
+      {
+        "counts": {
+          "allocation": 132,
+          "apply": 109,
+          "array": 2,
+          "compilerStartup": 122,
+          "evaluator": 1,
+          "loader": 30,
+          "maps": 70,
+          "other": 125,
+          "referenceCounting": 293,
+          "strings": 11
+        },
+        "lost": 0,
+        "total": 895
+      },
+      {
+        "counts": {
+          "allocation": 146,
+          "apply": 110,
+          "array": 5,
+          "compilerStartup": 118,
+          "loader": 29,
+          "maps": 55,
+          "other": 133,
+          "parser": 2,
+          "referenceCounting": 293,
+          "strings": 11
+        },
+        "lost": 0,
+        "total": 902
+      }
+    ],
+    "nixos-ids": [
+      {
+        "counts": {
+          "allocation": 549,
+          "apply": 198,
+          "array": 3,
+          "compilerStartup": 109,
+          "evaluator": 244,
+          "lexer": 335,
+          "loader": 23,
+          "maps": 128,
+          "other": 256,
+          "parser": 114,
+          "referenceCounting": 458,
+          "strings": 131
+        },
+        "lost": 0,
+        "total": 2548
+      },
+      {
+        "counts": {
+          "allocation": 509,
+          "apply": 206,
+          "array": 4,
+          "compilerStartup": 128,
+          "evaluator": 235,
+          "lexer": 312,
+          "loader": 26,
+          "maps": 123,
+          "other": 273,
+          "parser": 131,
+          "referenceCounting": 492,
+          "strings": 129
+        },
+        "lost": 0,
+        "total": 2568
+      },
+      {
+        "counts": {
+          "allocation": 503,
+          "apply": 217,
+          "array": 4,
+          "compilerStartup": 118,
+          "evaluator": 248,
+          "lexer": 346,
+          "loader": 26,
+          "maps": 151,
+          "other": 278,
+          "parser": 114,
+          "referenceCounting": 460,
+          "strings": 120
+        },
+        "lost": 0,
+        "total": 2585
+      }
+    ]
+  }
+}

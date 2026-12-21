@@ -29,8 +29,14 @@ parsing, maps, reference counting and system calls. A stack containing a
 function does not measure that function's exclusive time. The machine has
 128-byte cache lines, a 16 MiB L2 shared by four performance cores and a
 4 MiB L2 shared by six efficiency cores. Placement and cache misses were
-unobserved on this host. The next steps are to measure actual counter events
-and test representations with less indirection on the same outputs.
+unobserved on this host.
+
+The [Linux hardware follow-up](docs/LINUX-PERF.md) pinned the same releases
+and two upstream commands to a single core. Over nine rounds, x86-64 Hello
+metadata fell from 976.54 to 815.03 ms. Nix took 164.59 ms. The newer
+release retired 24% fewer instructions than its predecessor, with little
+change in last-level cache load misses. [All 864 samples and 15 profiles](Benchmarks/results/linux.md)
+are checked separately from the Apple silicon results.
 
 ## Reproduction
 
