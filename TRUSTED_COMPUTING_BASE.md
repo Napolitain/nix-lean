@@ -32,9 +32,15 @@ describes the distinction between definitions, proofs and assumed principles.
 * Proofs of effectful actions reason about Lean's `IO` representation.
   The abstract world parameter is a nonempty token type in the pinned
   [ST definitions](https://github.com/leanprover/lean4/blob/v4.35.0/src/Init/System/ST.lean).
-  Pure code here never manufactures or executes a world token. A theorem
-  conditional on a returned action does not guarantee that the host will
-  return or that another operation will respect every heap invariant.
+  [EvalState](docs/EVAL-STATE.md) uses this representation directly.
+  Its definitions pass the input token once to the next action or return
+  it. A lifted action supplies its successor token. Lean's types alone do
+  not enforce this discipline. Review new primitives for linear use and
+  retest IO ordering after changing compilers. Native execution relies on
+  correct erasure of the token and preservation of effect order. No proof
+  constructs a token. A theorem conditional on a returned action does not
+  guarantee that the host will return or that another operation will
+  respect every heap invariant.
 
 ## From checked definition to native executable
 

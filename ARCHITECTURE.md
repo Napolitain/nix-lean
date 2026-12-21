@@ -83,9 +83,12 @@ exception and describe each update in a proof. Heap cells live until the
 evaluation ends. This simplicity costs memory on large, mostly dead graphs.
 There is no tracing collector or slot reuse within a run.
 
-The effect stack is `ExceptT Diagnostic (StateT Machine IO)`. An error
-therefore retains previous state changes. A caught failure does not roll
-back other completed thunks. The mutually dependent evaluator operations
+The [evaluator action](docs/EVAL-STATE.md) threads Lean's abstract IO
+token through one result type. Language success and failure carry an
+updated machine. A host error propagates separately. The `.run.run`
+boundary exposes the same result as
+`ExceptT Diagnostic (StateT Machine IO)`. A caught failure retains other
+completed thunks. The mutually dependent evaluator operations
 are a depth-indexed record of functions, so the operational equations are
 available to Lean's kernel. A total recursive call consumes depth without
 requiring a termination claim about Nix programs.

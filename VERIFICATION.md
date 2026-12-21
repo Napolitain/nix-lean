@@ -20,13 +20,13 @@ The [audit script](scripts/audit.py) checks Lean sources for forbidden
 proof mechanisms. It builds the library and asks `leanchecker` to replay
 each compiled declaration against its module's imports. The audit checks
 the replay log against every library source, currently the umbrella module
-and 127 modules under `NixLean/`, including [53 proof modules](NixLean/Proofs).
+and 129 modules under `NixLean/`, including [54 proof modules](NixLean/Proofs).
 It also replays the [six vendored Lean modules](vendor/lean4-hash).
 Replay uses the same Lean kernel. It adds a check on the compiled library
 and leaves the kernel in the trusted base.
 
 The script also runs each `Tests/*Audit.lean` file with warnings as errors.
-The current 25 files request **433 dependency reports** via
+The current 26 files request **459 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
 witnesses and helper lemmas. It measures audit coverage, never the number
@@ -85,6 +85,7 @@ identifies work with no such proof, including unsupported features.
 | Compiler preservation | [Scheduling](NixLean/Proofs/Bindings.lean), [emission](NixLean/Proofs/Compiler.lean), [lowering](NixLean/Proofs/Surface.lean) and [limits](NixLean/Proofs/Limits.lean). Named environments, arbitrary continuations, delayed slots, branches, immediate lambda calls and errors | Tested against upstream on [eligible expressions](docs/DIFFERENTIAL.md). General recursive groups and first-class function values are outside the VM |
 | VM safety | [`bytecode_safe`](docs/BYTECODE-SAFETY.md) excludes structural faults on every compiled term. Success leaves exactly one result, and a block preserves its caller's stack. This holds even when an intentional error looks identical to a machine fault | The proof concerns structured bytecode. Native memory and stack availability are assumed |
 | Optimization | [`optimize_correct`](NixLean/Proofs/Optimization.lean) for folding and pruning, individually and together, for every term and environment. [Global frame reuse](NixLean/Eval/Catalogue.lean) and [sparse intersection](NixLean/Proofs/Intersection.lean) have separate results | Costs are measured. No general theorem about eliminating thunks, comparing function identities or moving effects |
+| Evaluator actions | [Representation equivalence](docs/EVAL-STATE.md) with the previous transformer stack for return, bind, map, state, exceptions, lifted IO and the interpreter observer | The observer converts its three subactions. A simulation of two independently compiled evaluators is outside this result |
 | Interpreter optimizations | [Shared dispatch](NixLean/Eval/Interpreter.lean) preserves the entire interpreter action. [Mapped fields](docs/FIELD-INDEX.md) preserve immutable name cells and binary applications. The two batched builtins agree with checked loops on their final machine, failures and ordered fields | Holds compact representation fixed across batch comparisons. Pointwise representation lemmas and switch tests cover compaction separately |
 | Executable interpreter vs VM | [`run_checked`](docs/INTERPRETER-PROOF.md) equates actual interpreter JSON or a full diagnostic with the checked pipeline for certified integer arithmetic, comparisons and control flow, with sufficient cells, steps and depth. `certify_complete` covers the certificate checker | The fragment is narrower than VM acceptance. The CLI's argument handling and byte I/O are tested |
 | Heap layout, jobs and parameters | [Completed cells](docs/CELL-LAYOUT.md) preserve the force protocol. [Map and genList](docs/CALLS.md) batches match checked loops for every capacity. [Direct frames](docs/FRAMES.md) preserve nearest lookup, shadowing and forwarding | The single-slot representation proof has explicit premises on nested work. Whole-program equivalence of arbitrary heaps with different layouts is open |

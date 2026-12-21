@@ -4,38 +4,20 @@ import NixLean.Proofs.Lexical
 namespace NixLean.Selection
 open NixLean.Runtime NixLean.Interpreter
 
--- EvalM has no bundled LawfulMonad instance. Derive only the laws used
--- below, by considering all outcomes of an arbitrary input state and token.
 private theorem leftId {α β} (x : α) (f : α → EvalM β) :
     (pure x >>= f) = f x := rfl
 
 private theorem assoc {α β γ} (x : EvalM α) (f : α → EvalM β) (g : β → EvalM γ) :
     ((x >>= f) >>= g) = (x >>= fun y => f y >>= g) := by
-  apply ExceptT.ext
-  apply StateT.ext
-  intro s
-  simp only [ExceptT.run_bind, StateT.run_bind]
-  funext w
-  change EST.bind (EST.bind (x.run.run s) _) _ w = EST.bind (x.run.run s) _ w
-  unfold EST.bind
-  cases x.run.run s w with
-  | error => rfl
-  | ok y => obtain ⟨r, s'⟩ := y; cases r <;> rfl
+  letI : LawfulMonad EvalM := EvalState.laws
+  exact bind_assoc _ _ _
 
 private theorem mapBind {α β} (x : EvalM α) (f : α → β) :
     f <$> x = (x >>= fun y => pure (f y)) := rfl
 
 private theorem rightId {α} (x : EvalM α) : (x >>= pure) = x := by
-  apply ExceptT.ext
-  apply StateT.ext
-  intro s
-  simp only [ExceptT.run_bind, StateT.run_bind]
-  funext w
-  change EST.bind (x.run.run s) _ w = _
-  unfold EST.bind
-  cases x.run.run s w with
-  | error => rfl
-  | ok y => obtain ⟨r, s'⟩ := y; cases r <;> rfl
+  letI : LawfulMonad EvalM := EvalState.laws
+  exact bind_pure _
 
 /-- Only a structural miss can take the fallback. -/
 def absent (ops : Ops) (env : Env) (alt : Option Expr) (test : Bool) (d : Diagnostic) :

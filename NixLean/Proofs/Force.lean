@@ -1,3 +1,4 @@
+import NixLean.Proofs.EvalState
 import NixLean.Eval.Force
 import NixLean.Proofs.Heap
 
@@ -16,18 +17,6 @@ private theorem modify_run (f : Machine → Machine) (s : Machine) :
 private theorem io_pure {α β} (a : α) (f : α → IO β) : (pure a >>= f) = f a := rfl
 private theorem st_pure {α β} (a : α) (f : α → StateT Machine IO β) :
     (pure a >>= f) = f a := rfl
-private theorem handle_run {α} (body : EvalM α) (handler : Diagnostic → EvalM α) :
-    (tryCatch body handler).run = (do
-      match ← body.run with
-      | .ok x => pure (.ok x)
-      | .error e => (handler e).run) := by
-  change (ExceptT.tryCatch body handler).run = _
-  unfold ExceptT.tryCatch ExceptT.mk ExceptT.run
-  apply congrArg (fun k : Except Diagnostic α → StateT Machine IO (Except Diagnostic α) =>
-    body.run >>= k)
-  funext r
-  cases r <;> rfl
-
 private theorem io_start {α} (x : α) (w : Void IO.RealWorld) :
     (pure x : IO α) w = .ok x w := rfl
 
@@ -52,16 +41,16 @@ theorem force_cached (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (r : Except 
     (found : s.heap[a]? = some (.evaluated r)) :
     (force ops p a).run.run s = pure (r, s.hit) := by
   cases r <;>
-    simp only [force, getCell, bump, found, Heap.inspect_evaluated, ExceptT.run_bind, StateT.run_bind,
-      get_run, modify_run, ExceptT.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
-      ExceptT.run_throw, Machine.hit]
+    simp only [force, getCell, bump, found, Heap.inspect_evaluated, EvalState.run_bind, StateT.run_bind,
+      get_run, modify_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
+      EvalState.run_throw, Machine.hit]
 
 theorem force_reentry (ops : Ops) (p : Pos) (a : Addr) (s : Machine)
     (found : s.heap[a]? = some .evaluating) :
     (force ops p a).run.run s =
       pure (.error ⟨"recursion", "infinite recursion encountered", p⟩, s) := by
-  simp only [force, getCell, failAt, found, Heap.inspect, ExceptT.run_bind, StateT.run_bind,
-    get_run, ExceptT.run_pure, StateT.run_pure, io_pure, st_pure, ExceptT.run_throw]
+  simp only [force, getCell, failAt, found, Heap.inspect, EvalState.run_bind, StateT.run_bind,
+    get_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, EvalState.run_throw]
 
 /-- If the work returns, forwarding its complete state and token, including
     intervening allocations, is compatible with updating just this slot. -/
@@ -74,9 +63,9 @@ theorem force_suspended (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Wo
         heap := Heap.write after.heap a (Heap.complete (·.category == "resource") job r) }) w' := by
   unfold Machine.beginDemand at work
   cases r <;>
-    simp only [force, getCell, putCell, bump, found, Heap.inspect, ExceptT.run_bind, StateT.run_bind,
-      get_run, modify_run, ExceptT.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
-      ExceptT.run_throw, handle_run, io_start, io_step, work]
+    simp only [force, getCell, putCell, bump, found, Heap.inspect, EvalState.run_bind, StateT.run_bind,
+      get_run, modify_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
+      EvalState.run_throw, EvalState.run_tryCatch, io_start, io_step, work]
   rfl
 
 /-- For every outcome other than resource exhaustion, a second force in

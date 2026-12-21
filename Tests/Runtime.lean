@@ -187,7 +187,59 @@ private def testImportProviders : IO Unit := do
   let (result, _) ← (expectImportError "/plain" "provider").run.run {config := {files := custom}}
   IO.ofExcept result
 
+/-- Record lifted effects across a language exception, then distinguish a
+    host IO failure from that exception. Each action starts from a fresh heap. -/
+private def checkEffects : IO Unit := do
+  -- Calling the very same lifted action twice must consume successive inputs.
+  let supply ← IO.mkRef 7
+  let issue : IO Nat := do
+    let n ← supply.get
+    supply.set (n + 1)
+    return n
+  let pair : EvalM (Int × Nat) := do
+    let a ← ready (.int (← issue))
+    let y ← issue
+    let .evaluated (.ok (.int x)) ← getCell {} a
+      | failAt {} "internal" "lost first lifted result"
+    return (x, y)
+  let (numbers, _) ← pair.run.run {config := {files}}
+  unless (← IO.ofExcept numbers) == (7, 8) && (← supply.get) == 9 do
+    throw <| IO.userError "repeated lifted action reused, skipped or reordered input"
+  let events ← IO.mkRef (#[] : Array String)
+  let record (event : String) : IO Unit := events.modify (·.push event)
+  let raise : EvalM Unit := do
+    record "start"
+    discard (ready (.int 3))
+    failAt {} "throw" "test"
+  let recover : EvalM Nat := do
+    try
+      raise
+      record "unreachable"
+      return 0
+    catch err =>
+      record err.category
+      return (← get).heap.size
+  let (result, s) ← recover.run.run {config := {files}}
+  unless (← IO.ofExcept result) == 1 && s.heap.size == 1 &&
+      (← events.get) == #["start", "throw"] do
+    throw <| IO.userError "language exception lost state or reordered lifted effects"
+  let hostFail : IO Unit := do
+    record "host"
+    throw <| IO.userError "lifted failure"
+  let handle : EvalM Unit := do
+    try
+      hostFail
+      record "continued"
+    catch _ => record "caught"
+  let escaped ← try
+    discard <| handle.run.run {config := {files}}
+    pure false
+  catch err => pure (err.toString == "lifted failure")
+  unless escaped && (← events.get) == #["start", "throw", "host"] do
+    throw <| IO.userError "host failure crossed a language handler incorrectly"
+
 def main : IO Unit := do
+  checkEffects
   testImportProviders
   let checks : EvalM Unit := do
     checkRetry
@@ -201,4 +253,4 @@ def main : IO Unit := do
     for compact in [true, false] do
       for batch in [true, false] do
         for n in [:9] do checkCallHeap gen compact batch n
-  IO.println "import symbol state, heap retry, unary calls, exception sharing and string dependency checks passed"
+  IO.println "import symbol state, heap retry, unary calls, exception sharing, lifted IO and string dependency checks passed"

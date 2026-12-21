@@ -56,7 +56,8 @@ theorem leaf_error (prim : Primitives) (files : Files) (d : Diagnostic) :
   refine ⟨.loc {} (.select base [.named "a", .named "b"] (some alt)), by rfl', ?_⟩
   exact (cached_path prim 1 {} env base "a" ["b"] (some alt) false
     (base_ready prim files (.evaluated (.error d))) (nested files _)).trans
-    (force_cached (operations prim 1) {} 2 _ (.error d) rfl)
+    (force_cached (operations prim 1) {} 2
+      (hits (advance (store files (.evaluated (.error d))) 2).hit 1) (.error d) rfl)
 
 /-- The same error is demanded by an existence test one level deeper. -/
 theorem prefix_error (prim : Primitives) (files : Files) (d : Diagnostic) :

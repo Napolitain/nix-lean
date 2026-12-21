@@ -1,3 +1,4 @@
+import NixLean.Proofs.EvalState
 import NixLean.Proofs.FieldIndexBatch
 import NixLean.Eval.Builtins.Attrs
 
@@ -21,7 +22,7 @@ theorem ioLaws : LawfulMonad IO := by
     unfold EST.bind
     cases x w <;> rfl
 
-attribute [local instance] ioLaws
+attribute [local instance] ioLaws EvalState.laws
 
 /-- Observe the entire result, replacing only the internal tree shape of
     the returned fields by its sorted entries. Failures stay in EvalM. -/
@@ -57,7 +58,7 @@ private theorem modifyGet_run {α : Type} (s : Machine) (f : Machine → α × M
 private theorem bind_ok {α β : Type} {x : EvalM α} {s t : Machine} {a : α}
     (got : x.run.run s = pure (.ok a, t)) (f : α → EvalM β) :
     (x >>= f).run.run s = (f a).run.run t := by
-  simp only [ExceptT.run_bind, StateT.run_bind, got, pure_bind]
+  simp only [EvalState.run_bind, StateT.run_bind, got, pure_bind]
 
 private theorem alloc_ok (s : Machine) (c : Cell) (p : Pos)
     (room : s.heap.size < s.config.maxCells) :
@@ -161,7 +162,7 @@ private theorem separate (layout : Layout step stride content) (one : Iteration 
     (fields : Std.TreeMap String α) :
     let loop := forIn fields.toList ∅ checked
     observe (wrap fields step stride loop) = observe (loop >>= fun out => newAttrs out) := by
-  apply ExceptT.ext
+  apply EvalState.ext
   apply StateT.ext
   intro s
   rw [wrap, observe_bind, bind_ok (modifyGet_run s _)]

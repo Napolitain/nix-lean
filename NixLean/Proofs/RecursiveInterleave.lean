@@ -232,7 +232,7 @@ theorem installAll_correct (ops : Ops) (p : Pos) (groups : Fin n → Group) (s :
 def run (prim : Primitives) (p : Pos) (groups : Fin n → Group) (requests : List (Request n)) :
     EvalM (List Result) := do
   let addr ← installAll (operations prim 1) p n groups
-  ExceptT.mk (do return .ok (← execute prim p addr requests))
+  EvalState.ofRun (do return .ok (← execute prim p addr requests))
 
 theorem run_schedule (prim : Primitives) (p : Pos) (groups : Fin n → Group) (s : Machine)
     (room : n ≤ s.config.maxCells - s.heap.size) (direct : s.redirects.isEmpty)
@@ -247,7 +247,7 @@ theorem run_schedule (prim : Primitives) (p : Pos) (groups : Fin n → Group) (s
   obtain ⟨t, seen, consistent, protectedAfter⟩ :=
     schedule prim p (loaded_matches groups s) direct requests
   refine ⟨t, ?_, consistent, protectedBefore.trans protectedAfter⟩
-  rw [run, Interpreter.bind_ok installed]
+  rw [run, Interpreter.bind_ok installed, EvalState.run_ofRun]
   change ((execute prim p _ requests >>= fun rs => pure (Except.ok rs)) :
     StateT Machine IO (Except Diagnostic (List Result))).run (loaded groups s) = _
   rw [StateT.run_bind, seen, ioPure]

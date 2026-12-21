@@ -82,16 +82,8 @@ private theorem fresh (c : Code) (outer : Env) (rest : List String) :
 
 private theorem assoc {α β γ} (x : EvalM α) (f : α → EvalM β) (g : β → EvalM γ) :
     ((x >>= f) >>= g) = (x >>= fun y => f y >>= g) := by
-  apply ExceptT.ext
-  apply StateT.ext
-  intro s
-  simp only [ExceptT.run_bind, StateT.run_bind]
-  funext w
-  change EST.bind (EST.bind (x.run.run s) _) _ w = EST.bind (x.run.run s) _ w
-  unfold EST.bind
-  cases x.run.run s w with
-  | error => rfl
-  | ok y => obtain ⟨r, s'⟩ := y; cases r <;> rfl
+  letI : LawfulMonad EvalM := EvalState.laws
+  exact bind_assoc _ _ _
 
 /-- The declarations in this fragment always allocate a fresh recursive
     scope. Even `x = x` must ignore a same-named binding in the caller. -/

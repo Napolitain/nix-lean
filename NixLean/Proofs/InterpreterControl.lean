@@ -1,3 +1,4 @@
+import NixLean.Proofs.EvalState
 import NixLean.Proofs.InterpreterArithmetic
 
 /-!
@@ -7,17 +8,32 @@ action, including the state reached by a subexpression on failure.
 namespace NixLean.Interpreter
 open NixLean.Runtime
 
+/-- Re-express the actual observation boundary with the previous transformer
+    stack. Conversion applies independently to each of the three operations. -/
+theorem runWith_prior (ops : Ops) (config : Config) (dir : String) (e : Expr)
+    (observe : Ops → Pos → Value → EvalM String) :
+    runWith ops config dir e observe = (do
+      let action : EvalState.Prior Diagnostic Machine String := do
+        let frame ← installGlobals.prior
+        let value ← (ops.eval {frames := .table frame .empty, dir} e).prior
+        (observe ops e.pos value).prior
+      let (result, s) ← action.run.run {config}
+      return (result, s.stats, s.heap.size)) := by
+  unfold runWith
+  simp only [← EvalState.prior_bind]
+  rfl
+
 private theorem io_pure {α β} (a : α) (f : α → IO β) : (pure a >>= f) = f a := rfl
 
 theorem bind_ok {α β} {m : EvalM α} {s s' : Machine} {x : α}
     (h : m.run.run s = pure (.ok x, s')) (f : α → EvalM β) :
     (m >>= f).run.run s = (f x).run.run s' := by
-  simp only [ExceptT.run_bind, StateT.run_bind, h, io_pure]
+  simp only [EvalState.run_bind, StateT.run_bind, h, io_pure]
 
 theorem bind_error {α β} {m : EvalM α} {s s' : Machine} {d : Diagnostic}
     (h : m.run.run s = pure (.error d, s')) (f : α → EvalM β) :
     (m >>= f).run.run s = pure (.error d, s') := by
-  simp only [ExceptT.run_bind, StateT.run_bind, h, io_pure, StateT.run_pure]
+  simp only [EvalState.run_bind, StateT.run_bind, h, io_pure, StateT.run_pure]
 
 private theorem ofExcept_run (r : Except Diagnostic Value) (s : Machine) :
     (ofExcept r : EvalM Value).run.run s = pure (r, s) := by
@@ -25,15 +41,8 @@ private theorem ofExcept_run (r : Except Diagnostic Value) (s : Machine) :
 
 private theorem return_run (m : EvalM Value) (s : Machine) :
     (m >>= fun v => pure v).run.run s = m.run.run s := by
-  simp only [ExceptT.run_bind, StateT.run_bind]
-  funext w
-  change EST.bind (m.run.run s) _ w = _
-  unfold EST.bind
-  cases m.run.run s w with
-  | error => rfl
-  | ok pair =>
-    rcases pair with ⟨r, s'⟩
-    cases r <;> rfl
+  letI : LawfulMonad EvalM := EvalState.laws
+  rw [bind_pure]
 
 /-- The arithmetic primitives reached by Nix operator desugaring must
     resolve to their original addresses. A frame of globals suffices. -/

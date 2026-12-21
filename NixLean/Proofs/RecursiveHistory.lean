@@ -85,7 +85,7 @@ def run (prim : Primitives) (p : Pos) (outer : Env) (c : Code) (depths : List Na
     EvalM (List Result) := do
   let (frame, _) ← bindings (operations prim 1) p outer true c.group none
   let a ← requireField p frame c.selected
-  ExceptT.mk (do return .ok (← probes prim p a depths))
+  EvalState.ofRun (do return .ok (← probes prim p a depths))
 
 theorem run_schedule (prim : Primitives) (p : Pos) (outer : Env) (c : Code)
     (s : Machine) (depths : List Nat) (space : s.heap.size < s.config.maxCells)
@@ -99,7 +99,8 @@ theorem run_schedule (prim : Primitives) (p : Pos) (outer : Env) (c : Code)
   have found : requireField p (c.frame s.heap.size) c.selected = pure s.heap.size := by
     rw [requireField, selected_addr]
   rw [run, bind_ok (install _ p outer c s space name direct)]
-  simp only [found]
+  letI : LawfulMonad EvalM := EvalState.laws
+  simp only [found, pure_bind, EvalState.run_ofRun]
   change ((probes prim p s.heap.size depths >>= fun rs => pure (Except.ok rs)) :
     StateT Machine IO (Except Diagnostic (List Result))).run (c.image outer s {}) = _
   rw [StateT.run_bind, observations]

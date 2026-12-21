@@ -5,7 +5,7 @@ import NixLean.Proofs.Force
 /-! Compact unary work and prechecked allocation of lazy list elements. -/
 namespace NixLean.Runtime.Calls
 
-attribute [local instance] FieldIndex.ioLaws
+attribute [local instance] FieldIndex.ioLaws EvalState.laws
 
 /-- Applying the argument directly has the full EvalM behavior of the
     one-element argument list, including any effects of forcing the function. -/
@@ -99,7 +99,7 @@ private theorem modifyGet_run {α : Type} (s : Machine) (f : Machine → α × M
 private theorem bind_ok {α β : Type} {x : EvalM α} {s t : Machine} {a : α}
     (got : x.run.run s = pure (.ok a, t)) (f : α → EvalM β) :
     (x >>= f).run.run s = (f a).run.run t := by
-  simp only [ExceptT.run_bind, StateT.run_bind, got, pure_bind]
+  simp only [EvalState.run_bind, StateT.run_bind, got, pure_bind]
 
 private theorem alloc_ok (s : Machine) (c : Cell) (p : Pos)
     (room : s.heap.size < s.config.maxCells) :
@@ -158,7 +158,7 @@ theorem defer_checked (p : Pos) (f : Addr) (src : Inputs) :
     defer p f src = (do
       let compact := (← get).config.compactCalls
       return Value.list (← checked src compact p f)) := by
-  apply ExceptT.ext
+  apply EvalState.ext
   apply StateT.ext
   intro s
   rw [defer, bind_ok (get_run s), bind_ok (modifyGet_run s _), bind_ok (get_run s)]

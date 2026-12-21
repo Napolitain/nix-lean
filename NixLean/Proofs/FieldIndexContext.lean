@@ -4,7 +4,7 @@ import NixLean.Proofs.Selection
 /-! Composition with consumers of the optimized attribute sets. -/
 namespace NixLean.Runtime.FieldIndex
 
-attribute [local instance] ioLaws
+attribute [local instance] ioLaws EvalState.laws
 
 /-- Only the concrete shape of the field tree can differ. The consumer
     may use the positions, identity, all entries, and any evaluator effects. -/

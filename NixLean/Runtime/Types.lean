@@ -1,3 +1,4 @@
+import NixLean.Runtime.EvalState
 import NixLean.Syntax.ImportSymbols
 import NixLean.Runtime.Heap
 import NixLean.Runtime.StringContext
@@ -180,7 +181,7 @@ structure Machine where
   nextAttrs : Nat := 2
   stats : Stats := {}
 
-abbrev EvalM := ExceptT Diagnostic (StateT Machine IO)
+abbrev EvalM := EvalState Diagnostic Machine
 
 def newAttrs (fields : Attrs) (positions : Positions := {}) : EvalM Value := do
   if fields.isEmpty then return .attrs fields positions 1
