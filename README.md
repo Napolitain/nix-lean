@@ -101,7 +101,8 @@ repeated evaluation, optimization switches and in-memory cache experiments.
 
 ## Read the project
 
-* [Project brief](PROJECT.md), [contributor instructions](AGENTS.md),
+* [Project brief](PROJECT.md), [shared policies](AGENTS.md),
+  [NixLean instructions](NixLean/AGENTS.md),
   [research notes](docs/RESEARCH.md) and [public issues](https://github.com/Napolitain/nix-lean/issues)
 * [Architecture](ARCHITECTURE.md), [semantics](SEMANTICS.md), [parser](docs/PARSER.md)
   and [builtin inventory](docs/BUILTINS.md)

@@ -1,17 +1,134 @@
-# Working on NixLean
+# Repository Instructions
 
-Read [PROJECT.md](PROJECT.md) for the full brief. Track the work in the
-[public issues](https://github.com/Napolitain/nix-lean/issues). Coordinate changes
-to the surface AST and runtime interfaces before editing dependent components.
+This repository collects seven independent language templates as Git submodules.
+Each template's `AGENTS.md` must remain self-contained because projects created
+from that template do not inherit this parent repository.
 
-* The compatibility oracle is upstream Nix 2.35.6. Use `nix develop` and
-  `lake build`. Keep evaluation in Lean and test it independently of the oracle.
-* Check the negative cases alongside successful observations. Keep errors,
-  unsupported features, resource limits and mathematical divergence separate.
-* Audit completed proofs with `#print axioms`. Never insert proof holes or custom
-  axioms. Record the exact scope of proofs and disclose trusted components.
-* Keep source inputs and benchmark environments reproducible. Report what
-  was forced and separate startup, parsing and execution costs.
-* Keep the experiment isolated from system Nix, configurations and activation.
-  Never commit local toolchains, credentials, personal configurations or
-  generated fuzzing logs.
+## Collection Workflow
+
+- Inspect `git status --short --branch` and `git submodule status` before editing.
+  Initialize missing checkouts with `git submodule update --init --recursive`.
+- Read the affected template's `AGENTS.md`, README, `prek.toml` and CI workflow.
+  Run its commands from that template's root.
+- Apply shared policy changes consistently across all seven `AGENTS.md` files,
+  retaining language-specific commands and constraints. Keep each template usable
+  independently; do not require files or tools from a sibling or parent checkout.
+- Commit each changed template in its own repository first, then commit the
+  corresponding parent gitlink updates with any collection documentation.
+  Advance only the intended gitlinks. When publishing, make the referenced
+  template commits available before publishing the parent commit.
+- This collection has no aggregate build or test runner. Validate changed
+  templates using their own gates. For collection documentation, verify links,
+  commands, policy consistency and `git diff --check`.
+- Keep `README.md` and agent instructions aligned with executable configuration.
+  Do not claim hooks enforce a policy that is only documented.
+
+## Working Policy
+
+Read `README.md`, the relevant source, build configuration, hooks and CI before
+editing. Inspect the branch and worktree; preserve unrelated user changes and
+keep the work focused on the requested outcome. Finish implementation,
+verification and documentation together.
+
+Prefer small, clear changes that fit the existing design. Keep entry points thin,
+put reusable behavior in testable modules, and refactor excessive complexity
+instead of suppressing checks. Do not weaken warnings, type checks, safety rules,
+coverage thresholds or tests to make a change pass. Review every autofix,
+especially fixes that can change behavior.
+
+Use the latest stable compatible languages, runtimes, tools and dependencies when
+selecting or upgrading them. Verify choices against current primary sources and
+document compatibility constraints. Respect the existing pinned environment for
+routine work; keep dependency upgrades intentional and include the relevant lock
+files. Clarify consequential library choices or missing constraints with the user
+before adopting them.
+
+## Verification Policy
+
+Use the repository's existing build, lint and test commands. Add meaningful
+regression tests for bug fixes and cover new behavior, boundaries and failure
+paths. Prefer observable behavior over tests that duplicate implementation.
+Use the existing property and mutation testing tools where they help validate
+invariants or expose weak assertions.
+
+Run focused checks while iterating. Before committing code, run the affected
+template's pre-commit and pre-push gates and the relevant build, including the
+release build when compilation, packaging or performance is affected. Review
+autofixes and rerun affected checks after the final edit. Run configured manual
+mutation checks when changing critical logic or assessing test quality.
+
+For documentation-only changes, verify commands and paths against the actual
+configuration, check formatting and links, and run hooks on the changed files.
+Hooks configured to always run still apply. Do not add artificial tests or run
+unrelated builds merely to validate prose. Changes to executable examples,
+configuration or build instructions may require the corresponding commands.
+
+All required checks must pass before committing. If a required check cannot run,
+report the blocker and leave the affected work uncommitted unless the user
+explicitly accepts that verification gap. Record exact commands, results and
+limitations; distinguish static review, local tests, builds, CI and runtime proof.
+Never report an unrun check as passing.
+
+## Performance Policy
+
+Treat performance as part of design, alongside correctness and maintainability.
+Consider algorithmic cost, allocations, data layout, I/O, concurrency, dependency
+weight and build cost. Prefer efficient supported options, but justify tradeoffs
+with evidence and avoid speculative complexity.
+
+Before optimization, establish the workload, baseline and success metric. Clarify
+missing latency, throughput, memory, startup or resource constraints with the user
+when they affect the approach. Profile to identify the bottleneck, then compare
+baseline and candidate on representative inputs using the same toolchain,
+dependencies, flags and environment.
+
+Use optimized production builds for performance measurements and test their
+correctness. Keep debug, coverage and instrumentation overhead out of the final
+comparison. Use repeated runs and appropriate warmups; record variability, relevant
+tail latency, peak memory, output size and build cost. Preserve reproducible
+commands and results, and report regressions as well as gains. A greeting or
+pipeline smoke test is not evidence of an application speedup.
+
+Keep profile-guided optimization optional. Separate training inputs from evaluation
+inputs, regenerate profiles after relevant source/toolchain/workload changes, and
+check the final optimized artifact. Use only modes supported by this template.
+Retain the baseline when gains are within noise or violate agreed constraints.
+Respect host resource limits and run competing benchmarks or profiling builds
+serially.
+
+## Commit Message Policy
+
+Create git commits automatically as work reaches coherent checkpoints unless the
+user explicitly asks not to commit, the worktree contains user-owned changes that
+cannot be safely separated, or verification has not reached a reasonable commit
+point. Keep commits as granular as practical: one commit per independently
+reviewable feature, fix, test, documentation update, refactor, performance change,
+build change, CI change, chore or revert. Do not mix unrelated concerns to reduce
+commit count, or split a behavior change from the tests, documentation and
+generated artifacts needed to understand and verify it. Every commit must pass
+the required checks and tests described above before it is made.
+
+Every commit must use a Conventional Commits subject and a highly descriptive
+body. Use the type matching the change: `feat`, `fix`, `test`, `docs`,
+`refactor`, `perf`, `build`, `ci`, `chore` or `revert`. The body is mandatory:
+commit descriptions are the durable audit trail and are used for internal logging.
+
+Every commit body and pull request description must use the following four
+labels exactly as written, in this order. Start each section on a new line and
+fill it with details specific to the change.
+
+```text
+What: Describe what changed in this commit or pull request.
+
+Why: Explain the problem or need that motivated the change.
+
+How: Explain how the change was implemented.
+
+Result: State the observed outcome. Include before-and-after behavior or
+verification results where relevant, and identify anything still unverified.
+```
+
+Use specific evidence such as affected options, issue numbers and generated files.
+Avoid vague subjects such as `fix`, `update` or `changes`, bodies that merely
+repeat the subject, and unsupported verification claims. A future reader must be
+able to understand the task, motivation and implementation from the commit alone.
