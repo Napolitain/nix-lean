@@ -1,4 +1,4 @@
-import Lean.Data.Json
+import NixLean.Runtime.JsonOutput
 import NixLean.Compiler.Lowering
 import NixLean.Compiler.Compiler
 import NixLean.VM.Execute
@@ -15,7 +15,7 @@ def compile (term : Term) (optimize : Bool) : Code :=
 def scalarJSON : Scalar → String
   | .int n => toString n.toInt
   | .bool b => toString b
-  | .str text => (Lean.Json.str text).compress
+  | .str text => Json.quote text
   | .null => "null"
 
 def execute (code : Code) : Except Diagnostic String := do

@@ -67,7 +67,7 @@ private def execute (o : Options) : IO UInt32 := do
           else
             result := Pipeline.scalarJSON value
             if o.output == .nix then result := result.replace "${" "\\${"
-    counters := [("fold", Lean.toJson o.fold), ("prune", Lean.toJson o.prune)]
+    counters := [("fold", toJson o.fold), ("prune", toJson o.prune)]
   else
     let mut host := none
     if o.impure then
@@ -97,21 +97,21 @@ private def execute (o : Options) : IO UInt32 := do
       | .error d => return ← report d
       | .ok s => result := s
       if o.stats then
-        counters := [("expressions", Lean.toJson stats.expressions), ("forced", Lean.toJson stats.forced),
-          ("readyReads", Lean.toJson stats.hits), ("applications", Lean.toJson stats.applications),
-          ("cells", Lean.toJson size), ("imports", Lean.toJson stats.imports),
-          ("importHits", Lean.toJson stats.importHits), ("globalsCache", Lean.toJson o.cacheGlobals),
-          ("compactFields", Lean.toJson o.compactFields),
-          ("linearFields", Lean.toJson o.linearFields),
-          ("fastIntersect", Lean.toJson o.fastIntersect), ("sharedOps", Lean.toJson o.sharedOps)]
+        counters := [("expressions", toJson stats.expressions), ("forced", toJson stats.forced),
+          ("readyReads", toJson stats.hits), ("applications", toJson stats.applications),
+          ("cells", toJson size), ("imports", toJson stats.imports),
+          ("importHits", toJson stats.importHits), ("globalsCache", toJson o.cacheGlobals),
+          ("compactFields", toJson o.compactFields),
+          ("linearFields", toJson o.linearFields),
+          ("fastIntersect", toJson o.fastIntersect), ("sharedOps", toJson o.sharedOps)]
   let done ← IO.monoNanosNow
   unless o.quiet do
     if o.output == .raw then IO.print result else IO.println result
   if o.stats then
-    let metrics := [("engine", Lean.toJson (if o.command == "compile" then "vm" else o.engine)), ("runs", Lean.toJson o.repeatCount),
-      ("parseNs", Lean.toJson (parsed - start)), ("validateNs", Lean.toJson (checked - parsed)),
-      ("compileNs", Lean.toJson compileNs), ("evalNs", Lean.toJson (done - checked - compileNs))]
-    IO.eprintln (Lean.Json.mkObj (metrics ++ counters)).compress
+    let metrics := [("engine", toJson (if o.command == "compile" then "vm" else o.engine)), ("runs", toJson o.repeatCount),
+      ("parseNs", toJson (parsed - start)), ("validateNs", toJson (checked - parsed)),
+      ("compileNs", toJson compileNs), ("evalNs", toJson (done - checked - compileNs))]
+    IO.eprintln (Json.mkObj (metrics ++ counters)).compress
   return 0
 
 def main (args : List String) : IO UInt32 := do

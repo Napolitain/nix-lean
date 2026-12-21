@@ -1,3 +1,4 @@
+import Lean.Data.Json
 import NixLean.CLI.Files
 import NixLean.Eval.Builtins
 

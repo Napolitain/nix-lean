@@ -60,6 +60,28 @@ class CLI(unittest.TestCase):
         self.expr('42', '--engine', 'vm', '--read-only', status=2)
         self.expr('builtins.readFile ../outside', '--impure', status=1, category='io')
 
+    def test_string_encoding(self):
+        def nix_literal(value):
+            return json.dumps(value, ensure_ascii=False).replace("$" + "{", "\\$" + "{")
+
+        controls = "".join(map(chr, range(1, 32)))
+        text = controls + ' " / \\ È 🙂 ' + "$" + "{unsafe}"
+        raw = json.dumps(text)
+        expr = "builtins.fromJSON " + nix_literal(raw)
+        expected = json.dumps(text, ensure_ascii=False)
+        self.assertEqual(self.expr(expr, "--json").stdout, expected + "\n")
+        self.assertEqual(self.expr(f"builtins.toJSON ({expr})", "--raw").stdout, expected)
+        for engine in ("vm", "interpreter"):
+            for value in ["", "\n\r\t\"\\", "€🐈", "$" + "{do not interpolate}"]:
+                observed = self.expr(nix_literal(value), "--engine", engine, "--json")
+                self.assertEqual(observed.stdout, json.dumps(value, ensure_ascii=False) + "\n")
+        for code in ("00Af", "00aF", "00AF"):
+            expr = "builtins.fromJSON " + nix_literal('"\\u' + code + '"')
+            self.assertEqual(self.expr(expr, "--raw").stdout, "¯")
+        for code in ("0", "00G1", "００００", "D800", "DC00", "0000", "D800\\u0001"):
+            expr = "builtins.fromJSON " + nix_literal('"\\u' + code + '"')
+            self.expr(expr, status=1, category="serialization")
+
     def test_examples(self):
         self.assertEqual(self.cli("--version").stdout.strip(), "nixlean 0.1.0")
         self.assertIn("--no-globals-cache", self.cli("--help").stdout)

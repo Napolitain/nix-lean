@@ -1,5 +1,5 @@
 import NixLean.Runtime.Types
-import Lean.Data.Json
+import Std.Internal.Parsec
 
 /-! JSON number syntax carries observable Nix type information. Keep exponent
     notation and signed zero until conversion, and never exponentiate an
@@ -45,7 +45,13 @@ private def number : Parser Value := do
 
 private def codeUnit : Parser Nat := do
   let mut n := 0
-  for _ in [:4] do n := 16 * n + (← Lean.Json.Parser.hexChar).toNat
+  for _ in [:4] do
+    let c ← any
+    let d ← if c.isDigit then pure (c.toNat - '0'.toNat)
+      else if 'a' ≤ c && c ≤ 'f' then pure (c.toNat - 'a'.toNat + 10)
+      else if 'A' ≤ c && c ≤ 'F' then pure (c.toNat - 'A'.toNat + 10)
+      else fail "invalid hex digit"
+    n := 16 * n + d
   return n
 
 private def escape : Parser Char := do

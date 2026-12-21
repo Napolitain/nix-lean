@@ -1,6 +1,6 @@
 import NixLean.Runtime.Pieces
 import NixLean.Eval.Force
-import Lean.Data.Json
+import NixLean.Runtime.JsonOutput
 
 namespace NixLean.Runtime
 
@@ -35,22 +35,8 @@ def coerce (ops : Ops) (p : Pos) (more copyToStore : Bool) (v : Value) : EvalM N
     | _ => pure ()
   typeError p "string-coercible value" v
 
-private def encodeString (s : String) : String := Id.run do
-  if !s.any (fun c => c == '\t' || c == '\x08' || c == '\x0c') then return Lean.Json.renderString s
-  let mut out := "\""
-  for c in s do
-    match c with
-    | '\t' => out := out ++ "\\t"
-    | '\x08' => out := out ++ "\\b"
-    | '\x0c' => out := out ++ "\\f"
-    | _ =>
-      if c == '\\' || c == '"' || c.toNat < 32 then
-        out := Lean.Json.escape (String.singleton c) out
-      else out := out.push c
-  return out.push '"'
-
 private def quote (json : Bool) (s : String) : String :=
-  let encoded := encodeString s
+  let encoded := Json.quote s
   if json then encoded else encoded.replace "${" "\\${"
 
 private def fieldName (k : String) : String :=

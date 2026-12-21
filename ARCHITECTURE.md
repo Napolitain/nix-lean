@@ -39,6 +39,16 @@ flowchart TD
 | [Command line](Main.lean) | Parse options, install providers, select engine, report diagnostics and count work | [CLI modules](NixLean/CLI) |
 | [Tests](Tests) and [scripts](scripts) | Check behavior against recorded observations and separately installed oracles | [Differential testing](docs/DIFFERENTIAL.md) |
 
+## Native dependencies
+
+The interpreter and VM share a [compact JSON encoder](NixLean/Runtime/JsonOutput.lean).
+It copies unescaped UTF-8 directly, escapes control characters with Nix's
+spelling and orders object keys. The input parser uses Std's parser combinators.
+Importing Lean's compiler JSON implementation from the CLI pulled in compiler
+initialization before the first expression. The independent
+[encoding test](Tests/Encoding.lean) can still use that decoder, as can the
+separate heap inspection tool. Neither is linked into the evaluator.
+
 ## From source to a value
 
 1. The lexer tracks byte positions, lines and interpolation modes. The
