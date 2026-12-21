@@ -3,11 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 expected=$(sed 's/leanprover\/lean4:v//' lean-toolchain)
 lean --version | grep -F "version $expected,"
-lake build nixlean checkpoint incremental read-cache
+lake build nixlean checkpoint incremental read-cache retention
 python3 -W error::SyntaxWarning -m compileall -q -f scripts Tests
 python3 scripts/audit.py
 python3 scripts/builtin_matrix.py --check
 python3 scripts/test_cli.py -v
+python3 Tests/Fields.py
+.lake/build/bin/retention 'builtins.mapAttrs (n: v: v) { x = 1; }' >/dev/null
 python3 scripts/bench_test.py -v
 for suite in Tests/Parser.lean Tests/Compiler.lean Tests/Cache.lean Tests/ReadCache.lean Tests/Runtime.lean Tests/Regex.lean Tests/Sort.lean; do
   lake env lean -DwarningAsError=true --run "$suite"

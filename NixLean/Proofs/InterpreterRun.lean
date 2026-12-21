@@ -31,7 +31,7 @@ private theorem json (prim : Primitives) (config : Config) (dir : String)
   obtain ⟨depth, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show depth ≠ 0 by omega)
   have updates : ({expressions := spent} : Stats) = (advance (initial config) spent).stats := by
     simp [initial, advance]
-  rw [updates, Runtime.run, bind_ok (init_globals config capacity)]
+  rw [updates, Runtime.run, Runtime.runWith, bind_ok (init_globals config capacity)]
   cases ty with
   | error d =>
     rw [observe] at run

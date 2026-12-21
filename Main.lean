@@ -85,9 +85,14 @@ private def execute (o : Options) : IO UInt32 := do
       maxCells := o.cells
       symbols := symbols
       readOnly := o.readOnly
+      compactFields := o.compactFields
+      linearFields := o.linearFields
       cacheGlobals := o.cacheGlobals }
     for _ in [:o.repeatCount] do
-      let (out, stats, size) ← run (builtinTable o.fastIntersect) config dir expr o.output o.depth
+      let prim := builtinTable o.fastIntersect
+      let ops := if o.sharedOps then sharedOperations prim o.depth else operations prim o.depth
+      let observer := renderResult o.output
+      let (out, stats, size) ← runWith ops config dir expr observer
       match out with
       | .error d => return ← report d
       | .ok s => result := s
@@ -96,7 +101,9 @@ private def execute (o : Options) : IO UInt32 := do
           ("readyReads", Lean.toJson stats.hits), ("applications", Lean.toJson stats.applications),
           ("cells", Lean.toJson size), ("imports", Lean.toJson stats.imports),
           ("importHits", Lean.toJson stats.importHits), ("globalsCache", Lean.toJson o.cacheGlobals),
-          ("fastIntersect", Lean.toJson o.fastIntersect)]
+          ("compactFields", Lean.toJson o.compactFields),
+          ("linearFields", Lean.toJson o.linearFields),
+          ("fastIntersect", Lean.toJson o.fastIntersect), ("sharedOps", Lean.toJson o.sharedOps)]
   let done ← IO.monoNanosNow
   unless o.quiet do
     if o.output == .raw then IO.print result else IO.println result

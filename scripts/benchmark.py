@@ -32,7 +32,7 @@ VERSIONS = {"nix": f"nix (Nix) {NIX_VERSION}", "lix": "nix (Lix, like Nix) 2.95.
             "snix": "snix-cli-eval 0.1.0", "nixlean": "nixlean 0.1.0"}
 FIELDS = ("trial phase case engine runs wallNs userUs systemUs rssBytes parseNs "
           "validateNs compileNs evalNs fold prune globalsCache fastIntersect expressions forced "
-          "readyReads applications cells imports importHits").split()
+          "readyReads applications cells imports importHits sharedOps compactFields linearFields").split()
 
 
 def digest(data):

@@ -59,12 +59,18 @@ inductive Work where
   | expr (env : Env) (term : Expr)
   | namedLambda (env : Env) (term : Expr) (name : String)
   | call (fn : Addr) (args : List Addr)
+  | call2 (fn x y : Addr)
   | field (source : Addr) (name : String)
   | lookupPath
   | unavailable (name : String)
   deriving Inhabited
 
 abbrev Cell := Heap.Cell Work Value Diagnostic
+
+/-- Intern the immutable contents of a field name. Each use still owns a
+    distinct address. The index excludes any string with a context. -/
+abbrev FieldNames := Std.DHashMap String fun key =>
+  { c : Cell // c = .evaluated (.ok (.string key)) }
 
 structure Stats where
   expressions : Nat := 0
@@ -100,6 +106,8 @@ structure Config where
   maxCells : Nat := 1000000
   cacheGlobals : Bool := true
   readOnly : Bool := false
+  compactFields : Bool := true
+  linearFields : Bool := true
   symbols : Parser.Symbols := Parser.initialSymbols
   cwd : String := "/"
   lookupPath : List (String × String) := []
@@ -116,6 +124,7 @@ structure Machine where
   -- Only recursive sets with __overrides need indirect environment slots.
   -- Each such slot points to an ordinary value address.
   redirects : Std.HashMap Addr Addr := {}
+  fieldNames : FieldNames := {}
   imported : Std.HashMap String Addr := {}
   -- Printing observes the identity of a bindings table even after copying
   -- a Value. Reserve 0 for globals and 1 for the shared empty table.

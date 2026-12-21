@@ -11,6 +11,9 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --engine interpreter|vm   choose the evaluator (default interpreter)\n" ++
   "  --no-opt | --no-fold | --no-prune   disable VM optimizations\n" ++
   "  --no-fast-intersect       scan the full right set in intersectAttrs\n" ++
+  "  --no-compact-fields       allocate fresh key cells and argument lists\n" ++
+  "  --no-linear-fields        insert mapped attributes one at a time\n" ++
+  "  --no-shared-ops          rebuild dispatch functions on each descent\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
   "  --impure                 expose system, clock and process environment to expressions\n" ++
@@ -40,6 +43,9 @@ structure Options where
   cells : Nat := 1000000
   fold : Bool := true
   prune : Bool := true
+  compactFields : Bool := true
+  linearFields : Bool := true
+  sharedOps : Bool := true
   cacheGlobals : Bool := true
   fastIntersect : Bool := true
 
@@ -60,6 +66,12 @@ private def flags (o : Options) : List String → Except String Options
       throw "--impure requires the interpreter"
     if o.readOnly && (o.command != "eval" || o.engine != "interpreter") then
       throw "--read-only requires the interpreter"
+    if !o.compactFields && (o.command != "eval" || o.engine != "interpreter") then
+      throw "--no-compact-fields requires the interpreter"
+    if !o.linearFields && (o.command != "eval" || o.engine != "interpreter") then
+      throw "--no-linear-fields requires the interpreter"
+    if !o.sharedOps && (o.command != "eval" || o.engine != "interpreter") then
+      throw "--no-shared-ops requires the interpreter"
     if (!o.fastIntersect || !o.cacheGlobals) && (o.engine != "interpreter" || o.command != "eval") then
       throw "--no-fast-intersect and --no-globals-cache require the interpreter"
     if o.command != "eval" && o.repeatCount != 1 then throw "--repeat requires eval"
@@ -85,6 +97,9 @@ private def flags (o : Options) : List String → Except String Options
   | "--quiet" :: xs => flags { o with quiet := true } xs
   | "--dump-bytecode" :: xs => flags { o with dump := true } xs
   | "--no-fast-intersect" :: xs => flags { o with fastIntersect := false } xs
+  | "--no-compact-fields" :: xs => flags { o with compactFields := false } xs
+  | "--no-linear-fields" :: xs => flags { o with linearFields := false } xs
+  | "--no-shared-ops" :: xs => flags { o with sharedOps := false } xs
   | "--no-globals-cache" :: xs => flags { o with cacheGlobals := false } xs
   | "--no-opt" :: xs => flags { o with fold := false, prune := false } xs
   | "--no-fold" :: xs => flags { o with fold := false } xs

@@ -106,15 +106,55 @@ def operations (prim : Primitives) : Nat → Ops
       render := fun p f ps v => render (operations prim n) p f ps v
       deep := fun p seen a => deep (operations prim n) p seen a }
 
-def run (prim : Primitives) (config : Config) (dir : String) (e : Expr)
-    (fmt : Format := .json) (depth : Nat := 1024) : IO (Except Diagnostic String × Stats × Nat) := do
-  let ops := operations prim depth
+/- A single immutable dispatch record per reached depth. The thunk contains
+   no machine or expression and never caches an evaluation result. -/
+def sharedOperations (prim : Primitives) : Nat → Ops
+  | 0 => operations prim 0
+  | n + 1 =>
+    let next := Thunk.mk fun _ => sharedOperations prim n
+    { eval := fun env e => eval next.get env e
+      force := fun p a => force next.get p a
+      apply := fun p f a => apply prim next.get p f a
+      equal := fun p a b => equal next.get p a b
+      less := fun p a b => less next.get p a b
+      coerce := fun p m c v => coerce next.get p m c v
+      render := fun p f ps v => render next.get p f ps v
+      deep := fun p seen a => deep next.get p seen a }
+
+theorem sharedOperations_eq (prim : Primitives) (depth : Nat) :
+    sharedOperations prim depth = operations prim depth := by
+  induction depth with
+  | zero => rfl
+  | succ n ih =>
+    rw [sharedOperations, ih]
+    rfl
+
+/-- The CLI observers share the exact same initial heap, lexical scope,
+    depth budget and forcing protocol. The observer determines demand. -/
+def runWith (ops : Ops) (config : Config) (dir : String) (e : Expr)
+    (observe : Ops → Pos → Value → EvalM String) :
+    IO (Except Diagnostic String × Stats × Nat) := do
   let action : EvalM String := do
     let frame ← installGlobals
     let value ← ops.eval { frames := [frame], dir } e
-    let result ← (ops.render e.pos fmt [] value).run' {}
-    return result.text
+    observe ops e.pos value
   let (result, s) ← action.run.run { config }
   return (result, s.stats, s.heap.size)
+
+def renderResult (fmt : Format) (ops : Ops) (p : Pos) (value : Value) : EvalM String := do
+  let result ← (ops.render p fmt [] value).run' {}
+  return result.text
+
+def run (prim : Primitives) (config : Config) (dir : String) (e : Expr)
+    (fmt : Format := .json) (depth : Nat := 1024) : IO (Except Diagnostic String × Stats × Nat) :=
+  runWith (operations prim depth) config dir e (renderResult fmt)
+
+/-- Dispatch sharing preserves the entire observable action, including
+    resource failures, effects, counters and the returned heap size. -/
+theorem runWith_sharedOperations (prim : Primitives) (depth : Nat) (cfg : Config)
+    (dir : String) (e : Expr) (observe : Ops → Pos → Value → EvalM String) :
+    runWith (sharedOperations prim depth) cfg dir e observe =
+    runWith (operations prim depth) cfg dir e observe := by
+  rw [sharedOperations_eq]
 
 end NixLean.Runtime

@@ -1,4 +1,5 @@
 import NixLean.Eval.Builtins.Lists
+import NixLean.Runtime.MappedFields
 
 namespace NixLean.Runtime
 
@@ -32,9 +33,13 @@ def removeAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
 
 def mapAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let mut out : Attrs := {}
-  for (key, addr) in (← attrsArg ops p b).toList do
-    let name ← ready (.string key)
-    out := out.insert key (← alloc (.suspended (.call a [name, addr])) p)
+  let compact := (← get).config.compactFields
+  let fields ← attrsArg ops p b
+  if let some index ← modifyGet (mappedBatch fields 2 (appendMapped compact a)) then
+    return ← newAttrs index
+  for (key, addr) in fields.toList do
+    let name ← fieldName compact key
+    out := out.insert key (← alloc (.suspended (mappedCall compact a name addr)) p)
   return ← newAttrs out
 
 def catAttrs (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
@@ -72,10 +77,13 @@ def zipAttrsWith (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
     for (name, value) in m do
       groups := groups.insert name (value :: groups.getD name [])
   let mut out : Attrs := {}
+  let compact := (← get).config.compactFields
+  if let some index ← modifyGet (mappedBatch groups 3 (appendZipped compact a)) then
+    return ← newAttrs index
   for (name, xs) in groups do
-    let k ← ready (.string name)
+    let k ← fieldName compact name
     let values ← ready (.list xs.reverse.toArray)
-    out := out.insert name (← alloc (.suspended (.call a [k, values])) p)
+    out := out.insert name (← alloc (.suspended (mappedCall compact a k values)) p)
   return ← newAttrs out
 
 /-- Nix orders keys, which can include lists of delayed elements. The

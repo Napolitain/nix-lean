@@ -25,3 +25,7 @@ root = "Benchmarks.Incremental"
 [[lean_exe]]
 name = "read-cache"
 root = "Benchmarks.ReadCache"
+
+[[lean_exe]]
+name = "retention"
+root = "Benchmarks.Retention"
