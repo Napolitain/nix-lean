@@ -52,7 +52,7 @@ theorem force_cached (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (r : Except 
     (found : s.heap[a]? = some (.evaluated r)) :
     (force ops p a).run.run s = pure (r, s.hit) := by
   cases r <;>
-    simp only [force, getCell, bump, found, Heap.inspect, ExceptT.run_bind, StateT.run_bind,
+    simp only [force, getCell, bump, found, Heap.inspect_evaluated, ExceptT.run_bind, StateT.run_bind,
       get_run, modify_run, ExceptT.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
       ExceptT.run_throw, Machine.hit]
 
@@ -99,7 +99,7 @@ theorem force_once (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Work)
   have settled : Heap.complete (·.category == "resource") job r = Heap.Cell.evaluated r := by
     cases r with
     | ok => rfl
-    | error e => simp [Heap.complete, permanent e rfl]
+    | error e => simp [Heap.complete, Heap.Cell.evaluated, permanent e rfl]
   simp [settled, Heap.write, lt]
 
 theorem force_retry (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Work)

@@ -36,8 +36,8 @@ private theorem repeats (h : Store) (a : Heap.Addr) (cached : h[0]? = some cache
     ∀ n, run n (cycleState h a) = none
   | 0 => rfl
   | 1 => rfl
-  | 2 => by simp [run, cycleState, loopBody, tick, cached, cachedFunction, Heap.inspect]
-  | 3 => by simp [run, cycleState, loopBody, tick, cached, cachedFunction, Heap.inspect]
+  | 2 => by simp [run, cycleState, loopBody, tick, cached, cachedFunction, Heap.inspect_evaluated]
+  | 3 => by simp [run, cycleState, loopBody, tick, cached, cachedFunction, Heap.inspect_evaluated]
   | n+4 => by
     let h' := h.push (.suspended (.var 0, [a, 0]))
     have still : h'[0]? = some cachedFunction := by
@@ -46,7 +46,7 @@ private theorem repeats (h : Store) (a : Heap.Addr) (cached : h[0]? = some cache
       rw [Array.getElem?_push, ite_eq_right (Nat.ne_of_lt lt)]
       exact cached
     have again := repeats h' h.size still n
-    simpa [run, cycleState, loopBody, tick, cached, cachedFunction, Heap.inspect, h'] using again
+    simpa [run, cycleState, loopBody, tick, cached, cachedFunction, Heap.inspect_evaluated, h'] using again
 
 /-- A function can diverge without reentering a running thunk. The proof
     covers every finite observation budget, not just a long test run. -/

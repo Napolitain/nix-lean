@@ -7,7 +7,7 @@ namespace NixLean.Runtime
 set_option maxRecDepth 8192
 
 private def selfJob : Work :=
-  .expr { frames := [(.ofList [("x", 0)])] } (.var "x")
+  .expr { frames := .table (.ofList [("x", 0)]) .empty } (.var "x")
 
 private def selfMachine (files : Files) : Machine :=
   { config := { files }, heap := #[.suspended selfJob] }
@@ -24,7 +24,7 @@ theorem force_self (files : Files) (prim : Primitives) :
 /-- A witness using the very closure environment installed by the interpreter.
     The unused branch is arbitrary. No validation of that branch is claimed. -/
 theorem conditional_lazy (files : Files) (prim : Primitives) (unused : Expr) :
-    let env : Env := { frames := [(.ofList [("b", 0)])] }
+    let env : Env := { frames := .table (.ofList [("b", 0)]) .empty }
     let s : Machine := { config := { files }, heap := #[.evaluated (.ok (.bool true))] }
     let test := Expr.ifThenElse (.var "b") (.int 42) unused
     ((operations prim 5).eval env test).run.run s =

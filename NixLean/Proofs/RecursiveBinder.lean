@@ -239,7 +239,7 @@ theorem first_addr (c : Code) (a : Addr) : (c.frame a).get? c.name = some a := b
 
 theorem bound (c : Code) (outer : Env) (a : Addr) :
     (c.scope outer a).lookup c.name = some a := by
-  simp only [Code.scope, Env.lookup, Env.extend, List.findSome?_cons, first_addr]
+  simp only [Code.scope, Env.lookup, Env.extend, Frames.lookup, first_addr]
 
 /-- Delaying a reference to the recursive name reuses exactly its address. -/
 theorem alias (c : Code) (outer : Env) (a : Addr) (s : Machine)
@@ -261,6 +261,6 @@ theorem selected_addr (c : Code) (a : Addr) : (c.frame a).get? c.selected = some
 
 theorem selected (c : Code) (outer : Env) (a : Addr) :
     (c.scope outer a).lookup c.selected = some a := by
-  simp only [Code.scope, Env.lookup, Env.extend, List.findSome?_cons, selected_addr]
+  simp only [Code.scope, Env.lookup, Env.extend, Frames.lookup, selected_addr]
 
 end NixLean.Recursive

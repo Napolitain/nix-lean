@@ -55,7 +55,7 @@ private def empty (files : Files) : Machine := {config := {files}}
 
 private theorem global_names (files : Files) : Globals {} (empty files) := by
   intro name
-  simp [Env.lookup, empty]
+  simp [Env.lookup, Frames.lookup, empty]
 
 private def twenty := Core.Term.literal (.int 20)
 

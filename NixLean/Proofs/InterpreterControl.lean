@@ -203,9 +203,10 @@ theorem eval_if (ops : Ops) (env : Env) (p : Pos) (cond yes no : Expr)
   rfl
 
 theorem globals_frame (s : Machine) (dir : String) :
-    Globals {frames := [s.globals], dir} s := by
+    Globals {frames := .table s.globals .empty, dir} s := by
   intro name
-  simp [Env.lookup]
+  simp only [Env.lookup, Frames.lookup]
+  cases s.globals.get? name <;> rfl
 
 theorem eval_exhausted (ops : Ops) (env : Env) (e : Expr)
     {s : Machine} (limit : s.config.maxSteps ≤ s.stats.expressions) :

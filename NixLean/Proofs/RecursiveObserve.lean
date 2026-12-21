@@ -43,8 +43,9 @@ theorem apply_self (prim : Primitives) (depth : Nat) (p : Pos) (arg : Addr)
     ((operations prim (depth+3)).apply p (c.closure outer a) arg).run.run s =
       pure (.ok (c.closure outer a), (advance (Lexical.call s) 1).hit) := by
   rw [Code.closure, Lexical.apply_labeled]
-  have found : (Lexical.bind (c.scope outer a) c.formal arg).lookup c.name = some a := by
-    rw [Lexical.nearest, ite_eq_right distinct, bound]
+  have found :
+      (Lexical.bind (c.scope outer a) c.formal arg s.config.directFrames).lookup c.name = some a := by
+    rw [Lexical.nearest _ _ _ _ s.config.directFrames, ite_eq_right distinct, bound]
   refine (Lexical.lexical_read (operations prim (depth+1)) _ c.use c.name
     (s := Lexical.call s) name found steps).trans ?_
   have same : Lexical.target (Lexical.call s) a = a := by

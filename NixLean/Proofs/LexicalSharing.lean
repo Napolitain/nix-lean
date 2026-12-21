@@ -51,7 +51,7 @@ private theorem start (prim : Primitives) (depth : Nat) (p : Site) (x : String)
     (space : s.heap.size < s.config.maxCells)
     (room : s.stats.expressions + 2 ≤ s.config.maxSteps) :
     ((operations prim (depth+2)).eval env (twice p x arg)).run.run s =
-    ((operations prim depth).eval (bind env x s.heap.size) (sum p x)).run.run
+    ((operations prim depth).eval (bind env x s.heap.size s.config.directFrames) (sum p x)).run.run
       (call (suspend (advance (advance s 1) 1) env arg)) := by
   let ops := operations prim (depth+1)
   let fn := Expr.loc p.fn (.lambda (.simple x) (sum p x))
@@ -89,13 +89,15 @@ private theorem first_read (prim : Primitives) (depth : Nat) (q : Pos) (x : Stri
     (room : s.stats.expressions + 4 ≤ s.config.maxSteps)
     (work : ((operations prim depth).eval env arg).run.run (active s env arg) =
       pure (observe out, advance (active s env arg) spent)) :
-    ((operations prim (depth+2)).eval (bind env x s.heap.size) (.loc q (.var x))).run.run
+    ((operations prim (depth+2)).eval (bind env x s.heap.size s.config.directFrames)
+      (.loc q (.var x))).run.run
       (before s env arg) = pure (observe out, complete s env arg spent out) := by
   let a := s.heap.size
   let pending := advance (before s env arg) 1
   let job := Work.expr env arg
   let done := advance (active s env arg) spent
-  have found : (bind env x s.heap.size).lookup x = some a := by simp [nearest, a]
+  have found : (bind env x s.heap.size s.config.directFrames).lookup x = some a := by
+    simp [nearest, a]
   have budget : (before s env arg).stats.expressions < (before s env arg).config.maxSteps := room
   have same : target (before s env arg) a = a := by
     change target s a = a
@@ -119,10 +121,12 @@ private theorem second_read (prim : Primitives) (depth : Nat) (q : Pos) (x : Str
     (ordinary : x ≠ "__curPos") (direct : s.redirects.isEmpty)
     (room : s.stats.expressions + 5 + spent ≤ s.config.maxSteps) :
     let done := complete s env arg spent (.ok (.int i))
-    ((operations prim (depth+2)).eval (bind env x s.heap.size) (.loc q (.var x))).run.run
+    ((operations prim (depth+2)).eval (bind env x s.heap.size s.config.directFrames)
+      (.loc q (.var x))).run.run
       done = pure (.ok (.int i.toInt), (advance done 1).hit) := by
   let done := complete s env arg spent (.ok (.int i))
-  have found : (bind env x s.heap.size).lookup x = some s.heap.size := by simp [nearest]
+  have found : (bind env x s.heap.size s.config.directFrames).lookup x = some s.heap.size := by
+    simp [nearest]
   have budget : done.stats.expressions < done.config.maxSteps := by
     simp only [done, complete]
     omega

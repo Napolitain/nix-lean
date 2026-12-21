@@ -245,6 +245,118 @@ in [ (pos "zeta") (pos "apple") (pos "args") ]
             self.assertEqual(result.stdout, '[["f"],false,true,true]\n')
             self.assertEqual(json.loads(result.stderr)["fastIntersect"], not flags)
 
+    def test_unary_calls(self):
+        no_pack, no_batch = "--no-compact-calls", "--no-batch-calls"
+        for flag in (no_pack, no_batch):
+            self.expr("1", "--engine", "vm", flag, status=2)
+            self.cli("parse", "--expr", "1", flag, status=2)
+
+        # Both long-lived outer calls and the inner generated values are
+        # shared. Only the first element is successful, the last stays lazy.
+        src = """let
+          xs = builtins.genList (n: builtins.trace ("g" + toString n) n) 3;
+          ys = map (x: if x == 0 then 42 else throw "bad") xs;
+          at = builtins.elemAt ys;
+          ok = i: (builtins.tryEval (at i)).success;
+        in [ (at 0) (at 0) (ok 1) (ok 1) (builtins.length ys) ]"""
+        baseline = None
+        for flags in ([no_pack, no_batch], [no_pack], [no_batch], []):
+            result = self.expr(src, "--stats", "--json", *flags)
+            self.assertEqual(json.loads(result.stdout), [42, 42, False, False, 3])
+            lines = result.stderr.splitlines()
+            self.assertEqual(lines[:-1], ["trace: g0", "trace: g1"])
+            stats = json.loads(lines[-1])
+            self.assertIs(stats.pop("compactCalls"), no_pack not in flags)
+            self.assertIs(stats.pop("batchCalls"), no_batch not in flags)
+            for k in ("parseNs", "validateNs", "compileNs", "evalNs"):
+                stats.pop(k)
+            if baseline is None:
+                baseline = stats
+            self.assertEqual(stats, baseline)
+            for source, category in [
+                    ("let ys = map (x: builtins.head ys) [ 0 ]; in builtins.head ys", "recursion"),
+                    ("let ys = builtins.genList (_: builtins.head ys) 1; in builtins.head ys", "recursion"),
+                    ('builtins.genList (throw "fn") (-1)', "index"),
+                    ('builtins.genList (throw "fn") 0', "throw"),
+                    ('builtins.genList (throw "fn") 1000001', "throw"),
+                    ('builtins.genList null 0', "type"),
+                    ('map (throw "fn") 1', "type")]:
+                self.expr(source, *flags, status=1, category=category)
+            empty = self.expr('map (throw "fn") []', "--json", *flags)
+            self.assertEqual(empty.stdout, "[]\n")
+            self.expr("builtins.genList (x: x) 256", "--max-cells", "256", *flags,
+                      status=3, category="resource")
+
+    def test_unary_retention_schema(self):
+        expr = "builtins.length (map (x: x) (builtins.genList (n: n) 3))"
+        for flags, bucket in (([], "call1"), (["--reference"], "call1"),
+                              (["--calls"], "packed1"), (["--reference", "--calls"], "call1")):
+            proc = subprocess.run([BINARY.with_name("retention"), *flags, expr], cwd=self.root,
+                                  text=True, capture_output=True, timeout=10, check=True)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["result"], "3")
+            counts = data["cells"]
+            self.assertEqual(sum(counts.values()), data["heap"])
+            self.assertEqual(counts[bucket], 6)
+            self.assertEqual(counts.get("call1", 0) + counts.get("packed1", 0), 6)
+
+    def test_direct_frames(self):
+        disabled = "--no-direct-frames"
+        self.expr("1", "--engine", "vm", disabled, status=2)
+        self.cli("parse", "--expr", "1", disabled, status=2)
+        successes = [
+            ('(x: with (throw "unused"); x) 42', 42, []),
+            ('let f = x: y: with { x = 0; z = 2; }; x + y + z; in f 20 20', 42, []),
+            ('(x: ((x: y: x) 42 (throw "unused"))) (throw "unused")', 42, []),
+            ('(a: args@{ x, y ? a, ... }: with args; [ a x y z ]) 1 { x = 2; a = 99; z = 4; }',
+             [1, 2, 1, 4], []),
+            ('(x: let y = x; in [ x ] == [ y ]) (z: z)', True, []),
+            ('(x: (rec { y = x; z = y; __overrides = { y = 42; }; }).z) 1', 42, []),
+            ('(__curPos: __curPos) (throw "ignored")', None, []),
+            ('builtins.genList (n: (x: y: x + y) n 1) 3', [1, 2, 3], []),
+            ('let f = (x: _: x) (builtins.trace "once" 21); in f 1 + f 2', 42, ["trace: once"]),
+            ('(x: with (throw "outer"); with (builtins.trace "inner" {y = 42;}); y) 0',
+             42, ["trace: inner"]),
+        ]
+        for source, expected, trace in successes:
+            baseline = None
+            for flags in ([disabled], [], [disabled, "--no-shared-ops"], ["--no-shared-ops"]):
+                result = self.expr(source, "--stats", "--json", *flags)
+                self.assertEqual(json.loads(result.stdout), expected, source)
+                lines = result.stderr.splitlines()
+                self.assertEqual(lines[:-1], trace, source)
+                stats = json.loads(lines[-1])
+                self.assertIs(stats.pop("directFrames"), disabled not in flags)
+                self.assertIs(stats.pop("sharedOps"), "--no-shared-ops" not in flags)
+                for k in ("parseNs", "validateNs", "compileNs", "evalNs"):
+                    stats.pop(k)
+                if baseline is None:
+                    baseline = stats
+                self.assertEqual(stats, baseline, source)
+        for source, category in [
+                ('(x: x) (throw "demanded")', "throw"),
+                ('(x: let x = x; in x) 1', "recursion"),
+                ('(x: ({ y }: x) {}) 1', "argument"),
+                ('(x: ({ y }: y) {y = 2; z = x;}) 1', "argument"),
+                ('(x: with 1; y) 2', "type")]:
+            baseline = self.expr(source, disabled, status=1, category=category)
+            self.assertEqual(self.expr(source, status=1, category=category).stderr, baseline.stderr)
+        for flags in ([disabled], []):
+            self.expr('(x: x) 1', "--fuel", "2", *flags, status=3, category="resource")
+
+    def test_frame_census(self):
+        # The first argument retains a closure capturing a simple parameter.
+        expr = "builtins.seq ((x: y: x) 42) 1"
+        census = []
+        for flags in ([], ["--reference"]):
+            observed = subprocess.run([BINARY.with_name("retention"), *flags, expr], cwd=self.root,
+                                      text=True, capture_output=True, timeout=10, check=True)
+            data = json.loads(observed.stdout)
+            self.assertEqual(data["result"], "1")
+            self.assertGreaterEqual(data["frameRefs"], 2)
+            census.append((data["frameRefs"], data["frameFieldRefs"]))
+        self.assertEqual(*census)
+
     def test_distinct_limits(self):
         self.expr("let x = x; in x", status=1, category="recursion")
         self.expr("let f = x: f x; in f 1", "--max-depth", "64", status=3, category="resource")

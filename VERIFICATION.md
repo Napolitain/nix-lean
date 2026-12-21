@@ -20,13 +20,13 @@ The [audit script](scripts/audit.py) checks Lean sources for forbidden
 proof mechanisms. It builds the library and asks `leanchecker` to replay
 each compiled declaration against its module's imports. The audit checks
 the replay log against every library source, currently the umbrella module
-and 123 modules under `NixLean/`, including [50 proof modules](NixLean/Proofs).
+and 127 modules under `NixLean/`, including [53 proof modules](NixLean/Proofs).
 It also replays the [six vendored Lean modules](vendor/lean4-hash).
 Replay uses the same Lean kernel. It adds a check on the compiled library
 and leaves the kernel in the trusted base.
 
 The script also runs each `Tests/*Audit.lean` file with warnings as errors.
-The current 22 files request **392 dependency reports** via
+The current 25 files request **433 dependency reports** via
 `#print axioms`. Each report must appear and list only a subset of
 `propext`, `Quot.sound` and `Classical.choice`. The count includes example
 witnesses and helper lemmas. It measures audit coverage, never the number
@@ -87,6 +87,7 @@ identifies work with no such proof, including unsupported features.
 | Optimization | [`optimize_correct`](NixLean/Proofs/Optimization.lean) for folding and pruning, individually and together, for every term and environment. [Global frame reuse](NixLean/Eval/Catalogue.lean) and [sparse intersection](NixLean/Proofs/Intersection.lean) have separate results | Costs are measured. No general theorem about eliminating thunks, comparing function identities or moving effects |
 | Interpreter optimizations | [Shared dispatch](NixLean/Eval/Interpreter.lean) preserves the entire interpreter action. [Mapped fields](docs/FIELD-INDEX.md) preserve immutable name cells and binary applications. The two batched builtins agree with checked loops on their final machine, failures and ordered fields | Holds compact representation fixed across batch comparisons. Pointwise representation lemmas and switch tests cover compaction separately |
 | Executable interpreter vs VM | [`run_checked`](docs/INTERPRETER-PROOF.md) equates actual interpreter JSON or a full diagnostic with the checked pipeline for certified integer arithmetic, comparisons and control flow, with sufficient cells, steps and depth. `certify_complete` covers the certificate checker | The fragment is narrower than VM acceptance. The CLI's argument handling and byte I/O are tested |
+| Heap layout, jobs and parameters | [Completed cells](docs/CELL-LAYOUT.md) preserve the force protocol. [Map and genList](docs/CALLS.md) batches match checked loops for every capacity. [Direct frames](docs/FRAMES.md) preserve nearest lookup, shadowing and forwarding | The single-slot representation proof has explicit premises on nested work. Whole-program equivalence of arbitrary heaps with different layouts is open |
 | Lexical scope and closures | [Nearest slot, shadowing, captured frames and argument forwarding](docs/LEXICAL.md). `shared_argument` compares both engines for `(x: x + x) E` with a nonliteral certified integer argument, normal globals, no redirects and sufficient resources | Dynamic `with` lookup, pattern defaults, aliasing in general recursive groups and higher-order equality are tested |
 | Lazy evaluation and recursion | [`run_iff`, `diverges_iff` and `prefix_shares`](NixLean/Proofs/Lazy.lean) for an [independent lazy calculus](NixLean/Semantics/Lazy.lean). [Examples](NixLean/Proofs/LazyExamples.lean) distinguish reentry, ignored arguments, successful and failing memoization, and divergence | A simulation of the entire reference interpreter by that calculus is open. One exhausted budget cannot establish divergence |
 | Real heap and forcing | [Heap stability](NixLean/Proofs/Heap.lean), [`force_once` and `force_retry`](NixLean/Proofs/Force.lean) and [actual execution examples](NixLean/Proofs/ForceExamples.lean). A returned non-resource outcome with a live active slot persists through legal heap changes | Requires that recursive jobs preserve the live slot and later changes satisfy `Heap.History`. Proving this for every interpreter operation is open |

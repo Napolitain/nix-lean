@@ -1,4 +1,5 @@
 import NixLean.Eval.Operators
+import NixLean.Runtime.Calls
 import NixLean.Eval.Builtins.PeekSort
 
 namespace NixLean.Runtime
@@ -28,12 +29,10 @@ def mapOrFilter (ops : Ops) (p : Pos) (filtering : Bool) (a b : Addr) : EvalM Va
   let xs ← listArg ops p b
   if xs.isEmpty then return .list #[]
   let f ← functionArg ops p a
+  if !filtering then return ← Calls.defer p a (.mapped xs)
   let mut out := Array.emptyWithCapacity xs.size
   for x in xs do
-    if filtering then
-      if ← asBool p (← ops.apply p f x) then out := out.push x
-    else
-      out := out.push (← alloc (.suspended (.call a [x])) p)
+    if ← asBool p (← ops.apply p f x) then out := out.push x
   return .list out
 
 def genList (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
@@ -41,11 +40,7 @@ def genList (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   if n < 0 then failAt p "index" "negative list length"
   discard <| functionArg ops p a
   if n.toNat > (← get).config.maxListLength then failAt p "resource" "list length limit exceeded"
-  let mut xs := Array.emptyWithCapacity n.toNat
-  for i in [:n.toNat] do
-    let x ← ready (.int i)
-    xs := xs.push (← alloc (.suspended (.call a [x])) p)
-  return .list xs
+  Calls.defer p a (.generated n.toNat)
 
 def foldStrict (ops : Ops) (p : Pos) (a initial b : Addr) : EvalM Value := do
   let f ← functionArg ops p a

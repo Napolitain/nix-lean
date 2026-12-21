@@ -90,8 +90,14 @@ are a depth-indexed record of functions, so the operational equations are
 available to Lean's kernel. A total recursive call consumes depth without
 requiring a termination claim about Nix programs.
 
-`Env.frames` is a list of persistent string-keyed ordered maps, nearest
-frame first. `Env.scopes` holds the deferred `with` chain separately. For
+The [heap layout](docs/CELL-LAYOUT.md) distinguishes successful and
+failed cells directly. [Unary calls](docs/CALLS.md) can retain two
+addresses without a list. A batch that would exceed the allocation limit
+takes the checked loop, preserving the exact first failure.
+
+`Env.frames` is a chain of ordered maps and [parameter nodes](docs/FRAMES.md),
+nearest frame first. A simple lambda can bind its argument without building
+a map. `Env.scopes` holds the deferred `with` chain separately. For
 recursive sets with `__overrides`, indirect lexical slots let old closures
 see the replacement binding without overwriting an unrelated shared cell.
 A direct reference to an installed lexical variable can reuse its address.
@@ -130,6 +136,13 @@ questions.
 |---|---|---|
 | Reuse immutable initial cells | `--no-globals-cache` | Same initial heap and frame, including per-command host extensions |
 | Intersect from the smaller map | `--no-fast-intersect` | Same right-hand field addresses and definition sites for every key |
+| Represent a unary call as two addresses | `--no-compact-calls` | Same force and apply operations |
+| Batch unary map and list jobs | `--no-batch-calls` | Same allocation order, diagnostics and heap prefix on failure |
+| Direct simple lambda frames | `--no-direct-frames` | Same nearest lexical slot and captured argument |
+| Intern import symbols in a separate table | `--staged-symbols` to enable | Same order for all names in the stream and no updates on parse failure |
+| Reuse recursive dispatch by depth | `--no-shared-ops` | Same operations at every depth |
+| Share field names and store binary calls directly | `--no-compact-fields` | Same field identities and jobs |
+| Build mapped attribute indexes in order | `--no-linear-fields` | Same fields, addresses, order and failures |
 | Fold successful constants | `--no-fold` | Same scalar outcome, including arithmetic errors |
 | Prune constant control flow | `--no-prune` | Same scalar outcome with no demand on the discarded arm |
 

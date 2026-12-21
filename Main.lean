@@ -93,6 +93,9 @@ private def execute (o : Options) : IO UInt32 := do
       sourceView := o.sourceView
       nixpkgsCompat := o.nixpkgsCompat
       compactFields := o.compactFields
+      compactCalls := o.compactCalls
+      batchCalls := o.batchCalls
+      directFrames := o.directFrames
       linearFields := o.linearFields
       cacheGlobals := o.cacheGlobals }
     for _ in [:o.repeatCount] do
@@ -110,8 +113,9 @@ private def execute (o : Options) : IO UInt32 := do
           ("readyReads", toJson stats.hits), ("applications", toJson stats.applications),
           ("cells", toJson size), ("imports", toJson stats.imports),
           ("importHits", toJson stats.importHits), ("globalsCache", toJson o.cacheGlobals),
-          ("compactFields", toJson o.compactFields),
+          ("compactFields", toJson o.compactFields), ("directFrames", toJson o.directFrames),
           ("stagedSymbols", toJson o.stagedSymbols),
+          ("compactCalls", toJson o.compactCalls), ("batchCalls", toJson o.batchCalls),
           ("linearFields", toJson o.linearFields),
           ("fastIntersect", toJson o.fastIntersect), ("sharedOps", toJson o.sharedOps)]
   let done ← IO.monoNanosNow

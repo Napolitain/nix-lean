@@ -24,8 +24,9 @@ private theorem json (prim : Primitives) (config : Config) (dir : String)
     {e : Expr} {depth spent : Nat} {k : Kind} {out : Core.Outcome}
     (capacity : (initial config).heap.size ≤ config.maxCells)
     (fuel : 0 < depth) (ty : Typed k out)
-    (run : ((operations prim depth).eval {frames := [(initial config).globals], dir} e).run.run
-      (initial config) = pure (observe out, advance (initial config) spent)) :
+    (run : ((operations prim depth).eval
+      {frames := .table (initial config).globals .empty, dir} e).run.run (initial config) =
+        pure (observe out, advance (initial config) spent)) :
     Runtime.run prim config dir e .json depth =
       pure (out.map Pipeline.scalarJSON, {expressions := spent}, (initial config).heap.size) := by
   obtain ⟨depth, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show depth ≠ 0 by omega)

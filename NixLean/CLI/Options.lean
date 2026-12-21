@@ -13,6 +13,9 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --engine interpreter|vm   choose the evaluator (default interpreter)\n" ++
   "  --no-opt | --no-fold | --no-prune   disable VM optimizations\n" ++
   "  --no-fast-intersect       scan the full right set in intersectAttrs\n" ++
+  "  --no-compact-calls        store unary map and genList calls with argument lists\n" ++
+  "  --no-batch-calls          allocate map and genList cells one at a time\n" ++
+  "  --no-direct-frames        bind simple parameters in singleton attribute tables\n" ++
   "  --no-compact-fields       disable key payload reuse and binary call cells\n" ++
   "  --no-linear-fields        insert mapped attributes one at a time\n" ++
   "  --staged-symbols          collect new import names before updating the table\n" ++
@@ -58,6 +61,9 @@ structure Options where
   fold : Bool := true
   prune : Bool := true
   compactFields : Bool := true
+  compactCalls : Bool := true
+  batchCalls : Bool := true
+  directFrames : Bool := true
   linearFields : Bool := true
   stagedSymbols : Bool := false
   sharedOps : Bool := true
@@ -101,6 +107,12 @@ private def flags (o : Options) : List String → Except String Options
       throw "--impure requires the interpreter"
     if o.readOnly && (!executes || o.engine != "interpreter") then
       throw "--read-only requires the interpreter"
+    if !o.compactCalls && (!executes || o.engine != "interpreter") then
+      throw "--no-compact-calls requires the interpreter"
+    if !o.batchCalls && (!executes || o.engine != "interpreter") then
+      throw "--no-batch-calls requires the interpreter"
+    if !o.directFrames && (!executes || o.engine != "interpreter") then
+      throw "--no-direct-frames requires the interpreter"
     if !o.compactFields && (!executes || o.engine != "interpreter") then
       throw "--no-compact-fields requires the interpreter"
     if !o.linearFields && (!executes || o.engine != "interpreter") then
@@ -137,6 +149,9 @@ private def flags (o : Options) : List String → Except String Options
   | "--quiet" :: xs => flags { o with quiet := true } xs
   | "--dump-bytecode" :: xs => flags { o with dump := true } xs
   | "--no-fast-intersect" :: xs => flags { o with fastIntersect := false } xs
+  | "--no-compact-calls" :: xs => flags { o with compactCalls := false } xs
+  | "--no-batch-calls" :: xs => flags { o with batchCalls := false } xs
+  | "--no-direct-frames" :: xs => flags { o with directFrames := false } xs
   | "--no-compact-fields" :: xs => flags { o with compactFields := false } xs
   | "--no-linear-fields" :: xs => flags { o with linearFields := false } xs
   | "--staged-symbols" :: xs => flags { o with stagedSymbols := true } xs

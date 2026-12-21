@@ -6,16 +6,17 @@ namespace NixLean.Lexical
 open NixLean.Runtime
 open NixLean.Interpreter
 
-def bind (captured : Env) (x : String) (slot : Addr) : Env :=
-  captured.extend (({} : Attrs).insert x slot)
+def bind (captured : Env) (x : String) (slot : Addr) (direct : Bool := true) : Env :=
+  captured.extendParam x slot direct
 
 /-- A new simple formal shadows its own name only. -/
-theorem nearest (env : Env) (x y : String) (a : Addr) :
-    (bind env x a).lookup y = if y = x then some a else env.lookup y := by
+theorem nearest (env : Env) (x y : String) (a : Addr) (direct : Bool := true) :
+    (bind env x a direct).lookup y = if y = x then some a else env.lookup y := by
   by_cases h : y = x
   · subst y
-    simp [bind, Env.extend, Env.lookup]
-  · simp [bind, Env.extend, Env.lookup, h, Ne.symm h]
+    cases direct <;> simp [bind, Env.extendParam, Env.extend, Env.lookup, Frames.lookup]
+  · cases direct <;>
+      simp [bind, Env.extendParam, Env.extend, Env.lookup, Frames.lookup, h, Ne.symm h]
 
 def call (s : Machine) : Machine :=
   {s with stats := {s.stats with applications := s.stats.applications + 1}}
@@ -25,7 +26,8 @@ def call (s : Machine) : Machine :=
 theorem apply_labeled (prim : Primitives) (depth : Nat) (p : Pos) (x : String)
     (body : Expr) (captured : Env) (arg : Addr) (s : Machine) (site : Pos) (label : Option String) :
     ((operations prim (depth+1)).apply p (.closure (.simple x) body captured site label) arg).run.run s =
-      (evalNamed (operations prim depth) (bind captured x arg) body label).run.run (call s) := by
+      (evalNamed (operations prim depth) (bind captured x arg s.config.directFrames) body label).run.run
+        (call s) := by
   rfl
 
 /-- Unfolding the actual recursive apply operation exposes the captured
@@ -33,7 +35,8 @@ theorem apply_labeled (prim : Primitives) (depth : Nat) (p : Pos) (x : String)
 theorem apply_simple (prim : Primitives) (depth : Nat) (p : Pos) (x : String)
     (body : Expr) (captured : Env) (arg : Addr) (s : Machine) (site : Pos := {}) :
     ((operations prim (depth+1)).apply p (.closure (.simple x) body captured site) arg).run.run s =
-      ((operations prim depth).eval (bind captured x arg) body).run.run (call s) := by
+      ((operations prim depth).eval (bind captured x arg s.config.directFrames) body).run.run
+        (call s) := by
   rfl
 
 theorem enter (p : Pos) {s : Machine} (room : s.stats.expressions < s.config.maxSteps)
@@ -85,8 +88,8 @@ theorem projection (prim : Primitives) (depth : Nat) (p q : Pos) (x y : String)
       (.closure (.simple x) (.loc q (.var y)) captured) arg).run.run s =
     ((operations prim depth).force q (target s a)).run.run (advance (call s) 1) := by
   rw [apply_simple]
-  exact lexical_read (operations prim depth) (bind captured x arg) q y
-    (s := call s) ordinary ((nearest captured x y arg).trans found) room
+  exact lexical_read (operations prim depth) (bind captured x arg s.config.directFrames) q y
+    (s := call s) ordinary ((nearest captured x y arg s.config.directFrames).trans found) room
 
 theorem projection_cached (prim : Primitives) (depth : Nat) (p q : Pos) (x y : String)
     (captured : Env) (arg : Addr) {s : Machine} {a : Addr} {r : Except Diagnostic Value}

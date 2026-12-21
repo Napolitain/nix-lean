@@ -108,7 +108,7 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
 def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) :
     EvalM Env := do
   match param with
-  | .simple name => return env.extend (({} : Attrs).insert name arg)
+  | .simple name => return env.extendParam name arg (← get).config.directFrames
   | .pattern fields ellipsis aliasName _ =>
     let attrs ← asAttrs p (← ops.force p arg)
     let mut frame : Attrs := {}

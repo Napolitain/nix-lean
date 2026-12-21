@@ -72,7 +72,7 @@ theorem ignored (prim : Primitives) (files : Files) :
   exact (unused prim 0 {} (col 15) {} loop (empty files) 42 (Nat.zero_lt_succ _)
     (show 2 ≤ 2000000 by decide) (by decide) rfl).1
 
-private def old : Env := {frames := [({} : Attrs).insert "x" 0]}
+private def old : Env := {frames := .table (({} : Attrs).insert "x" 0) .empty}
 private def shadow (files : Files) : Machine :=
   {config := {files}, heap := #[.evaluated (.ok (.int 7)), .evaluating]}
 
@@ -173,7 +173,7 @@ theorem formal_shadows (prim : Primitives) (files : Files) :
 
 /-- The special source-position identifier bypasses frame lookup. -/
 theorem reserved_name (prim : Primitives) (files : Files) :
-    let env : Env := {frames := [({} : Attrs).insert "__curPos" 0]}
+    let env : Env := {frames := .table (({} : Attrs).insert "__curPos" 0) .empty}
     let s : Machine := {config := {files}, heap := #[.evaluating]}
     ((operations prim 2).eval env (varAt 1 "__curPos")).run.run s =
       pure (.ok .null, {s with stats := {expressions := 1}}) := by

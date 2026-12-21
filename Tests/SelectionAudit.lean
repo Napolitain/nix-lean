@@ -19,7 +19,7 @@ namespace Examples
 set_option maxRecDepth 8192
 
 private def fieldMap (key : String) (addr : Addr) := ({} : Attrs).insert key addr
-private def env : Env := {frames := [fieldMap "s" 0]}
+private def env : Env := {frames := .table (fieldMap "s" 0) .empty}
 private def base : Expr := .loc {} (.var "s")
 private def root : Value := .attrs (fieldMap "a" 1) {} 2
 private def child : Value := .attrs (fieldMap "b" 2) {} 3
@@ -81,7 +81,7 @@ private def atCol (col : Nat) (e : Expr) := Expr.loc {column := col} e
 private def left := atCol 2 (.var "l")
 private def right := atCol 7 (.var "r")
 private def alt := atCol 15 (.int 99)
-private def operands : Env := {frames := [fieldMap "l" 0, fieldMap "r" 1]}
+private def operands : Env := {frames := .table (fieldMap "l" 0) (.table (fieldMap "r" 1) .empty)}
 private def start (files : Files) (hidden : Cell) : Machine :=
   {config := {files}, heap := #[
     .evaluated (.ok (.attrs (fieldMap "a" 2) {} 2)),

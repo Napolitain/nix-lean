@@ -11,7 +11,7 @@ theorem Step.tick_eq {s u : State} (proof : Step s u) : tick s = some u := by
   | var found => simp [tick, found]
   | unbound missing => simp [tick, missing]
   | force found => simp [tick, found, Heap.inspect]
-  | hit cached => simp [tick, cached, Heap.inspect]
+  | hit cached => simp [tick, cached, Heap.inspect_evaluated]
   | cycle running => simp [tick, running, Heap.inspect]
   | absent missing => simp [tick, missing]
   | reserved pending => simp [tick, pending, Heap.inspect]
@@ -52,7 +52,8 @@ theorem progress (s : State) : Halted s ∨ ∃ u, Step s u := by
       cases c with
       | reserved => exact ⟨_, .reserved found⟩
       | evaluating => exact ⟨_, .cycle found⟩
-      | evaluated => exact ⟨_, .hit found⟩
+      | succeeded v => exact ⟨_, .hit (result := .ok v) found⟩
+      | failed e => exact ⟨_, .hit (result := .error e) found⟩
       | suspended job =>
         obtain ⟨e, env⟩ := job
         exact ⟨_, .force found⟩
@@ -166,8 +167,11 @@ theorem Evaluates.history {s u : State} {n : Nat} (evaluation : Evaluates s n u)
 /-- A start is recorded at most once and must correspond to a running
     or completed cell. A trace contains no allocation-only entries. -/
 private def marked : Heap.Cell Task Value Error → Prop
-  | .evaluating | .evaluated _ => True
+  | .evaluating | .succeeded _ | .failed _ => True
   | _ => False
+
+private theorem marked_evaluated (r : Result) : marked (.evaluated r) := by
+  cases r <;> trivial
 
 private structure Good (h : Store) (t : List Heap.Addr) : Prop where
   unique : t.Nodup
@@ -211,7 +215,7 @@ private theorem Step.good {s u : State} (step : Step s u) (ok : Good s.heap s.st
   | letRec | enter => exact ok.alloc _
   | force found => exact ok.start found
   | memo running =>
-    exact ok.write _ (Array.getElem?_eq_some_iff.mp running).choose (.evaluated _) trivial
+    exact ok.write _ (Array.getElem?_eq_some_iff.mp running).choose (.evaluated _) (marked_evaluated _)
   | _ => exact ok
 
 theorem Steps.stable {s u : State} (steps : Steps s u) {a : Heap.Addr} {r : Result}
@@ -255,7 +259,8 @@ theorem prefix_shares {e : Term} {u : State} (steps : Steps (initial e) u) :
   obtain ⟨cell, here, active⟩ := inv.1.accounted a mem
   cases cell with
   | evaluating => exact .inl ⟨here, inv.2 a here⟩
-  | evaluated r => exact .inr ⟨r, here⟩
+  | succeeded v => exact .inr ⟨.ok v, here⟩
+  | failed e => exact .inr ⟨.error e, here⟩
   | _ => contradiction
 
 theorem Evaluates.finishes {s u v : State} {n} (evaluation : Evaluates s n u)

@@ -24,7 +24,7 @@ theorem update_lookup (left right : Attrs) (k : String) :
 
 theorem lookup_extended (env : Env) (frame : Attrs) (x : String) :
     (env.extend frame).lookup x = (frame.get? x).or (env.lookup x) := by
-  simp only [Env.extend, Env.lookup, List.findSome?_cons]
+  simp only [Env.extend, Env.lookup, Frames.lookup]
   cases frame.get? x <;> rfl
 
 theorem lookup_shadowed (env : Env) (frame : Attrs) (x : String) (a : Addr) :

@@ -232,8 +232,16 @@ def check(result, phase, engine, case, runs):
         if (stats["globalsCache"] is not (engine != "interpreter-no-globals")
                 or stats["fastIntersect"] is not (engine != "interpreter-scan")):
             raise ValueError("unexpected interpreter optimization flags")
+        # Older binaries report neither switch. The historical CSV compares
+        # only defaults for unary calls and has no columns for these flags.
         if stats.pop("stagedSymbols", False) is not False:
             raise ValueError("unexpected import parser variant")
+        if "compactCalls" in stats or "batchCalls" in stats:
+            if stats.pop("compactCalls", None) is not True or stats.pop("batchCalls", None) is not True:
+                raise ValueError("unexpected interpreter call optimization flags")
+        # Historical runs predate directFrames and have no CSV column for it.
+        if stats.pop("directFrames", True) is not True:
+            raise ValueError("unexpected interpreter frame optimization flag")
         for field in ("cells", "applications", "forced", "expressions", "imports", "importHits",
                       "readyReads"):
             if type(stats[field]) is not int or stats[field] < 0:

@@ -67,6 +67,35 @@ class Integrity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(disabled, "batch", "interpreter", case, 1)
 
+    def test_call_switch_schema(self):
+        legacy = dict(runs=1, engine="interpreter", globalsCache=True, fastIntersect=True,
+                      parseNs=20, validateNs=10, compileNs=0, evalNs=50, cells=120,
+                      applications=0, forced=0, expressions=1, imports=0, importHits=0, readyReads=0)
+
+        def project(**flags):
+            result = Process(0, "42", json.dumps(dict(legacy, **flags)))
+            return check(result, "batch", "interpreter", self.cases["literal"], 1)
+
+        self.assertEqual(project(), project(compactCalls=True, batchCalls=True))
+        for bad in (dict(compactCalls=True), dict(batchCalls=True),
+                    dict(compactCalls=1, batchCalls=True), dict(compactCalls=True, batchCalls=False)):
+            with self.assertRaises(ValueError):
+                project(**bad)
+
+    def test_frame_switch_schema(self):
+        old = dict(runs=1, engine="interpreter", globalsCache=True, fastIntersect=True,
+                   parseNs=20, validateNs=10, compileNs=0, evalNs=50, cells=120,
+                   applications=0, forced=0, expressions=1, imports=0, importHits=0, readyReads=0)
+
+        def project(**flags):
+            record = Process(0, "42", json.dumps(dict(old, **flags)))
+            return check(record, "batch", "interpreter", self.cases["literal"], 1)
+
+        self.assertEqual(project(), project(directFrames=True))
+        for value in (False, 1, None):
+            with self.assertRaises(ValueError):
+                project(directFrames=value)
+
     def test_equal_source_and_paired_edits(self):
         jobs = list(plan(("nix", "lix", "nixlean", "snix"), list(self.cases.values())))
         for case in self.cases.values():

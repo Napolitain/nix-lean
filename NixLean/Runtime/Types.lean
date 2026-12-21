@@ -12,19 +12,39 @@ abbrev Attrs := Std.TreeMap String Addr
 
 def updateAttrs (left right : Attrs) : Attrs := left ∪ right
 
+/-- A simple formal stores its slot directly in the lexical chain.
+    Multi-name binders and globals retain their ordered tables. -/
+inductive Frames where
+  | empty
+  | table (bindings : Attrs) (outer : Frames)
+  | param (name : String) (slot : Addr) (outer : Frames)
+  deriving Inhabited
+
+def Frames.lookup (name : String) : Frames → Option Addr
+  | .empty => none
+  | .table bindings outer =>
+    match bindings.get? name with
+    | some a => some a
+    | none => lookup name outer
+  | .param key a outer => if name == key then some a else lookup name outer
+
 /-- Static frames and the fallback chain for with are separate. A closure
     captures both, and resolves relative paths against its defining file. -/
 structure Env where
-  frames : List Attrs := []
+  frames : Frames := .empty
   scopes : List Addr := []
   dir : String := "/"
   deriving Inhabited
 
-def Env.lookup (env : Env) (name : String) : Option Addr :=
-  env.frames.findSome? (·.get? name)
+@[inline] def Env.lookup (env : Env) (name : String) : Option Addr :=
+  env.frames.lookup name
 
 def Env.extend (env : Env) (frame : Attrs) : Env :=
-  { env with frames := frame :: env.frames }
+  { env with frames := .table frame env.frames }
+
+@[inline] def Env.extendParam (env : Env) (x : String) (arg : Addr) (direct : Bool) : Env :=
+  if direct then { env with frames := .param x arg env.frames }
+  else env.extend (({} : Attrs).insert x arg)
 
 inductive Value where
   | int (n : Int)
@@ -66,6 +86,7 @@ inductive Work where
   | expr (env : Env) (term : Expr)
   | namedLambda (env : Env) (term : Expr) (name : String)
   | call (fn : Addr) (args : List Addr)
+  | call1 (fn x : Addr)
   | call2 (fn x y : Addr)
   | field (source : Addr) (name : String)
   | lookupPath
@@ -126,6 +147,9 @@ structure Config where
   sourceView : Bool := false
   nixpkgsCompat : Bool := false
   compactFields : Bool := true
+  compactCalls : Bool := true
+  batchCalls : Bool := true
+  directFrames : Bool := true
   linearFields : Bool := true
   symbols : Parser.Symbols := Parser.initialSymbols
   cwd : String := "/"

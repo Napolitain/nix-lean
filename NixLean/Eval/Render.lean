@@ -88,7 +88,7 @@ private def renderField (ops : Ops) (p : Pos) (fmt : Format) (parents : List Add
     else do pure (.evaluated (.ok (← ops.force p a)))
   match cell with
   | .evaluating => return .plain "«potential infinite recursion»"
-  | .evaluated (.ok v) => ops.render p fmt (a :: parents) v
+  | .succeeded v => ops.render p fmt (a :: parents) v
   | _ => return .plain "«thunk»"
 
 def render (ops : Ops) (p : Pos) (fmt : Format) (parents : List Addr) (v : Value) :

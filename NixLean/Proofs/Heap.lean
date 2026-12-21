@@ -4,6 +4,14 @@ namespace NixLean.Heap
 
 variable {τ ν ε : Type}
 
+theorem inspect_evaluated (r : Except ε ν) :
+    inspect (Cell.evaluated r : Cell τ ν ε) = .cached r := by
+  cases r <;> rfl
+
+@[simp] theorem evaluated_ne_evaluating (r : Except ε ν) :
+    (Cell.evaluated r : Cell τ ν ε) ≠ .evaluating := by
+  cases r <;> nofun
+
 abbrev Store (τ ν ε : Type) := Array (Cell τ ν ε)
 
 /-- Independent protocol for a legal history of a heap. A completed address
@@ -51,7 +59,7 @@ theorem History.stable {h h' : Store τ ν ε} (steps : History h h')
       subst b
       rw [ih] at here
       cases here
-      cases step
+      cases result <;> cases step
     rw [write, Array.getElem?_setIfInBounds, ite_eq_right different]
     exact ih
 
@@ -65,11 +73,11 @@ theorem start_marks_reentry {h : Store τ ν ε} {a : Addr} {work : τ}
 theorem complete_legal (retry : ε → Bool) (work : τ) (result : Except ε ν) :
     Change .evaluating (complete retry work result) := by
   cases result with
-  | ok => exact .finish _
+  | ok v => exact .finish (.ok v)
   | error e =>
     cases h : retry e with
     | true => simpa [complete, h] using (Change.retry (ν := ν) (ε := ε) work)
-    | false => simpa [complete, h] using (Change.finish (τ := τ) (.error e : Except ε ν))
+    | false => simpa [complete, h, Cell.evaluated] using (Change.finish (τ := τ) (.error e : Except ε ν))
 
 /-- For any nested work leaving the running cell in place, completion under
     a non-retryable outcome makes all subsequent legal demands cache hits. -/
@@ -81,12 +89,11 @@ theorem completion_persists {h next : Store τ ν ε} {a : Addr}
   have doneCell : complete retry work result = .evaluated result := by
     cases result with
     | ok => rfl
-    | error e => simp [complete, permanent e rfl]
+    | error e => simp [complete, Cell.evaluated, permanent e rfl]
   have lt := (Array.getElem?_eq_some_iff.mp running).choose
   have cached : (write h a (complete retry work result))[a]? = some (.evaluated result) := by
     simp [write, lt, doneCell]
-  rw [later.stable cached]
-  rfl
+  rw [later.stable cached, Option.map_some, inspect_evaluated]
 
 theorem retry_restores {h : Store τ ν ε} {a : Addr}
     (running : h[a]? = some .evaluating) (retry : ε → Bool) (work : τ) (e : ε)

@@ -40,13 +40,13 @@ private def checkRetry : EvalM Unit := do
   require (stats.forced == 2 && stats.hits == 1 && stats.expressions == 1)
     "expected one failed attempt, one evaluation and one ready read"
 
-private def checkFailed : EvalM Unit := do
+private def checkFailed (compact : Bool) : EvalM Unit := do
   let f ← ready (.prim "throw" 1 [])
   let msg ← ready (.string "just once")
-  let a ← alloc (.suspended (.call f [msg]))
+  let a ← alloc (.suspended (Calls.unary compact f msg))
   let before := (← get).stats
   expectError a "throw"
-  let .evaluated (.error d) ← getCell {} a
+  let .failed d ← getCell {} a
     | failAt {} "internal" "language exception was lost"
   require (d.message == "just once") "the wrong exception was cached"
   let middle := (← get).stats
@@ -54,6 +54,66 @@ private def checkFailed : EvalM Unit := do
   let after := (← get).stats
   require (after.forced == before.forced + 1 && after.applications == before.applications + 1 &&
     after.hits == middle.hits + 1) "replayed the suspended call on its second demand"
+
+private inductive Slot where
+  | num (n : Int)
+  | unary (compact : Bool) (f x : Addr)
+  | running
+  | unexpected
+  deriving BEq, Repr
+
+private def slot : Cell → Slot
+  | .suspended (.call1 f x) => .unary true f x
+  | .suspended (.call f [x]) => .unary false f x
+  | .evaluating => .running
+  | .succeeded (.int n) => .num n
+  | _ => .unexpected
+
+private def checkCallDemand (compact : Bool) : EvalM Unit := do
+  let f ← ready (.closure (.simple "x") (.var "x") {})
+  let x ← ready (.int 42)
+  let a ← alloc (.suspended (Calls.unary compact f x))
+  expectError a "resource" (operations builtins 1)
+  require (slot (← getCell {} a) == .unary compact f x) "retry lost unary call"
+  for _ in [:2] do
+    let .int 42 ← ops.force {} a | failAt {} "internal" "unary call retry failed"
+  let next := (← get).heap.size
+  let cycle ← alloc (.suspended (Calls.unary compact next x))
+  expectError cycle "recursion"
+  let .failed d ← getCell {} cycle | failAt {} "internal" "forgot recursion error"
+  require (d.category == "recursion") "wrong unary reentry error"
+  expectError cycle "recursion"
+
+/-- Check the complete heap prefix and diagnostic position at every
+    short capacity. The expected layout is independent of the allocator. -/
+private def checkCallHeap (gen compact batch : Bool) (n : Nat) : IO Unit := do
+  let start : Array Cell := #[.evaluating, .succeeded (.int 10), .succeeded (.int 20)]
+  let args := (Array.range n).map (fun i => 1 + i % 2)
+  let src : Calls.Inputs := if gen then .generated n else .mapped args
+  let mut expected := start.map slot
+  let mut addrs := #[]
+  for i in [:n] do
+    let arg := if gen then expected.size else 1 + i % 2
+    if gen then expected := expected.push (.num i)
+    addrs := addrs.push expected.size
+    expected := expected.push (.unary compact 0 arg)
+  let p : Pos := {source := "calls", line := 3, column := 8}
+  for cap in [:expected.size + 2] do
+    let state : Machine := {heap := start, config :=
+      {files, maxCells := cap, batchCalls := batch, compactCalls := compact}}
+    let (result, s) ← (Calls.defer p 0 src).run.run state
+    let label := s!"gen={gen} compact={compact} batch={batch} n={n} cap={cap}"
+    unless s.heap.map slot == expected.extract 0 (max start.size cap) do
+      throw <| IO.userError s!"unexpected heap prefix {label}"
+    if n == 0 || expected.size ≤ cap then
+      let .ok (.list actual) := result | throw <| IO.userError s!"expected list {label}"
+      unless actual == addrs do throw <| IO.userError s!"wrong output addresses {label}"
+    else
+      let .error d := result | throw <| IO.userError s!"expected exhaustion {label}"
+      let atInteger := gen && (cap - start.size) % 2 == 0
+      unless d.category == "resource" && d.message == "heap cell limit exceeded" &&
+          d.pos == (if atInteger then {} else p) do
+        throw <| IO.userError s!"wrong diagnostic {label} {d}"
 
 private def checkString : EvalM Unit := do
   let a ← ready (.str ⟨"hello", [.path "one", .path "two"]⟩)
@@ -131,8 +191,14 @@ def main : IO Unit := do
   testImportProviders
   let checks : EvalM Unit := do
     checkRetry
-    checkFailed
+    for compact in [true, false] do
+      checkFailed compact
+      checkCallDemand compact
     checkString
   let (result, _) ← checks.run.run {config := {files}}
   IO.ofExcept result
-  IO.println "import symbol state, heap retry, exception sharing and string dependency checks passed"
+  for gen in [true, false] do
+    for compact in [true, false] do
+      for batch in [true, false] do
+        for n in [:9] do checkCallHeap gen compact batch n
+  IO.println "import symbol state, heap retry, unary calls, exception sharing and string dependency checks passed"

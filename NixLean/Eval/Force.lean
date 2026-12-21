@@ -22,6 +22,7 @@ def runWork (ops : Ops) (p : Pos) : Work → EvalM Value
   | .expr env term => ops.eval env term
   | .namedLambda env term name => evalNamed ops env term (some name)
   | .call fn args => do appMany ops p (← ops.force p fn) args
+  | .call1 fn x => do ops.apply p (← ops.force p fn) x
   | .call2 fn x y => do appMany ops p (← ops.force p fn) [x, y]
   | .field source name => do
     let m ← asAttrs p (← ops.force p source)
