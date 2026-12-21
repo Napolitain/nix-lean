@@ -5,6 +5,21 @@
 [Tables](Benchmarks/results/observations.md) · [Summary](Benchmarks/results/final.summary.csv) · [Raw samples](Benchmarks/results/final.csv) ·
 [Environment and counters](Benchmarks/results/final.json)
 
+## Linux feature costs
+
+The [48-case study](docs/FEATURE-BENCHMARKS.md) separates startup,
+two workload sizes, repeated execution, optimizer switches and library
+metadata. It includes 12,348 checked observations on a single logical CPU,
+with separate timing, peak RSS and two groups of user-mode hardware counters.
+
+Removing the compiler dependency reduced the median literal command from
+47.67 to 5.77 ms. On the first scale NixLean finished ahead of Nix in 32 of
+48 cases. On the second scale it did so in 17. The instruction counts
+explain why the lead often disappeared. Adding 10,000 closures cost
+312 million more instructions in NixLean and 18 million in Nix. The
+[scaling table](Benchmarks/results/micro-scaling.csv) includes per-unit
+changes for time, memory, instructions and cache events.
+
 ## Interpreter follow-up
 
 The [dispatch and field report](docs/FIELD-BENCHMARKS.md) compares clean

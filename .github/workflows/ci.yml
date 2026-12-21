@@ -51,6 +51,14 @@ jobs:
           nix develop --command python3 scripts/field_test.py -v
           nix develop --command python3 scripts/linux_report.py --check --check-revisions
           nix develop --command python3 scripts/linux_test.py -v
+          nix develop --command bash -euc '
+            for name in micro-json micro-double micro-switches metadata-json; do
+              python3 scripts/feature_report.py --prefix "Benchmarks/results/$name" --check --check-revisions
+            done
+            python3 scripts/feature_scaling.py --check
+            python3 scripts/feature_report_test.py -v
+            FEATURE_BINARY="$PWD/.lake/build/bin/nixlean" python3 scripts/feature_test.py -v
+          '
       - name: Reproduce both measured Apple silicon binaries from their original commit
         run: bash scripts/reproduce-native.sh
       - name: Check benchmark observations and timing records

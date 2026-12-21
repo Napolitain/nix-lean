@@ -33,7 +33,9 @@ plans and leaves the correctness of their contents open.
 
 The [original PoC report](REPORT.md) covers 1,727 comparisons and 1,980
 timing samples. See the [subsequent measurements](BENCHMARKS.md) and
-[Linux hardware counters](docs/LINUX-PERF.md) for costs by release.
+[Linux hardware counters](docs/LINUX-PERF.md) for costs by release. The
+[feature benchmarks](docs/FEATURE-BENCHMARKS.md) show how these costs
+change when input size increases.
 
 ## Try it
 
