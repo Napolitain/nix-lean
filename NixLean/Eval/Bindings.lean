@@ -1,5 +1,6 @@
 import NixLean.Eval.Resolve
 import NixLean.Eval.Force
+import NixLean.Runtime.Bound
 
 namespace NixLean.Runtime
 
@@ -21,7 +22,7 @@ def lookup (ops : Ops) (p : Pos) (env : Env) (name : String) : EvalM Value := do
 /-- Alias only slots already initialized in the current group, or names
     which the group does not bind. Falling back to an outer variable on an
     uninitialized inner slot would silently break recursive shadowing. -/
-private def aliasOf (outer : Env) (bound : Std.HashSet String) (frame : Attrs)
+private def aliasOf (outer : Env) (bound : Bound) (frame : Attrs)
     (expr : Expr) : Option Addr :=
   match expr.unloc with
   | .var "__curPos" => none
@@ -40,7 +41,7 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
   let mut frame : Attrs := {}
   let mut pending : Array (Addr × String × Expr) := #[]
   let mut sources : Array (Addr × Expr) := #[]
-  let names := if recFlag then Std.HashSet.ofList (bs.flatMap bindingNames) else {}
+  let names := Bound.of (if recFlag then bs.flatMap bindingNames else [])
   -- Only rec sets interpret __overrides. In a let, it is an ordinary name.
   let hasOverrides := sites.isSome && names.contains "__overrides"
   let mut positions := (sites.getD {}).named
@@ -113,7 +114,7 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
     let attrs ← asAttrs p (← ops.force p arg)
     let mut frame : Attrs := {}
     if let some name := aliasName then frame := frame.insert name arg
-    let bound := Std.HashSet.ofList (paramNames param)
+    let bound := Bound.of (paramNames param)
     let mut defaults := #[]
     let mut accepted := 0
     for (name, alt) in fields do

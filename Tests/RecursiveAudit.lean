@@ -4,6 +4,7 @@ import NixLean.Proofs.RecursiveInterleave
 namespace NixLean.Recursive
 open NixLean.Runtime
 
+#print axioms Bound.contains_of
 #print axioms replace_last
 #print axioms single_binder
 #print axioms pair_binder

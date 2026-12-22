@@ -71,14 +71,14 @@ private theorem leftId {α β} (x : α) (f : α → EvalM β) :
 private def probe (e : Expr) (outer : Env) (names : List String) (frame : Attrs) : Option Addr :=
   match e.unloc with
   | .var "__curPos" => none
-  | .var n => if (Std.HashSet.ofList names).contains n then frame.get? n else outer.lookup n
+  | .var n => if (Bound.of names).contains n then frame.get? n else outer.lookup n
   | _ => none
 
 private theorem fresh (c : Code) (outer : Env) (rest : List String) :
     probe c.rhs outer (c.name :: rest) {} = none := by
   unfold probe
   cases h : c.kind <;> simp only [Code.rhs, h, Code.body, Expr.unloc]
-  split <;> simp_all
+  split <;> simp_all [Bound.contains_of]
 
 private theorem assoc {α β γ} (x : EvalM α) (f : α → EvalM β) (g : β → EvalM γ) :
     ((x >>= f) >>= g) = (x >>= fun y => f y >>= g) := by
@@ -112,7 +112,7 @@ private theorem alias_found (c : Code) (outer : Env) (y : String) (q : Pos) (a :
     (name : c.name ≠ "__curPos") :
     probe (.loc q (.var c.name)) outer [c.name, y] (c.first a) = some a := by
   simp only [probe, Expr.unloc]
-  split <;> simp_all [Code.first]
+  split <;> simp_all [Code.first, Bound.contains_of]
 
 theorem pair_binder (ops : Ops) (p q : Pos) (outer : Env) (c : Code) (y : String)
     (name : c.name ≠ "__curPos") :
