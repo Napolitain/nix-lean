@@ -5,6 +5,23 @@ namespace NixLean
 def inIntRange (i : Int) : Bool :=
   -9223372036854775808 ≤ i && i ≤ 9223372036854775807
 
+/-- The 64-bit limits are big integers at run time. Most values fit in 32
+    bits, where both comparisons use machine words. -/
+@[inline] def inIntRangeFast (i : Int) : Bool :=
+  if -2147483648 ≤ i ∧ i ≤ 2147483647 then true else inIntRangeWide i
+where
+  @[noinline] inIntRangeWide (i : Int) : Bool :=
+    -9223372036854775808 ≤ i && i ≤ 9223372036854775807
+
+@[csimp] theorem inIntRange_eq_fast : @inIntRange = @inIntRangeFast := by
+  funext i
+  unfold inIntRange inIntRangeFast inIntRangeFast.inIntRangeWide
+  split
+  · rename_i small
+    simp only [Bool.and_eq_true, decide_eq_true_eq]
+    omega
+  · rfl
+
 namespace Decimal
 
 /-- Multiply a nonnegative rational by a signed power, without introducing

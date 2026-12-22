@@ -8,7 +8,7 @@ def requireField (p : Pos) (attrs : Attrs) (name : String) : EvalM Addr := do
 
 /-- A direct definition labels its lambda and any directly nested curried
     parameters. A function returned by an unrelated call keeps its own site. -/
-def evalNamed (ops : Ops) (env : Env) (e : Expr) (label : Option String) : EvalM Value :=
+@[inline] def evalNamed (ops : Ops) (env : Env) (e : Expr) (label : Option String) : EvalM Value :=
   match label with
   | none => ops.eval env e
   | some name => do

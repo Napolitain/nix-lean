@@ -278,11 +278,11 @@ def failAt (p : Pos) (category message : String) : EvalM α :=
 def typeError (p : Pos) (expected : String) (v : Value) : EvalM α :=
   failAt p "type" s!"expected {expected}, found {v.kind}"
 
-def asBool (p : Pos) : Value → EvalM Bool
+@[inline] def asBool (p : Pos) : Value → EvalM Bool
   | .bool b => pure b
   | v => typeError p "bool" v
 
-def asInt (p : Pos) : Value → EvalM Int
+@[inline] def asInt (p : Pos) : Value → EvalM Int
   | .int n => pure n
   | v => typeError p "int" v
 
@@ -291,22 +291,22 @@ def asFloat (p : Pos) : Value → EvalM Float
   | .float n => pure n
   | v => typeError p "number" v
 
-def asAttrs (p : Pos) : Value → EvalM Attrs
+@[inline] def asAttrs (p : Pos) : Value → EvalM Attrs
   | .attrs m _ _ => pure m
   | v => typeError p "set" v
 
-def fieldsWithSites (p : Pos) : Value → EvalM (Attrs × Positions)
+@[inline] def fieldsWithSites (p : Pos) : Value → EvalM (Attrs × Positions)
   | .attrs m sites _ => pure (m, sites)
   | v => typeError p "set" v
 
 def updateSites (left : Positions) (right : Attrs) (sites : Positions) (sparse : Bool) : Positions :=
   FieldUpdates.update sparse left right sites
 
-def asList (p : Pos) : Value → EvalM (Array Addr)
+@[inline] def asList (p : Pos) : Value → EvalM (Array Addr)
   | .list xs => pure xs
   | v => typeError p "list" v
 
-def asStr (p : Pos) : Value → EvalM NixString
+@[inline] def asStr (p : Pos) : Value → EvalM NixString
   | .str s => pure s
   | v => typeError p "string" v
 
@@ -315,7 +315,7 @@ def asName (p : Pos) (v : Value) : EvalM String := do
   unless s.context.isEmpty do failAt p "type" "a name cannot contain a string context"
   return s.text
 
-def checkedInt (p : Pos) (i : Int) : EvalM Value := do
+@[inline] def checkedInt (p : Pos) (i : Int) : EvalM Value := do
   unless inIntRange i do failAt p "overflow" "integer overflow"
   return .int i
 
@@ -325,10 +325,36 @@ def alloc (c : Cell) (p : Pos := {}) : EvalM Addr := do
   modify fun s => { s with heap := s.heap.push c }
   return n
 
+/-! The definitions above and below state what each step does. The compiler
+    uses the `Fast` versions instead, by the equations marked `csimp`. A step
+    returns a result record that its caller takes apart at once. The fast
+    versions are inlined, so no record is allocated. State updates stay in
+    separate functions: inlining those would share the reads of a machine
+    with its update and touch the reference count of every field. -/
+
+/-- One more than the next free address, or zero when the heap is full. -/
+@[noinline] def Machine.nextSlot (s : @& Machine) : Nat :=
+  if s.heap.size ≥ s.config.maxCells then 0 else s.heap.size + 1
+
+@[noinline] def Machine.push (s : Machine) (c : Cell) : Machine :=
+  { s with heap := s.heap.push c }
+
+@[inline] def allocFast (c : Cell) (p : Pos) : EvalM Addr := fun s w =>
+  match s.nextSlot with
+  | 0 => failAt p "resource" "heap cell limit exceeded" s w
+  | n + 1 => .ok n (s.push c) w
+
+@[csimp] theorem alloc_eq_fast : @alloc = @allocFast := by
+  funext c p s w
+  unfold alloc allocFast Machine.nextSlot Machine.push
+  by_cases full : s.heap.size ≥ s.config.maxCells <;>
+    simp [full, bind, EvalState.bind, pure, EvalState.pure, get, getThe, MonadStateOf.get,
+      modify, modifyGet, MonadStateOf.modifyGet, failAt, throw, throwThe, MonadExceptOf.throw]
+
 def putCell (a : Addr) (c : Cell) : EvalM Unit :=
   modify fun s => { s with heap := Heap.write s.heap a c }
 
-def ready (v : Value) : EvalM Addr := alloc (.evaluated (.ok v))
+@[inline] def ready (v : Value) : EvalM Addr := alloc (.evaluated (.ok v))
 
 def getCell (p : Pos) (a : Addr) : EvalM Cell := do
   let some cell ← pure (← get).heap[a]?
@@ -339,6 +365,17 @@ def resolveSlot (a : Addr) : EvalM Addr := do
   let redirects := (← get).redirects
   if redirects.isEmpty then return a
   return redirects.getD a a
+
+@[noinline] def Machine.target (s : @& Machine) (a : Addr) : Addr :=
+  if s.redirects.isEmpty then a else s.redirects.getD a a
+
+@[inline] def resolveSlotFast (a : Addr) : EvalM Addr := fun s w => .ok (s.target a) s w
+
+@[csimp] theorem resolveSlot_eq_fast : @resolveSlot = @resolveSlotFast := by
+  funext a s w
+  unfold resolveSlot resolveSlotFast Machine.target
+  by_cases none : s.redirects.isEmpty <;>
+    simp [none, bind, EvalState.bind, pure, EvalState.pure, get, getThe, MonadStateOf.get]
 
 /-- Lexical POSIX normalization. Resolving symlinks is a separate file operation. -/
 def normalize (dir path : String) : String := Id.run do
@@ -378,7 +415,39 @@ def delay (env : Env) (e : Expr) : EvalM Addr := do
 def bump (f : Stats → Stats) : EvalM Unit :=
   modify fun s => { s with stats := f s.stats }
 
+@[noinline, specialize] def Machine.count (f : Stats → Stats) (s : Machine) : Machine :=
+  { s with stats := f s.stats }
+
+@[inline] def bumpFast (f : Stats → Stats) : EvalM Unit := fun s w => .ok () (s.count f) w
+
+@[csimp] theorem bump_eq_fast : @bump = @bumpFast := rfl
+
 def appMany (ops : Ops) (p : Pos) (fn : Value) (args : List Addr) : EvalM Value :=
   args.foldlM (fun v a => ops.apply p v a) fn
+
+/-- Most callers write out one or two arguments. Inlining then removes the list. -/
+@[inline] def appManyFast (ops : Ops) (p : Pos) (fn : Value) (args : List Addr) : EvalM Value :=
+  match args with
+  | [a] => ops.apply p fn a
+  | [a, b] => do ops.apply p (← ops.apply p fn a) b
+  | args => appManySlow ops p fn args
+where
+  @[noinline] appManySlow (ops : Ops) (p : Pos) (fn : Value) (args : List Addr) : EvalM Value :=
+    appMany ops p fn args
+
+@[csimp] theorem appMany_eq_fast : @appMany = @appManyFast := by
+  funext ops p fn args s w
+  unfold appManyFast
+  split
+  · simp only [appMany, List.foldlM, bind, EvalState.bind, pure, EvalState.pure]
+    cases ops.apply p fn _ s w <;> rfl
+  · simp only [appMany, List.foldlM, bind, EvalState.bind, pure, EvalState.pure]
+    cases ops.apply p fn _ s w with
+    | ok v t w' =>
+      dsimp only
+      cases ops.apply p v _ t w' <;> rfl
+    | error => rfl
+    | ioError => rfl
+  · rfl
 
 end NixLean.Runtime

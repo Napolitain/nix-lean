@@ -46,8 +46,9 @@ record of work, independent of the proposed calendar.
 
 ## Performance candidates
 
-None of these has been implemented or measured. Each needs a benchmark that
-shows the cost first, a comparison mode and a preservation proof.
+Unless an entry says otherwise, none of these has been implemented or
+measured. Each needs a benchmark that shows the cost first, a comparison mode
+and a preservation proof.
 
 * **Integer names.** Attribute sets, frames and positions are balanced trees
   keyed by strings, so each lookup compares bytes at every level. The parser
@@ -62,11 +63,10 @@ shows the cost first, a comparison mode and a preservation proof.
   names supplied by `with`.
 * **Fewer reference count writes.** Borrowed parameters and reuse of unique
   cells can remove updates on hot evaluator paths. Inspect the generated C
-  and count retired instructions before and after.
-* **Shared parse results.** Parsing is a pure function of the source, its
-  path and the home directory, apart from symbol order. A cache keyed by the
-  content hash could serve later processes, and files could be parsed ahead
-  on other cores. Both need the validity rules of the read-only cache model.
+  and count retired instructions before and after. The most common monadic
+  steps now have inlined versions, installed by `csimp` equations that prove
+  them equal to the definitions. Forcing, lookup and application still
+  allocate a result record for each step.
 
 ## Long-term acceptance gates
 

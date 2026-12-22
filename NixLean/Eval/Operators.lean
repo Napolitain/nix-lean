@@ -81,6 +81,26 @@ def arithmetic (p : Pos) (op : BinOp) (x y : Value) : EvalM Value := do
     | .div => checkedInt p (a.tdiv b)
     | _ => failAt p "internal" "expected arithmetic opcode"
 
+/-- Integer operands need no type names and no result record. -/
+@[inline] def arithmeticFast (p : Pos) (op : BinOp) (x y : Value) : EvalM Value :=
+  match x, y with
+  | .int a, .int b => match op with
+    | .add => checkedInt p (a + b)
+    | .sub => checkedInt p (a - b)
+    | .mul => checkedInt p (a * b)
+    | _ => arithmeticSlow p op (.int a) (.int b)
+  | x, y => arithmeticSlow p op x y
+where
+  @[noinline] arithmeticSlow (p : Pos) (op : BinOp) (x y : Value) : EvalM Value :=
+    arithmetic p op x y
+
+@[csimp] theorem arithmetic_eq_fast : @arithmetic = @arithmeticFast := by
+  funext p op x y
+  unfold arithmeticFast
+  split
+  · split <;> rfl
+  · rfl
+
 private def add (ops : Ops) (p : Pos) (env : Env) (x : Value) (rhs : Expr) : EvalM Value := do
   match x with
   | .int _ | .float _ => arithmetic p .add x (← ops.eval env rhs)
