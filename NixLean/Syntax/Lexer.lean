@@ -1,3 +1,4 @@
+import NixLean.Syntax.Advance
 import NixLean.Syntax.Integer
 import NixLean.Syntax.Punctuation
 import NixLean.Runtime.Numbers
@@ -191,7 +192,9 @@ variable (punctuation : String → Nat → Scan.Punctuation)
   | .pipe => unsupported p "experimental pipe operators"
   | .token width k => return { stop := i+width, token := some k }
 
-@[specialize] def lexWith (look : Scan.Lookahead) (input : String) (source : String := "<expr>") : Except Diagnostic (Array Token) := do
+@[specialize] def lexWith (look : Scan.Lookahead) (input : String)
+    (source : String := "<expr>") (move : Scan.Advance := Scan.rangeAdvance atByte) :
+    Except Diagnostic (Array Token) := do
   let mut i := 0
   let mut line := 1
   let mut lineStart := 0
@@ -226,18 +229,17 @@ variable (punctuation : String → Nat → Scan.Punctuation)
       | .stay => modes
       | .pop => modes.tail
       | .push m => m :: modes
-    for _ in [i:step.stop] do
-      if i >= step.stop then break
-      let c := atByte input i
-      if c == '\x00' then
-        let here : Pos := ⟨source, line, i - lineStart + 1⟩
-        if mode == .quoted || mode == .indented then
-          return ← .error ⟨"serialization", "Nix strings cannot contain NUL bytes", here⟩
-        return ← syntaxError here "NUL in source"
-      i := i + c.utf8Size
-      if c == '\n' then
-        line := line+1
-        lineStart := i
+    match move input i step.stop line lineStart with
+    | .plain => i := step.stop
+    | .moved next current anchor =>
+      i := next
+      line := current
+      lineStart := anchor
+    | .nul offset current anchor =>
+      let here : Pos := ⟨source, current, offset - anchor + 1⟩
+      if mode == .quoted || mode == .indented then
+        return ← .error ⟨"serialization", "Nix strings cannot contain NUL bytes", here⟩
+      return ← syntaxError here "NUL in source"
   return ← syntaxError ⟨source, line, i - lineStart + 1⟩ "invalid token boundary"
 
 /-- The shared token grammar with the original independent range scans. -/
@@ -248,6 +250,7 @@ def lexReference (input : String) (source : String := "<expr>") : Except Diagnos
 /-- Production scan. See `lex_eq_reference` for every input and source name. -/
 def lex (input : String) (source : String := "<expr>") : Except Diagnostic (Array Token) :=
   lexWith Scan.read Scan.skip (Scan.dispatch Scan.read) Scan.fused input source
+    (Scan.advance Scan.read)
 
 end Lexer
 end NixLean

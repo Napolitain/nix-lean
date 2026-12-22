@@ -3,7 +3,7 @@ import NixLean.Syntax.Lexer
 open NixLean
 
 private inductive Mode where
-  | check | reference | scans | strings | optimized
+  | check | reference | scans | strings | range | optimized
 
 private structure Counts where
   files : Nat := 0
@@ -17,6 +17,7 @@ private structure Counts where
   distinct : Nat := 0
   fragments : Nat := 0
   fragmentBytes : Nat := 0
+  sameLine : Nat := 0
 
 /-- Preserve even the representation of zero and the exact binary64 rounding. -/
 private def sameKind (a b : TokenKind) : Bool :=
@@ -51,7 +52,10 @@ private def scans (s name : String) : Result :=
 private def census (counts : Counts) (tokens : Array Token) : Counts := Id.run do
   let mut r := counts
   let mut seen : Std.HashSet String := {}
+  let mut previous : Option Nat := none
   for token in tokens do
+    if previous == some token.pos.line then r := {r with sameLine := r.sameLine + 1}
+    previous := some token.pos.line
     match token.kind with
     | .symbol op =>
       let c := String.Pos.Raw.get op 0
@@ -73,11 +77,17 @@ private def strings (s name : String) : Result :=
   Lexer.lexWith Lexer.Scan.read Lexer.Scan.skip
     (Lexer.Scan.original Lexer.Scan.read Lexer.Scan.single) Lexer.Scan.fused s name
 
+/-- Use all optimized token scans with the reference position pass. -/
+private def rangePositions (s name : String) : Result :=
+  Lexer.lexWith Lexer.Scan.read Lexer.Scan.skip
+    (Lexer.Scan.dispatch Lexer.Scan.read) Lexer.Scan.fused s name
+
 private def process (counts : Counts) (mode : Mode) (s name : String) : IO Counts := do
   let (result, counts) ← match mode with
     | .reference => pure (Lexer.lexReference s name, counts)
     | .scans => pure (scans s name, counts)
     | .strings => pure (strings s name, counts)
+    | .range => pure (rangePositions s name, counts)
     | .optimized => pure (Lexer.lex s name, counts)
     | .check => do
       let result := Lexer.lex s name
@@ -85,6 +95,7 @@ private def process (counts : Counts) (mode : Mode) (s name : String) : IO Count
       compareTokens name ref result
       compareTokens name ref (scans s name)
       compareTokens name ref (strings s name)
+      compareTokens name ref (rangePositions s name)
       let counts := match ref with
         | .ok xs => census counts xs
         | .error _ => counts
@@ -94,9 +105,28 @@ private def process (counts : Counts) (mode : Mode) (s name : String) : IO Count
   | .ok xs => {counts with tokens := counts.tokens + xs.size}
   | .error _ => {counts with diagnostics := counts.diagnostics + 1}
 
+/-- Test the cursor independently of grammar decisions. Start on a
+    character boundary and try every stop byte, including shortened,
+    overshooting, reversed and out-of-input spans. -/
+private def positionEdges : IO Unit := do
+  for s in ["", "\r\n", "\x00\n", "π雪🍏", "α\r\nβ\x00ω", "a\n\n\nbc", "one line"] do
+    let mut starts := #[0]
+    let mut i := 0
+    for ch in s do
+      i := i + ch.utf8Size
+      starts := starts.push i
+    for offset in starts.push (i+1) do
+      for stop in [:i+3] do
+        for anchor in [0,offset,offset+1] do
+          let ref := Lexer.Scan.rangeAdvance Lexer.Scan.atByte s offset stop 7 anchor
+          let got := Lexer.Scan.advance Lexer.Scan.read s offset stop 7 anchor
+          unless ref == got do
+            throw <| IO.userError s!"position {repr s} {offset}..{stop}: {repr ref} vs {repr got}"
+
 /-- Check overlapping lexical classes, rewinds after delimiters, string
     modes, escapes, mixed-width source columns, NUL and malformed input. -/
 private def smoke : IO Counts := do
+  positionEdges
   let mut result := {}
   let mut n := 0
   for s in ["", "1.25e-9", ".3", "0.", "1+2*3", "/* unterminated", "let x=2; in x",
@@ -115,6 +145,12 @@ private def smoke : IO Counts := do
     for next in ["", "=", "&", "|", "/", "+", "<", ">", "x", "λ", "雪", "🍒", "\x00", "\r\n"] do
       result ← process result .check ("# γ\n" ++ String.singleton first ++ next) s!"test-{n}"
       n := n+1
+  for text in ["a", "Ω", "雪", "🍏", "α\nβ", "α\r\nβ"] do
+    for extra in ["", "\x00", "\n", "\r\n", "\n\x00"] do
+      for input in ["/*" ++ text ++ extra ++ "*/ 42", "\"" ++ text ++ extra ++ "\"",
+          "# " ++ text ++ extra ++ "\n1", "''" ++ text ++ extra ++ "''"] do
+        result ← process result .check input s!"test-{n}"
+        n := n+1
   unless result.diagnostics > 0 && result.tokens > 0 do
     throw (IO.userError "the lexer fixtures must cover both outcomes")
   return result
@@ -148,11 +184,14 @@ def main (args : List String) : IO UInt32 := do
     | ["--reference", root] => tree root .reference
     | ["--scans-only", root] => tree root .scans
     | ["--static-strings", root] => tree root .strings
+    | ["--range-positions", root] => tree root .range
     | ["--optimized", root] => tree root .optimized
-    | _ => throw (IO.userError "usage: lexer-check [[--reference|--scans-only|--static-strings|--optimized] DIRECTORY]")
+    | _ => throw (IO.userError ("usage: lexer-check [[--reference|--scans-only|" ++
+      "--static-strings|--range-positions|--optimized] DIRECTORY]"))
   IO.println s!"files={counts.files} bytes={counts.bytes} tokens={counts.tokens} diagnostics={counts.diagnostics}"
   if args.length ≤ 1 then
     IO.println s!"singlePunctuation={counts.punctuation} pairCandidates={counts.candidates} matchedPairs={counts.pairs}"
     IO.println s!"identifiers={counts.identifiers} distinctPerFile={counts.distinct}"
     IO.println s!"fragments={counts.fragments} fragmentBytes={counts.fragmentBytes}"
+    IO.println s!"sameLineTransitions={counts.sameLine}"
   return 0

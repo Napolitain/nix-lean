@@ -239,6 +239,32 @@ private theorem normal_decimal {s : String} {a b ident : Nat} (p : Pos) (hs : De
     Bool.false_eq_true, ↓reduceIte]
   exact number_decimal p hs
 
+private theorem position_decimal {s : String} {a b : Nat} (hs : Decimal s a b) :
+    Scan.rangeAdvance Scan.atByte s a b 1 0 = .plain := by
+  unfold Scan.rangeAdvance
+  dsimp only
+  rw [scan_range (fun i => ((none : Option Scan.Span), i, 1, 0))
+    (Nat.le_of_lt hs.nonempty) (Nat.le_refl _)]
+  · simp [Scan.finish]
+  · intro i lo hi
+    simp only [Nat.not_le.mpr hi, ne_digit (hs.digit i lo hi) '\x00' rfl,
+      ne_digit (hs.digit i lo hi) '\n' rfl, byte_width (hs.digit i lo hi), Bool.false_eq_true, ↓reduceIte]
+  · intro he
+    exact absurd he (Nat.lt_irrefl _)
+
+private theorem position_star {s : String} {r : Nat} (star : Scan.atByte s r = '*') :
+    Scan.rangeAdvance Scan.atByte s r (r+1) 1 0 = .plain := by
+  unfold Scan.rangeAdvance
+  dsimp only
+  rw [scan_range (fun i => ((none : Option Scan.Span), i, 1, 0)) (Nat.le_succ r) (Nat.le_refl _)]
+  · simp [Scan.finish]
+  · intro i lo hi
+    rw [show i = r by omega]
+    simp only [Nat.not_le.mpr (Nat.lt_succ_self r), star, ↓reduceIte]
+    rfl
+  · intro he
+    exact absurd he (Nat.lt_irrefl _)
+
 /-! ## One complete source numeral, including out-of-range rejection -/
 
 private theorem first_two {m : Type → Type} [Monad m] [LawfulMonad m] {β : Type}
@@ -271,13 +297,8 @@ private theorem lex_decimal (s source : String) (hs : Decimal s 0 s.utf8ByteSize
       show decide (0 ≥ 0) = true by rfl, Bool.true_and, ↓reduceIte,
       skip_decimal hs _ is_path_char rfl rfl, normal_decimal _ hs, hk, step,
       show Except.ok k = (pure k : Except Diagnostic TokenKind) by rfl, pure_bind]
-    rw [scan_range (fun i => ((none : Option (Array Token)), i, 1, 0)) (Nat.le_of_lt h0) (Nat.le_refl _)]
-    · rfl
-    · intro i lo hi
-      simp only [Nat.not_le.mpr hi, ne_digit (hs.digit i lo hi) '\x00' rfl,
-        ne_digit (hs.digit i lo hi) '\n' rfl, byte_width (hs.digit i lo hi), Bool.false_eq_true, ↓reduceIte]
-    · intro he
-      exact absurd he (Nat.lt_irrefl _)
+    rw [position_decimal hs]
+    rfl
   · simp only [state, Nat.sub_zero, beq_self_eq_true]
     rfl
 
@@ -410,13 +431,8 @@ private theorem lex_product (a b : Nat) (source : String) (ha : a < 2 ^ 63) (hb 
       show decide (0 ≥ 0) = true by rfl, Bool.true_and, ↓reduceIte,
       skip_decimal lhs _ is_path_char rfl rfl, normal_decimal _ lhs, left, step,
       show Except.ok (.integer a) = (pure (.integer a) : Except Diagnostic TokenKind) by rfl, pure_bind]
-    rw [scan_range (fun i => ((none : Option (Array Token)), i, 1, 0)) (Nat.le_of_lt h0) (Nat.le_refl _)]
-    · rfl
-    · intro i lo hi
-      simp only [Nat.not_le.mpr hi, ne_digit (lhs.digit i lo hi) '\x00' rfl,
-        ne_digit (lhs.digit i lo hi) '\n' rfl, byte_width (lhs.digit i lo hi), Bool.false_eq_true, ↓reduceIte]
-    · intro he
-      exact absurd he (Nat.lt_irrefl _)
+    rw [position_decimal lhs]
+    rfl
   · simp only [state, List.headD, Nat.sub_zero, beq_eq_false_iff_ne.mpr (by omega : r ≠ s.utf8ByteSize),
       Bool.false_and, Bool.false_eq_true, same, ↓reduceIte, star,
       show ('*' == '/') = false by rfl, show Scan.pathChar '*' = false by rfl,
@@ -424,14 +440,8 @@ private theorem lex_product (a b : Nat) (source : String) (ha : a < 2 ^ 63) (hb 
       show Except.ok (step (r+1) (.symbol "*")) =
         (pure (step (r+1) (.symbol "*")) : Except Diagnostic (lexer! Step)) by rfl, pure_bind]
     simp only [step]
-    rw [scan_range (fun i => ((none : Option (Array Token)), i, 1, 0)) (Nat.le_succ r) (Nat.le_refl _)]
-    · rfl
-    · intro i lo hi
-      rw [show i = r by omega]
-      simp only [Nat.not_le.mpr (Nat.lt_succ_self r), star, ↓reduceIte]
-      rfl
-    · intro he
-      exact absurd he (Nat.lt_irrefl _)
+    rw [position_star star]
+    rfl
   · have hc := rhs.digit (r+1) (Nat.le_refl _) h1
     simp only [state, List.headD, ne_digit hc '/' rfl, is_path_char _ hc, is_not_alpha _ hc,
       Nat.sub_zero, beq_eq_false_iff_ne.mpr (Nat.ne_of_lt h1), Bool.false_and,
@@ -439,13 +449,8 @@ private theorem lex_product (a b : Nat) (source : String) (ha : a < 2 ^ 63) (hb 
       show decide (r+1 ≥ r) = true by simp, Bool.true_and, ↓reduceIte,
       skip_decimal rhs _ is_path_char rfl rfl, normal_decimal _ rhs, right, step,
       show Except.ok (.integer b) = (pure (.integer b) : Except Diagnostic TokenKind) by rfl, pure_bind]
-    rw [scan_range (fun i => ((none : Option (Array Token)), i, 1, 0)) (Nat.le_of_lt h1) (Nat.le_refl _)]
-    · rfl
-    · intro i lo hi
-      simp only [Nat.not_le.mpr hi, ne_digit (rhs.digit i lo hi) '\x00' rfl,
-        ne_digit (rhs.digit i lo hi) '\n' rfl, byte_width (rhs.digit i lo hi), Bool.false_eq_true, ↓reduceIte]
-    · intro he
-      exact absurd he (Nat.lt_irrefl _)
+    rw [position_decimal rhs]
+    rfl
   · simp only [state, Nat.sub_zero, beq_self_eq_true]
     rfl
 

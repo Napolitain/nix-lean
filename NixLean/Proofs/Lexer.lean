@@ -1,4 +1,5 @@
 import NixLean.Syntax.Lexer
+import NixLean.Proofs.Advance
 import NixLean.Proofs.Punctuation
 
 namespace NixLean.Lexer.Scan
@@ -190,6 +191,7 @@ namespace NixLean.Lexer
 /-- Substitution in the shared lexer preserves successes (including every
     token and position) and failures (including the full diagnostic). -/
 theorem lex_eq_reference (input source : String) : lex input source = lexReference input source := by
-  rw [lex, lexReference, Scan.fused_eq, Scan.skip_eq, Scan.read_eq, Scan.dispatch_eq, Scan.single_eq]
+  rw [lex, lexReference, Scan.fused_eq, Scan.skip_eq, Scan.read_eq, Scan.dispatch_eq,
+    Scan.single_eq, Scan.advance_eq]
 
 end NixLean.Lexer

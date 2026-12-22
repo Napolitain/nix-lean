@@ -127,6 +127,16 @@ It returns a static token kind for 18 single characters and nine paired
 operators, avoiding substring extraction even for unsuccessful pair
 lookahead. Each token still gets its own source position.
 
+After recognizing a token or skipped span the lexer still walks the
+matched bytes to detect NUL and update line numbers. The [position
+cursor](../NixLean/Syntax/Advance.lean) advances by one byte for ASCII
+and uses the character's UTF-8 width otherwise. It passes offsets as
+tail-call arguments, replacing a range counter and nested state tuples.
+The common result `.plain` means the cursor ended at the requested byte
+without changing line or line start. An offset past the requested end,
+a line change or a NUL carries the actual cursor state. Only LF starts a
+new line, and columns still count bytes.
+
 The [equivalence proof](../NixLean/Proofs/Lexer.lean) covers arbitrary
 Lean strings and source names. `Scan.read_eq` includes offsets within
 multibyte characters and beyond EOF. `Scan.skip_eq` holds for every
@@ -138,13 +148,21 @@ membership test. [`Scan.dispatch_eq`](../NixLean/Proofs/Punctuation.lean)
 proves that direct dispatch agrees with slicing the original input and
 testing operator spellings at every byte offset. This includes a final
 operator at EOF, a multibyte follower and unsupported pipes.
+[`Scan.advance_eq`](../NixLean/Proofs/Advance.lean) proves that the
+direct cursor agrees with the range traversal for every character
+reader, input string, start, stop and line state. This includes reversed
+ranges, UTF-8 overshoot and early termination on NUL. The proof uses
+`Scan.stepWidth_eq` for the ASCII branch and positivity of character
+width to bound the number of steps by the byte count.
 Substitution yields `Lexer.lex_eq_reference` for the whole result,
 including token payloads and locations or the entire diagnostic.
 Both implementations can still share a grammar error relative to Nix.
 
-The standalone checker compares four variants on synthetic inputs by
+The standalone checker compares five variants on synthetic inputs by
 default. These are the reference, optimized scans alone, scans with
-static single-character strings and the complete optimization. Give it a
+static single-character strings, full punctuation dispatch with the
+range position pass and the complete optimization. It also compares
+1,152 position cases independently of token recognition. Give it a
 directory to compare every regular `.nix` file beneath it in sorted
 order. It skips symbolic links, fails on an
 unreadable file or empty tree, checks binary64 token bits and compares
@@ -152,7 +170,7 @@ the category, message and position of failures. Matching lexer failures
 count as diagnostics. The checker counts token classes on successful
 lexes during comparison.
 
-At nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, all four native
+At nixpkgs `1e69be93f90631933f1b6cb823bc985c152d2575`, all five native
 variants agreed on 45,956 files, 119,781,240 bytes and 14,690,157 tokens
 including EOF markers. They emitted zero diagnostics.
 
@@ -165,8 +183,11 @@ including EOF markers. They emitted zero diagnostics.
 | Distinct identifier spellings summed across files | 1,818,212 |
 | Text fragments | 1,103,171 |
 | UTF-8 bytes in fragment payloads | 39,701,748 |
+| Adjacent token starts on the same line | 10,759,382 |
 
-These counts overlap. They describe the opportunities for reuse and
+These counts overlap. Adjacent starts on one line give a lower bound
+on tokens that cross no LF. They exclude skipped whitespace and comments
+as separate spans. The counts describe opportunities for reuse and
 do not measure parser symbol lookups, allocations or speed. Identifier
 and text payloads remain strings, so retaining an AST requires no new
 references to the whole input. In the parser, small cursor operations
@@ -175,8 +196,9 @@ temporary state and result pairs to the compiler. This leaves the Lean
 definitions and the shapes of the tokens and AST unchanged.
 
 Use `--reference DIRECTORY`, `--scans-only DIRECTORY`,
-`--static-strings DIRECTORY` or `--optimized DIRECTORY` for one
-implementation at a time. These runs
+`--static-strings DIRECTORY`, `--range-positions DIRECTORY` or
+`--optimized DIRECTORY` for one implementation at a time. The last two
+isolate the choice of position traversal. These runs
 include directory traversal, file reads and lexing. Their counts do not
 replace the full equality check. The reference shares the refactored
 grammar, which computes identifier endpoints alongside path and URI
