@@ -15,7 +15,7 @@ theorem runWith_prior (ops : Ops) (config : Config) (dir : String) (e : Expr)
     runWith ops config dir e observe = (do
       let action : EvalState.Prior Diagnostic Machine String := do
         let frame ← installGlobals.prior
-        let value ← (ops.eval {frames := .table frame .empty, dir} e).prior
+        let value ← (ops.eval {frames := .table frame .empty .full, dir} e).prior
         (observe ops e.pos value).prior
       let (result, s) ← action.run.run {config}
       return (result, s.stats, s.heap.size)) := by
@@ -212,7 +212,7 @@ theorem eval_if (ops : Ops) (env : Env) (p : Pos) (cond yes no : Expr)
   rfl
 
 theorem globals_frame (s : Machine) (dir : String) :
-    Globals {frames := .table s.globals .empty, dir} s := by
+    Globals {frames := .table s.globals .empty .full, dir} s := by
   intro name
   simp only [Env.lookup, Frames.lookup]
   cases s.globals.get? name <;> rfl

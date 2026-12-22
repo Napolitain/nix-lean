@@ -7,12 +7,12 @@ namespace NixLean.Runtime
 /-- Only the proof model reconstructs a table for each direct parameter. -/
 def Frames.tables : Frames → List Attrs
   | .empty => []
-  | .table frame tail => frame :: tail.tables
+  | .table frame tail _ => frame :: tail.tables
   | .param x a tail => ({} : Attrs).insert x a :: tail.tables
 
 def Frames.ofTables : List Attrs → Frames
   | [] => .empty
-  | frame :: tail => .table frame (ofTables tail)
+  | frame :: tail => .table frame (ofTables tail) .full
 
 theorem Frames.tables_ofTables (xs : List Attrs) : (ofTables xs).tables = xs := by
   induction xs <;> simp [ofTables, tables, *]
@@ -23,7 +23,7 @@ theorem Frames.lookup_tables (fs : Frames) (key : String) :
     fs.lookup key = fs.tables.findSome? (·.get? key) := by
   induction fs with
   | empty => rfl
-  | table m outer ih =>
+  | table m outer mask ih =>
     simp only [Frames.lookup, tables, List.findSome?_cons, ih]
     cases m.get? key <;> rfl
   | param x a outer ih =>

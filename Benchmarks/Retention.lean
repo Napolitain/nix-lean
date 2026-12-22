@@ -39,7 +39,7 @@ private def Walk.fields (s : Walk) (m : Attrs) : Walk :=
 private def frames : Frames → Walk → Walk
   | .empty, s => s
   | .param _ a parent, s => frames parent (s.discover a)
-  | .table m parent, s => frames parent (s.fields m)
+  | .table m parent _, s => frames parent (s.fields m)
 
 /-- Keep every captured binding, including shadowed and unused names.
     Dynamic scopes and static frames both hold addresses. -/
@@ -151,7 +151,7 @@ private structure Census where
 
 private def frameCounts : Frames → Nat → Nat → Nat × Nat
   | .empty, n, fields => (n, fields)
-  | .table m outer, n, fields => frameCounts outer (n+1) (fields+m.size)
+  | .table m outer _, n, fields => frameCounts outer (n+1) (fields+m.size)
   | .param _ _ outer, n, fields => frameCounts outer (n+1) (fields+1)
 
 private def Census.capture (c : Census) (env : Env) (e : Expr) : Census :=

@@ -20,7 +20,8 @@ private def program (base : Symbols) (text : String) : Machine :=
 
 private def after (prim : Primitives) (expr : Expr) : EvalM Value := do
   let dir := ((System.FilePath.mk "/m").parent.getD "/").toString
-  let env : Env := {frames := .table {} (.table {} .empty), dir}
+  let globals : Env := {frames := .table {} .empty .full, dir}
+  let env := globals.extend {}
   ofExcept (validateScoped expr [])
   (operations prim 1).eval env expr
 

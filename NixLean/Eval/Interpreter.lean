@@ -158,7 +158,7 @@ def runWith (ops : Ops) (config : Config) (dir : String) (e : Expr)
     IO (Except Diagnostic String × Stats × Nat) := do
   let action : EvalM String := do
     let frame ← installGlobals
-    let value ← ops.eval { frames := .table frame .empty, dir } e
+    let value ← ops.eval { frames := .table frame .empty .full, dir } e
     observe ops e.pos value
   let (result, s) ← action.run.run { config }
   return (result, s.stats, s.heap.size)

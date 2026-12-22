@@ -304,7 +304,7 @@ theorem interpreter_vm {e : Expr} {k : Kind} {budget : Nat} (h : Fragment e k bu
     (opts : Core.Optimizations) (prim : Primitives) (dir : String) (s : Machine) (depth : Nat)
     (hd : budget ≤ depth) (hs : s.stats.expressions + budget ≤ s.config.maxSteps) :
     ∃ t, Pipeline.lower e = .ok t ∧ ∃ spent, 0 < spent ∧ spent ≤ budget ∧
-      ((operations prim depth).eval {frames := .table s.globals .empty, dir} e).run.run s =
+      ((operations prim depth).eval {frames := .table s.globals .empty .full, dir} e).run.run s =
         pure (observe (VM.execute (Pipeline.compileWith t opts)), advance s spent) := by
   obtain ⟨t, lower, _, run, _, compiler⟩ := fragment_correct h
   refine ⟨t, lower, ?_⟩

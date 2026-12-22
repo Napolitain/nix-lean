@@ -133,7 +133,7 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
       modify fun s => { s with symbols }
       pure expr
   let dir := ((System.FilePath.mk file).parent.getD "/").toString
-  let env : Env := { frames := .table (← get).globals .empty, dir }
+  let env : Env := { frames := .table (← get).globals .empty .full, dir }
   bump fun s => { s with imports := s.imports + 1 }
   let names := if (← get).config.host.isSome then hostNames else []
   if let some frame := extra then

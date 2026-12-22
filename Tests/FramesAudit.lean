@@ -4,6 +4,8 @@ namespace NixLean.Runtime
 
 #print axioms Frames.tables_ofTables
 #print axioms Frames.lookup_tables
+#print axioms NameMask.excludes_sound
+#print axioms Frames.lookup_eq_fast
 #print axioms extendParam_tables
 #print axioms bindArg_simple
 #print axioms lookup_frames
@@ -25,7 +27,7 @@ theorem table_shape (files : Files) (ops : Ops) (env : Env) (x : String) (slot :
   rfl
 
 private def mixed : Env :=
-  { frames := .param "z" 0 (.table (.ofList [("x", 1), ("a", 2)]) (.param "x" 2 .empty))
+  { frames := .param "z" 0 (.table (.ofList [("x", 1), ("a", 2)]) (.param "x" 2 .empty) .full)
     scopes := [1] }
 
 theorem shared_alias (s : Machine) (p : Pos) :

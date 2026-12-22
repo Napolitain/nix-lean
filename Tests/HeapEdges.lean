@@ -19,7 +19,7 @@ private def checkMask (s : Machine) (v : Value) (wanted : List Addr) : IO HeapEd
     identities and coordinates, even when those numbers are valid indices. -/
 private def constructors : IO Unit := do
   let env : Env := {
-    frames := .param "shadow" 1 (.table (.ofList [("shadow", 2), ("inner", 3)]) .empty)
+    frames := .param "shadow" 1 (.table (.ofList [("shadow", 2), ("inner", 3)]) .empty .full)
     scopes := [4, 2] }
   let source : Pos := {line := 5, column := 6}
   let cases : List (Cell × List Addr) := [

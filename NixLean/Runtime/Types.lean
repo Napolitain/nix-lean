@@ -1,5 +1,6 @@
 import NixLean.Runtime.EvalState
 import NixLean.Runtime.FieldUpdates
+import NixLean.Runtime.NameMask
 import NixLean.Syntax.ImportSymbols
 import NixLean.Runtime.Heap
 import NixLean.Runtime.StringContext
@@ -19,20 +20,46 @@ def updateAttrsFast (left right : Attrs) : Attrs := Trees.union left right
 @[csimp] theorem updateAttrs_eq_fast : @updateAttrs = @updateAttrsFast := rfl
 
 /-- A simple formal stores its slot directly in the lexical chain.
-    Multi-name binders and globals retain their ordered tables. -/
+    Multi-name binders and globals retain their ordered tables. The mask of a
+    table only saves work. It has no influence on any result. -/
 inductive Frames where
   | empty
-  | table (bindings : Attrs) (outer : Frames)
+  | table (bindings : Attrs) (outer : Frames) (mask : NameMask bindings)
   | param (name : String) (slot : Addr) (outer : Frames)
   deriving Inhabited
 
 def Frames.lookup (name : String) : Frames → Option Addr
   | .empty => none
-  | .table bindings outer =>
+  | .table bindings outer _ =>
     match bindings.get? name with
     | some a => some a
     | none => lookup name outer
   | .param key a outer => if name == key then some a else lookup name outer
+
+/-- Pass over tables whose mask lacks the bit of the name. -/
+def Frames.scan (name : String) (bit : UInt64) : Frames → Option Addr
+  | .empty => none
+  | .table bindings outer mask =>
+    if mask.excludes bit then scan name bit outer else
+    match bindings.get? name with
+    | some a => some a
+    | none => scan name bit outer
+  | .param key a outer => if name == key then some a else scan name bit outer
+
+def Frames.lookupFast (name : String) (frames : Frames) : Option Addr :=
+  frames.scan name (nameBit name)
+
+@[csimp] theorem Frames.lookup_eq_fast : @Frames.lookup = @Frames.lookupFast := by
+  funext name frames
+  rw [lookupFast]
+  induction frames with
+  | empty => rfl
+  | param key a outer ih => rw [lookup, scan, ih]
+  | table bindings outer mask ih =>
+    rw [lookup, scan, ← ih]
+    by_cases absent : mask.excludes (nameBit name)
+    · rw [ite_eq_left absent, mask.excludes_sound absent]
+    · rw [ite_eq_right absent]
 
 /-- Static frames and the fallback chain for with are separate. A closure
     captures both, and resolves relative paths against its defining file. -/
@@ -46,7 +73,7 @@ structure Env where
   env.frames.lookup name
 
 def Env.extend (env : Env) (frame : Attrs) : Env :=
-  { env with frames := .table frame env.frames }
+  { env with frames := .table frame env.frames (.of frame) }
 
 @[inline] def Env.extendParam (env : Env) (x : String) (arg : Addr) (direct : Bool) : Env :=
   if direct then { env with frames := .param x arg env.frames }
@@ -209,7 +236,7 @@ end
 partial def frames (a b : Frames) : Bool :=
   ptr a b || match a, b with
     | .empty, .empty => true
-    | .table m x, .table n y => tree m n && frames x y
+    | .table m x _, .table n y _ => tree m n && frames x y
     | .param k v x, .param l w y => k == l && v == w && frames x y
     | _, _ => false
 

@@ -486,7 +486,7 @@ private def root (c : Session) (kids : Array Addr) : EvalM String := do
   modify fun s => { s with nextAttrs := identities 0 }
   track fun t => { t with
     cur := outer, readStack := #[], readBase := 0, kidStack := #[], kidBase := 0, queue := kids, next := 0 }
-  let value ← c.ops.eval { frames := .table (← get).globals .empty, dir := c.dir } c.term
+  let value ← c.ops.eval { frames := .table (← get).globals .empty .full, dir := c.dir } c.term
   let text ← c.observe c.ops c.term.pos value
   drain
   return text
@@ -613,7 +613,7 @@ private def apply (s : Machine) (changes : Array Nat) : IO (Except String Machin
       let some parseImport := s.config.files.parseImport? | return .error "parser"
       match parseChanged s parseImport path text with
       | .ok (term, added) =>
-        let env : Env := { frames := .table s.globals .empty, dir := ((System.FilePath.mk path).parent.getD "/").toString }
+        let env : Env := { frames := .table s.globals .empty .full, dir := ((System.FilePath.mk path).parent.getD "/").toString }
         s := { s with symbols := s.symbols.commit added }.install addr (.suspended (.expr env term))
       -- Whoever still imports the file reports the error.
       | .error d => s := s.install addr (.evaluated (.error d))

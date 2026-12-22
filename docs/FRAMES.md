@@ -13,6 +13,14 @@ and querying a singleton tree. Lookup remains linear in the number of
 frames visited. This is a representation change to the internal Lean
 `Env.frames` field. Nix source syntax is unchanged.
 
+A table made by a pattern, `let` or recursive set also carries a
+[64-bit mask](../NixLean/Runtime/NameMask.lean) with one bit for each of its
+names. The bit follows from the length and three bytes of a name. Most tables
+do not bind the name that a lookup asks for, and a missing bit then replaces
+the string comparisons in that table. The mask contains a proof that it covers
+every name of its table. `Frames.lookup` itself does not mention masks, and
+`Frames.lookup_eq_fast` proves that the compiled scan returns the same address.
+
 ## Comparison
 
 ```sh
