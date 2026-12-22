@@ -80,6 +80,8 @@ jobs:
         run: nix develop --command python3 Tests/Contexts.py
       - name: Compare sharing, failed assertions, traces and comparator order
         run: nix develop --command python3 Tests/Sharing.py
+      - name: Compare function projections and retried errors with Nix and Lix
+        run: nix develop --command python3 Tests/Projection.py
       - name: Check read-only evaluation against the pinned Nix and nixpkgs
         run: |
           nix develop --command bash -euc '

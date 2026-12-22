@@ -111,6 +111,7 @@ bash scripts/check.sh
 python3 scripts/test_differential.py -v
 python3 Tests/Contexts.py
 python3 Tests/Sharing.py
+python3 Tests/Projection.py
 python3 Tests/Profiles.py
 python3 Tests/Description.py
 python3 Tests/Source.py
@@ -138,6 +139,7 @@ repeated evaluation, optimization switches and in-memory cache experiments.
 * [Architecture](ARCHITECTURE.md), [semantics](SEMANTICS.md), [parser](docs/PARSER.md)
   and [builtin inventory](docs/BUILTINS.md)
 * [Independent compiler review](docs/REVIEW.md), [VM safety](docs/BYTECODE-SAFETY.md),
-  [sharing probes](docs/SHARING.md) and [cache soundness](docs/CACHE.md)
+  [sharing probes](docs/SHARING.md), [function projections](docs/PROJECTION.md)
+  and [cache soundness](docs/CACHE.md)
 * [Early interpreter measurements](Benchmarks/Checkpoint.md) and
   [current results](Benchmarks/results/observations.md)

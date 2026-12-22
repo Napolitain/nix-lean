@@ -78,3 +78,6 @@ a distinct set. All these cases must agree with the live oracle.
 
 Use `--oracle-only` to check only Nix and the suite's expected outcome
 shapes. These results are empirical and cover only the listed probes.
+
+[Function projections](PROJECTION.md) covers comparisons between selected
+fields and what happens when a failed value is demanded again.
