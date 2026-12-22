@@ -1,9 +1,35 @@
 # Reusing work between evaluations
 
 After a small edit, most of an evaluation repeats what the previous one did.
-This page measures how much, states the algorithm that could exploit it and
-says what is proved. **The evaluator does not use it yet.** The CLI still
-evaluates everything from scratch.
+`nixlean session` keeps the evaluator running and reruns only what an edit
+affects. This page shows how to use it, how it works and what is proved.
+**The implementation is tested against fresh evaluations, not proved.** The
+proofs cover the underlying algorithm on a model.
+
+## Use a session
+
+```sh
+nixlean session --stats --file examples/answer.nix
+```
+
+The command prints the answer, then waits. Edit any file and send an empty line
+to get the answer for the current files. End the input to stop. An error is
+an answer too, so a mistake does not lose the saved work. All evaluation flags
+of `eval` apply, except `--repeat`.
+
+With `--stats`, each answer is followed by a JSON record on standard error.
+`reran` counts the values that ran, `verified` those that were only checked, and
+`full` gives the reason if everything was evaluated again.
+
+Some behaviour differs from a new process:
+
+* Traces and warnings appear when a value runs. A reused value does not repeat
+  them, and a value that is no longer needed may still run and print.
+* Limits count the work actually done. An edit can succeed in a session although
+  a new process would reach a limit.
+* `--impure` observations of the clock and environment are not repeated.
+* Files in `/nix/store` are assumed never to change.
+* Do not edit files while an answer is being computed.
 
 ## How much could be reused
 
@@ -67,6 +93,73 @@ Edit `.work/server.nix` in place, record `.work/after.bin` the same way and run
 `.work/reuse-diff .work/before.bin .work/after.bin`. Keep the path, because it
 is part of every position. A trace takes about 370 MB.
 
+## The implementation
+
+The [engine](../NixLean/Eval/Reuse.lean) replaces only `force`, the step that
+computes a lazy value. All other evaluation code is shared with `eval`. It
+records the reads, the children and the work of every value.
+
+* **Stable names.** A value that runs again hands out the addresses of its
+  former children in order. A child with equal work keeps its saved result.
+* **Early cutoff.** A result equal to the former one counts as unchanged.
+* **Bottom-up first.** Changed values are settled in the order of the previous
+  answer, reads before readers. Values whose reads did not change are never
+  visited. This work has a step budget, because it can reach values that the new
+  version no longer needs and that need not terminate.
+* **Top-down after that.** The outer expression runs again and checks whatever
+  is still in doubt, as in the algorithm below.
+* **Files.** Each value owns its observations of files outside the store. They
+  are repeated before the next version and compared exactly.
+
+If an address changes after the same version has already used it, all values
+that ran since are checked again. Infinite recursion, limits and overridden
+bindings of a recursive set lead to a full evaluation.
+
+[Random programs](../Tests/Incremental.py) compare every answer of a session with
+a new process, including the text of errors. They edit expressions, imported
+files, directories, source trees and file modes, and break files on purpose.
+
+```sh
+python3 Tests/Incremental.py --cases 1000 --seed 40000
+```
+
+The last run before publication compared 9,820 incremental answers from 1,000
+programs without a difference. Earlier runs found several real defects, each
+fixed since. Testing cannot exclude more.
+
+## Time after an edit
+
+The table uses the server and the edits from above on an Apple silicon Mac,
+three rounds each. Every answer had to equal the one from Nix 2.35.6. The time
+runs from the request to the answer.
+
+| Edit | Median | Slowest | Values run |
+|---|---:|---:|---:|
+| Change the host name | 5 ms | 5 ms | 189 |
+| Add a package | 11 ms | 12 ms | 811 |
+| Add a user to a group | 10 ms | 10 ms | 220 |
+| Open a firewall port, on a new line | 112 ms | 124 ms | 2,786 |
+| Add a comment line, moving every position | 28 ms | 28 ms | 81 |
+| Disable nginx | 348 ms | 365 ms | 49,109 |
+
+A new Nix process took 1.8 s (median of seven). This compares a warm session
+with a cold process, because Nix has no comparable mode for this expression.
+
+A session has costs:
+
+* The first answer took 11.0 s. `nixlean eval` took 7.7 to 8.1 s.
+* After each answer it spends 0.4 s on an index for the next one. An edit that
+  arrives during that time waits.
+* It peaked at 2.8 to 3.5 GB in runs of 14 to 16 edits. `nixlean eval` needs
+  1.5 GB and Nix 0.6 GB. Values that are no longer needed are not freed.
+
+```sh
+python3 Benchmarks/reuse/session.py --nixpkgs "$NIXLEAN_NIXPKGS"
+```
+
+These are single runs on one machine and one small system. Other edits can
+reach further.
+
 ## The algorithm
 
 The [definition](../NixLean/Semantics/Reuse.lean) works on any program whose
@@ -106,8 +199,9 @@ The [audit](../Tests/ReuseAudit.lean) lists the axioms and runs four versions of
 a small program in the kernel. They cover a change that stops spreading, a
 read that is no longer demanded and one that is demanded for the first time.
 
-The theorems are about this model. They do not yet say that the interpreter is
-such a program. A connected implementation must also establish that:
+The theorems are about this model. They do not say that the interpreter is such
+a program, and the model has no bottom-up phase. A connected proof must also
+establish that:
 
 * every observation is a recorded read, including files and directories
 * addresses keep their names between versions, although running a value also

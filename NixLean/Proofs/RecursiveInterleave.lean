@@ -306,7 +306,7 @@ def takeGroups {m : Nat} (groups : Fin n → Group) (short : m < n) (i : Fin m) 
 
 private theorem install_short (ops : Ops) (p : Pos) {m : Nat} (groups : Fin n → Group)
     (s : Machine) (short : m < n) (free : s.config.maxCells - s.heap.size = m)
-    (direct : s.redirects.isEmpty) :
+    (ordinary : s.config.recordCells = 0) (direct : s.redirects.isEmpty) :
     let t := loaded (takeGroups groups short) s
     (installAll ops p n groups).run.run s =
       pure (.error ⟨"resource", "heap cell limit exceeded", p⟩, t) ∧ Protects s t := by
@@ -319,7 +319,7 @@ private theorem install_short (ops : Ops) (p : Pos) {m : Nat} (groups : Fin n �
       rw [empty]
       refine ⟨?_, .mk (.refl _) (fun _ x => x)⟩
       let g := groups 0
-      rw [installAll, Interpreter.bind_error (install_full ops p g.outer g.code s (by omega) g.name)]
+      rw [installAll, Interpreter.bind_error (install_full ops p g.outer g.code s (by omega) ordinary g.name)]
   | succ m ih =>
     cases n with
     | zero => omega
@@ -330,21 +330,22 @@ private theorem install_short (ops : Ops) (p : Pos) {m : Nat} (groups : Fin n �
       have remaining : t.config.maxCells - t.heap.size = m := by
         simp only [t, Code.install, Array.size_push]
         omega
-      obtain ⟨later, safe⟩ := ih rest t (Nat.lt_of_succ_lt_succ short) remaining direct
+      obtain ⟨later, safe⟩ := ih rest t (Nat.lt_of_succ_lt_succ short) remaining ordinary direct
       rw [loaded_succ]
       refine ⟨?_, (install_protects x.outer x.code s).trans safe⟩
       rw [install_cons ops p groups s (by omega) direct, Interpreter.bind_error later]
       rfl
 
 /-- Failed setup retains the successfully installed prefix and starts no
-    demands. This includes the case where the heap is already over budget. -/
+    demands. This includes the case where the heap is already over budget.
+    An evaluation that records its reads has a limit of its own instead. -/
 theorem short_run (prim : Primitives) (p : Pos) (groups : Fin n → Group) (s : Machine)
-    (short : s.config.maxCells - s.heap.size < n) (direct : s.redirects.isEmpty)
+    (short : s.config.maxCells - s.heap.size < n) (ordinary : s.config.recordCells = 0) (direct : s.redirects.isEmpty)
     (requests : List (Request n)) :
     let t := loaded (takeGroups groups short) s
     (run prim p groups requests).run.run s =
       pure (.error ⟨"resource", "heap cell limit exceeded", p⟩, t) ∧ Protects s t := by
-  obtain ⟨failed, safe⟩ := install_short (operations prim 1) p groups s short rfl direct
+  obtain ⟨failed, safe⟩ := install_short (operations prim 1) p groups s short rfl ordinary direct
   exact ⟨Interpreter.bind_error failed _, safe⟩
 
 end NixLean.Recursive.Interleave

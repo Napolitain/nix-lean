@@ -149,6 +149,116 @@ namespace Cell
 
 end Cell
 
+/-! Exact comparison for reuse. Unequal answers only cost time. Shared
+    subterms are recognised by their pointers. -/
+namespace Same
+
+@[inline] unsafe def ptrImpl {α : Type} (a b : α) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
+@[implemented_by ptrImpl] opaque ptr {α : Type} (a b : α) : Bool
+
+@[specialize] def list {α : Type} (f : α → α → Bool) : List α → List α → Bool
+  | [], [] => true
+  | a :: as, b :: bs => f a b && list f as bs
+  | _, _ => false
+
+@[specialize] def option {α : Type} (f : α → α → Bool) : Option α → Option α → Bool
+  | none, none => true
+  | some a, some b => f a b
+  | _, _ => false
+
+def tree {β : Type} [BEq β] (a b : Std.TreeMap String β) : Bool :=
+  ptr a b || (a.size == b.size && a.all fun k v => b.get? k == some v)
+
+def float (a b : Float) : Bool := a.toBits == b.toBits
+
+mutual
+partial def expr (a b : Expr) : Bool := ptr a b || node a b
+partial def key : Key Expr → Key Expr → Bool
+  | .named a, .named b => a == b
+  | .dynamic a, .dynamic b => expr a b
+  | _, _ => false
+partial def binding : Binding Expr → Binding Expr → Bool
+  | .assign k a, .assign l b => key k l && expr a b
+  | .inheritName a, .inheritName b => a == b
+  | .inheritFrom a xs, .inheritFrom b ys => xs == ys && expr a b
+  | _, _ => false
+partial def param : Param Expr → Param Expr → Bool
+  | .simple a, .simple b => a == b
+  | .pattern fs e n s, .pattern gs f m t =>
+    e == f && n == m && tree s t && list (fun x y => x.1 == y.1 && option expr x.2 y.2) fs gs
+  | _, _ => false
+partial def node : Expr → Expr → Bool
+  | .loc p a, .loc q b => p == q && expr a b
+  | .int a, .int b => a == b
+  | .float a, .float b => float a b
+  | .str a, .str b | .homePath a, .homePath b | .var a, .var b => a == b
+  | .interpolate a, .interpolate b | .path a, .path b | .list a, .list b => list expr a b
+  | .attrs r a s, .attrs q b t => r == q && tree s.named t.named && s.dynamic == t.dynamic && list binding a b
+  | .letIn a x, .letIn b y => list binding a b && expr x y
+  | .lambda p a, .lambda q b => param p q && expr a b
+  | .app f a, .app g b => expr f g && expr a b
+  | .select a k f, .select b l g => expr a b && list key k l && option expr f g
+  | .hasAttr a k, .hasAttr b l => expr a b && list key k l
+  | .withIn a x, .withIn b y | .assertIn a x, .assertIn b y => expr a b && expr x y
+  | .ifThenElse a b c, .ifThenElse x y z => expr a x && expr b y && expr c z
+  | .binary o a b, .binary p x y => o == p && expr a x && expr b y
+  | .unary o a, .unary p b => o == p && expr a b
+  | _, _ => false
+end
+
+partial def frames (a b : Frames) : Bool :=
+  ptr a b || match a, b with
+    | .empty, .empty => true
+    | .table m x, .table n y => tree m n && frames x y
+    | .param k v x, .param l w y => k == l && v == w && frames x y
+    | _, _ => false
+
+/-- Siblings share one scope. Remember the last pair found equal, so that a
+    large scope is compared once and not once for each field. -/
+def env (known : Option (Frames × Frames)) (a b : Env) : Bool × Option (Frames × Frames) :=
+  if !(a.scopes == b.scopes && a.dir == b.dir) then (false, known) else
+  if ptr a.frames b.frames then (true, known) else
+  let hit := match known with
+    | some (x, y) => ptr x a.frames && ptr y b.frames
+    | none => false
+  if hit then (true, known)
+  else if frames a.frames b.frames then (true, some (a.frames, b.frames))
+  else (false, known)
+
+/-- Two sets with the same fields can still print differently, because printing
+    marks a repeated set by its identity number. That number must agree too. -/
+def value : Value → Value → Bool
+  | .int a, .int b => a == b
+  | .float a, .float b => float a b
+  | .bool a, .bool b => a == b
+  | .null, .null => true
+  | .str a, .str b => a.text == b.text && a.context == b.context
+  | .path a, .path b | .corePath a, .corePath b => a == b
+  | .list a, .list b => ptr a b || a == b
+  | .attrs a s i, .attrs b t j => i == j && tree a b && tree s t
+  | .closure p a e s l, .closure q b f t m =>
+    s == t && l == m && param p q && expr a b && (env none e f).1
+  | .prim a n x, .prim b m y => a == b && n == m && x == y
+  | _, _ => false
+
+def cell (known : Option (Frames × Frames)) : Cell → Cell → Bool × Option (Frames × Frames)
+  | .expr e a, .expr f b => if expr a b then env known e f else (false, known)
+  | .namedLambda e a n, .namedLambda f b m => if n == m && expr a b then env known e f else (false, known)
+  | .call f a, .call g b => (f == g && a == b, known)
+  | .call1 f a, .call1 g b => (f == g && a == b, known)
+  | .call2 f a b, .call2 g c d => (f == g && a == c && b == d, known)
+  | .field a k, .field b l => (a == b && k == l, known)
+  | .lookupPath, .lookupPath => (true, known)
+  | .unavailable a, .unavailable b => (a == b, known)
+  | .succeeded a, .succeeded b => (value a b, known)
+  | .failed a, .failed b => (a.category == b.category && a.message == b.message && a.pos == b.pos, known)
+  | _, _ => (false, known)
+
+end Same
+
+/-- Store objects never change. -/
+def immutablePath (path : String) : Bool := path.startsWith "/nix/store/"
+
 /-- Intern the immutable contents of a field name. Each use still owns a
     distinct address. The index excludes any string with a context. -/
 abbrev FieldNames := Std.DHashMap String fun key =>
@@ -163,10 +273,73 @@ structure Stats where
   importHits : Nat := 0
   deriving Inhabited
 
+/-- A file observation made by a value, with a way to repeat it. -/
+structure Observed where
+  /-- Part of a source tree. Its store name is cached for the whole evaluation. -/
+  source : Bool := false
+  /-- Not a file, but the use of such a cached name. -/
+  named : Bool := false
+  /-- Contents of an ordinary import. They belong to the imported value. -/
+  imported : Option (String × String) := none
+  same : IO Bool
+
+/-- What the reuse engine keeps for each address. All arrays have the length
+    of the heap. `work` is `reserved` for a value that never ran. -/
+structure Track where
+  epoch : Nat := 1
+  work : Array Cell := #[]
+  reads : Array (Array Addr) := #[]
+  kids : Array (Array Addr) := #[]
+  stamp : Array Nat := #[]
+  changed : Array Nat := #[]
+  ran : Array Nat := #[]
+  /-- Something this value read, directly or not, may have changed since it was
+      last checked. This outlives a version that does not demand the value. -/
+  suspect : Array Bool := #[]
+  -- Readers of each address in compressed rows, built between versions.
+  rows : Array Nat := #[]
+  readers : Array Nat := #[]
+  -- Postorder of the reads from the last answer. Zero for other values.
+  order : Array Nat := #[]
+  -- While `eager`, every ordered value below `level` is settled and `todo`
+  -- holds the suspects above it. Otherwise suspects are closed under readers.
+  eager : Bool := false
+  level : Nat := 0
+  todo : Std.TreeMap Nat Addr := {}
+  running : Array Addr := #[]
+  -- Former values of addresses with new work that has not run yet.
+  prior : Std.HashMap Addr Cell := {}
+  stale : Std.HashSet Addr := {}
+  observed : Array (Addr × Nat × Observed) := #[]
+  log : Option (IO.Ref (Array Observed)) := none
+  -- The running value: its reads and children, and its former children.
+  cur : Addr := 0
+  myReads : Array Addr := #[]
+  myKids : Array Addr := #[]
+  queue : Array Addr := #[]
+  next : Nat := 0
+  frames : Option (Frames × Frames) := none
+  reran : Nat := 0
+  verified : Nat := 0
+  marked : Nat := 0
+  /-- Ticks with every change, so `changed` and `stamp` can be compared within
+      a version too. `began` is its value when the version started. -/
+  clock : Nat := 1
+  began : Nat := 0
+  /-- The last version that used an address. Not kept during the first. -/
+  used : Array Nat := #[]
+  /-- Values that ran or were checked since the last disturbance. -/
+  recent : Array Addr := #[]
+  /-- How often an address changed after it was used in the same version. -/
+  disturbed : Nat := 0
+  deriving Inhabited
+
 /-- Read-only operations are supplied by the CLI. No store or daemon calls. -/
 structure Files where
   resolve : String → Bool → IO (Except String (Option String))
   read : String → IO (Except String String)
+  /-- Used instead of `read` for imports without a caller-provided scope. -/
+  readImport? : Option (String → IO (Except String String)) := none
   readBytes : String → IO (Except String ByteArray) := fun _ => pure (.error "binary reads disabled")
   sourceReader : Source.Reader := .direct fun _ _ => pure (.error "source metadata disabled")
   fileType : String → IO (Except String (Option String)) := fun _ => pure (.error "metadata disabled")
@@ -193,6 +366,9 @@ structure Config where
   host : Option HostInputs := none
   maxSteps : Nat := 2000000
   maxCells : Nat := 1000000
+  /-- Cell limit of an evaluation that records what each value reads. Such an
+      evaluation sets `maxCells` to zero, see `allocFull`. -/
+  recordCells : Nat := 0
   maxNarBytes : Nat := Source.maxBytes
   maxDerivationBytes : Nat := 2097152
   cacheGlobals : Bool := true
@@ -214,7 +390,10 @@ structure Config where
 
 /-- A user may increase the heap allowance for many small structures without
     authorizing an unbounded allocation for one list. -/
-def Config.maxListLength (config : Config) := min config.maxCells 1000000
+def Config.cellLimit (config : Config) : Nat :=
+  if config.maxCells = 0 then config.recordCells else config.maxCells
+
+def Config.maxListLength (config : Config) := min config.cellLimit 1000000
 
 structure Machine where
   config : Config
@@ -236,6 +415,7 @@ structure Machine where
   -- a Value. Reserve 0 for globals and 1 for the shared empty table.
   nextAttrs : Nat := 2
   stats : Stats := {}
+  track : Track := {}
 
 abbrev EvalM := EvalState Diagnostic Machine
 
@@ -244,6 +424,12 @@ def newAttrs (fields : Attrs) (positions : Positions := {}) : EvalM Value := do
   let id := (← get).nextAttrs
   modify fun s => { s with nextAttrs := id + 1 }
   return .attrs fields positions id
+
+/-- Tell the reuse engine that the running value uses a cached source name. -/
+def noteSource (path : String) : EvalM Unit := do
+  if (← get).config.maxCells = 0 && !immutablePath path then
+    let some log := (← get).track.log | return
+    log.modify (·.push { named := true, same := pure true })
 
 def internName (name : String) : EvalM Unit :=
   modify fun s => { s with symbols := s.symbols.intern name }
@@ -323,9 +509,129 @@ def asName (p : Pos) (v : Value) : EvalM String := do
   unless inIntRange i do failAt p "overflow" "integer overflow"
   return .int i
 
+def Track.grow (t : Track) (a : Addr) : Track :=
+  { t with
+    work := t.work.push .reserved, reads := t.reads.push #[], kids := t.kids.push #[]
+    stamp := t.stamp.push 0, changed := t.changed.push t.clock, used := t.used.push 0, ran := t.ran.push 0
+    suspect := t.suspect.push false, order := t.order.push 0, myKids := t.myKids.push a }
+
+@[inline] def Machine.tracked (s : Machine) (f : Track → Track) : Machine :=
+  let t := s.track
+  let s := { s with track := {} }
+  { s with track := f t }
+
+def Cell.completed : Cell → Bool
+  | .succeeded _ | .failed _ => true
+  | _ => false
+
+def Cell.isReserved : Cell → Bool
+  | .reserved => true
+  | _ => false
+
+/-- Everything that read this address must be checked before it is used again.
+    Normally this includes indirect readers, and those of a suspect value are
+    already suspect. In the eager phase a reader above the current level only
+    joins the queue: its own readers follow if its value really changes. -/
+def Track.markReaders (t : Track) (a : Addr) : Track := Id.run do
+  let rows := t.rows
+  let readers := t.readers
+  let mut suspect := t.suspect
+  let mut count := t.marked
+  let mut todo := t.todo
+  let order := t.order
+  let eager := t.eager
+  let level := t.level
+  let ran := t.ran
+  let reads := t.reads
+  let epoch := t.epoch
+  let t := { t with suspect := #[], todo := {} }
+  let mut stack := #[a]
+  while h : stack.size > 0 do
+    let x := stack[stack.size - 1]
+    stack := stack.pop
+    if x + 1 < rows.size then
+      for i in [rows[x]!:rows[x + 1]!] do
+        let r := readers[i]!
+        -- The index describes the previous version. A value that has run since
+        -- may not read this address any more.
+        unless suspect[r]! || (ran[r]! == epoch && !reads[r]!.contains x) do
+          suspect := suspect.set! r true
+          count := count + 1
+          let place := order[r]?.getD 0
+          if eager && place > level then todo := todo.insert place r
+          else stack := stack.push r
+  return { t with suspect, marked := count, todo }
+
+/-- The contents of an address changed. If this version already used the former
+    contents, whatever ran since then may rest on them and is checked again.
+    Values that are still running notice it by the counter. -/
+def Track.change (t : Track) (a : Addr) (used : Bool) : Track :=
+  let clock := t.clock + 1
+  let t := { t with clock, changed := t.changed.set! a clock }.markReaders a
+  if !used then t else
+    let recent := t.recent
+    let t := { t with recent := #[], disturbed := t.disturbed + 1 }
+    recent.foldl (init := t) fun t r => { t with suspect := t.suspect.set! r true }.markReaders r
+
+/-- Leave the eager phase. Afterwards suspects are closed under readers. -/
+def Track.settle (t : Track) : Track :=
+  let queued := t.todo.values.toArray ++ t.running
+  queued.foldl Track.markReaders { t with eager := false, todo := {}, running := #[] }
+
+/-- Give an address its work or constant for this version. Equal contents keep
+    the saved result. Otherwise the readers have to be checked again. -/
+@[noinline] def Machine.install (s : Machine) (a : Addr) (c : Cell) : Machine :=
+  let entry := s.track.work[a]!
+  let now := s.heap[a]!
+  if entry.isReserved && now.isReserved then { s with heap := Heap.write s.heap a c } else
+  let before := if entry.isReserved || !now.completed then now else entry
+  let (same, frames) := Same.cell s.track.frames before c
+  let s := if same then s else
+    let epoch := s.track.epoch
+    let old := s.track.prior.getD a now
+    let was := old.completed
+    let equal := was && c.completed && (Same.cell none old c).1
+    let s := { s with heap := Heap.write s.heap a c }
+    s.tracked fun t =>
+      let used := t.used[a]! == epoch
+      if c.completed then
+        let t := { t with prior := t.prior.erase a, stale := t.stale.erase a, suspect := t.suspect.set! a false
+                          work := t.work.set! a .reserved, reads := t.reads.set! a #[], kids := t.kids.set! a #[] }
+        if (was || !entry.isReserved) && !equal then t.change a used else t
+      else if entry.isReserved then
+        if was then t.change a used else t
+      else if used then { t with prior := if now.completed then t.prior.insert a now else t.prior }.change a true
+      else (if now.completed then { t with prior := t.prior.insert a now } else t).markReaders a
+  s.tracked fun t => { t with frames }
+
+/-- A value that runs again hands out its former children first. -/
+@[noinline] def Machine.allocTracked (s : Machine) (c : Cell) : Addr × Machine :=
+  match s.track.queue[s.track.next]? with
+  | some a =>
+    let s := s.tracked fun t => { t with next := t.next + 1, myKids := t.myKids.push a }
+    match c with
+    | .reserved => (a, s)
+    | c => (a, s.install a c)
+  | none =>
+    let a := s.heap.size
+    (a, { s with heap := s.heap.push c }.tracked (·.grow a))
+
+/-- Imports are found by path. They belong to no value, because only the first
+    importer in a version allocates one. -/
+def Machine.shared (s : Machine) (c : Cell) : Addr × Machine :=
+  let a := s.heap.size
+  (a, { s with heap := s.heap.push c }.tracked fun t => let t := t.grow a; { t with myKids := t.myKids.pop })
+
+/-- No room, or an evaluation that records what it does. The latter keeps its
+    own limit and sets the ordinary one to zero. Every allocation then arrives
+    here, and ordinary evaluation needs no further test. -/
+@[noinline] def allocFull (c : Cell) (p : Pos) : EvalM Addr := do
+  if (← get).heap.size ≥ (← get).config.recordCells then failAt p "resource" "heap cell limit exceeded"
+  modifyGet (·.allocTracked c)
+
 def alloc (c : Cell) (p : Pos := {}) : EvalM Addr := do
   let n ← pure (← get).heap.size
-  if n ≥ (← get).config.maxCells then failAt p "resource" "heap cell limit exceeded"
+  if n ≥ (← get).config.maxCells then allocFull c p else
   modify fun s => { s with heap := s.heap.push c }
   return n
 
@@ -345,18 +651,22 @@ def alloc (c : Cell) (p : Pos := {}) : EvalM Addr := do
 
 @[inline] def allocFast (c : Cell) (p : Pos) : EvalM Addr := fun s w =>
   match s.nextSlot with
-  | 0 => failAt p "resource" "heap cell limit exceeded" s w
+  | 0 => allocFull c p s w
   | n + 1 => .ok n (s.push c) w
 
 @[csimp] theorem alloc_eq_fast : @alloc = @allocFast := by
   funext c p s w
-  unfold alloc allocFast Machine.nextSlot Machine.push
+  unfold allocFast Machine.nextSlot Machine.push
   by_cases full : s.heap.size ≥ s.config.maxCells <;>
-    simp [full, bind, EvalState.bind, pure, EvalState.pure, get, getThe, MonadStateOf.get,
-      modify, modifyGet, MonadStateOf.modifyGet, failAt, throw, throwThe, MonadExceptOf.throw]
+    simp [alloc, full, bind, EvalState.bind, pure, EvalState.pure, get, getThe, MonadStateOf.get,
+      modify, modifyGet, MonadStateOf.modifyGet]
 
 def putCell (a : Addr) (c : Cell) : EvalM Unit :=
   modify fun s => { s with heap := Heap.write s.heap a c }
+
+/-- Fill an address that was allocated for a recursive binding. -/
+def bindCell (a : Addr) (c : Cell) : EvalM Unit :=
+  modify fun s => if s.config.maxCells = 0 then s.install a c else { s with heap := Heap.write s.heap a c }
 
 @[inline] def ready (v : Value) : EvalM Addr := alloc (.evaluated (.ok v))
 

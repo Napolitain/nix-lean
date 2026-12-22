@@ -82,6 +82,8 @@ jobs:
         run: nix develop --command python3 Tests/Sharing.py
       - name: Compare function projections and retried errors with Nix and Lix
         run: nix develop --command python3 Tests/Projection.py
+      - name: Compare incremental answers with fresh evaluations over random edits
+        run: nix develop --command python3 Tests/Incremental.py --cases 300
       - name: Check read-only evaluation against the pinned Nix and nixpkgs
         run: |
           nix develop --command bash -euc '

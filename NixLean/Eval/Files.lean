@@ -118,7 +118,8 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
       if let some addr := (← get).imported[cacheKey]? then
         bump fun s => { s with importHits := s.importHits + 1 }
         return ← ops.force p addr
-  let input ← fileResult p (files.read actual)
+  let read := if name == "import" && extra.isNone then files.readImport?.getD files.read else files.read
+  let input ← fileResult p (read actual)
   if name == "readFile" then
     if input.contains '\x00' then failAt p "serialization" "Nix strings cannot contain NUL bytes"
     return .string input
@@ -141,7 +142,8 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
     ofExcept (validateScoped expr (names ++ frame.keys))
     return ← ops.eval (env.extend frame) expr
   ofExcept (validateScoped expr names)
-  let addr ← alloc (.suspended (.expr env expr)) p
+  let addr ← if (← get).config.maxCells = 0 then modifyGet (·.shared (.suspended (.expr env expr)))
+    else alloc (.suspended (.expr env expr)) p
   modify fun s => { s with imported := s.imported.insert cacheKey addr }
   ops.force p addr
 

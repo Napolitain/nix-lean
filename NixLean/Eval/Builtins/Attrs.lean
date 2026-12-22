@@ -74,7 +74,7 @@ def zipAttrsWith (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let reuse := (← get).config.seedZip
   let single := (← get).config.alterZip
   let mut fields := 0
-  let limit := (← get).config.maxCells
+  let limit := (← get).config.cellLimit
   for x in ← listArg ops p b do
     let m ← attrsArg ops p x
     fields := fields + m.size
@@ -114,7 +114,7 @@ def genericClosure (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   unless op.callable do typeError p "function" op
   let mut keys := #[]
   let mut result := #[]
-  let limit := (← get).config.maxCells
+  let limit := (← get).config.cellLimit
   for i in [:limit] do
     let some item := queue[i]? | break
     let fields ← attrsArg ops p item

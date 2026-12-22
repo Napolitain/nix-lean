@@ -2,6 +2,7 @@ import NixLean.Compiler.Pipeline
 import NixLean.CLI.Options
 import NixLean.CLI.Files
 import NixLean.Eval.Builtins
+import NixLean.Eval.Reuse
 import NixLean.Store.Description
 import Std.Async.System
 
@@ -18,6 +19,33 @@ private def report (d : Diagnostic) : IO UInt32 := do
 /-- Hold the final evaluator state of a successful single run. Freeing
     millions of cells one by one just before the process ends is wasted work. -/
 private abbrev Retained := IO.Ref (Option Machine)
+
+/-- Answer once, then once more for each input line. The preparation for the
+    next version happens after the answer is written. Only one reference to
+    the machine may exist here, or every update would copy its arrays. -/
+private partial def session (c : Reuse.Session) (stats : Bool) (retained : Retained) (began : Nat) :
+    Reuse.Answer × Machine → IO UInt32
+  | (answer, machine) => do
+    let output ← IO.getStdout
+    match answer.text with
+    | .ok text => output.putStrLn text
+    | .error d => output.putStrLn s!"error: {d}"
+    output.flush
+    let answered ← IO.monoNanosNow
+    let cells := machine.heap.size
+    let machine := Reuse.arrange (Reuse.index machine)
+    let ready ← IO.monoNanosNow
+    if stats then
+      IO.eprintln (Json.mkObj [("full", toJson (answer.full.getD "")), ("answerNs", toJson (answered - began)),
+        ("prepareNs", toJson (ready - answered)), ("reran", toJson answer.reran),
+        ("verified", toJson answer.verified), ("marked", toJson answer.marked), ("cells", toJson cells),
+        ("rows", toJson machine.track.rows.size)]).compress
+    if (← (← IO.getStdin).getLine).isEmpty then
+      retained.set (some machine)
+      return 0
+    let began ← IO.monoNanosNow
+    let (c, state) ← Reuse.next c machine
+    session c stats retained began state
 
 private def execute (o : Options) (query : Metadata.Query) (retained : Retained) : IO UInt32 := do
   let cwd := (← IO.currentDir).toString
@@ -106,6 +134,20 @@ private def execute (o : Options) (query : Metadata.Query) (retained : Retained)
       seedZip := o.seedZip
       alterZip := o.alterZip
       cacheGlobals := o.cacheGlobals }
+    if o.command == "session" then
+      let c : Reuse.Session := {
+        ops := Reuse.operations (builtinTable o.fastIntersect) o.depth
+        config, dir, term := expr, text := input, first := startIds
+        read := do
+          if o.file.isNone then return .ok input
+          return (← readSource source).mapError fun msg => ⟨"io", msg, {source}⟩
+        parse := fun text ids => do
+          let (term, ids) ← parseWithHome text source ids home
+          validateScoped term names
+          return (term, ids)
+        observe := renderResult o.output, log := ← IO.mkRef #[]
+        renew := modes.forM fun cache => cache.modify (·.filter fun path _ => immutablePath path) }
+      return ← session c o.stats retained start (← Reuse.start c)
     for _ in [:o.repeatCount] do
       let prim := builtinTable o.fastIntersect
       let ops := if o.sharedOps then sharedOperations prim o.depth else operations prim o.depth

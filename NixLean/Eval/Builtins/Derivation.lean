@@ -36,7 +36,7 @@ def derivation (ops : Ops) (p : Pos) (arg : Addr) : EvalM Value := do
     let drv ← alloc (.suspended (.field strict "drvPath")) p
     let fields := (common.insert "outPath" path).insert "drvPath" drv
     let fields := (fields.insert "type" (← ready (.string "derivation"))).insert "outputName" output
-    putCell slot (.evaluated (.ok (← newAttrs fields sites)))
+    bindCell slot (.evaluated (.ok (← newAttrs fields sites)))
   let some first := all[0]? | failAt p "internal" "empty output table"
   ops.force p first
 

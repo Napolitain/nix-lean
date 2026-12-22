@@ -1,14 +1,10 @@
 import NixLean.Eval.Interpreter
 import NixLean.Proofs.Force
-import Lean.PrivateName
 
 namespace NixLean.Runtime
 
 -- Name the private application function in the production dispatcher.
 -- This expands to an identifier and leaves the function untouched.
-local macro "actualApply!" : term =>
-  pure (Lean.mkIdent (Lean.mkPrivateNameCore `NixLean.Eval.Interpreter `NixLean.Runtime.apply))
-
 /-- At every successor depth all dispatch functions receive the reference
     operations for the remaining depth. Only force itself differs. -/
 def forceReferenceOps (prim : Primitives) : Nat → Ops
@@ -17,7 +13,7 @@ def forceReferenceOps (prim : Primitives) : Nat → Ops
     let next := forceReferenceOps prim n
     { eval := eval next
       force := forceReference next
-      apply := actualApply! prim next
+      apply := applyValue prim next
       equal := equal next
       less := less next
       coerce := coerce next

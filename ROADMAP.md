@@ -44,18 +44,26 @@ record of work, independent of the proposed calendar.
    source objects from the oracle. Next test independent materialization of
    sources and broaden the package corpus.
 
+`builtins.toXML` is missing. NixOS systems that install GRUB need it.
+
 ## Reuse between evaluations
 
 This is the main performance goal. A trace of a small NixOS server shows that
 99.7 to 99.99% of the work is unchanged after five typical edits, and 95.6%
-after disabling a service. [The design](docs/REUSE.md) has the measurements,
-an algorithm and proofs of its correctness on a model. The remaining steps are:
+after disabling a service. `nixlean session` exploits this. The same edits
+take 5 to 350 ms, where a new Nix process takes 1.8 s. [The design](docs/REUSE.md)
+has the measurements, the costs, an algorithm and proofs of its correctness on a
+model. The remaining steps are:
 
-1. Keep one evaluator running, record reads and rerun only what an edit
-   affects. Compare every incremental result with a fresh evaluation.
-2. Measure edit latency, first-run overhead and memory against Nix.
-3. Prove that the implementation is an instance of the model.
-4. Consider saving results on disk, for reuse across processes.
+1. Prove that the implementation is an instance of the model. Start with the
+   bottom-up phase and the reuse of addresses, where testing found defects.
+2. Lower the memory use. Free the values that no version needs any more and
+   store reads more compactly.
+3. Lower the cost of the first answer and of the index built after each one.
+   Most of the index does not change between versions.
+4. Repeat the traces and warnings of reused values.
+5. Watch files instead of waiting for input.
+6. Consider saving results on disk, for reuse across processes.
 
 ## Performance candidates
 

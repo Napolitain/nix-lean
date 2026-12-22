@@ -68,6 +68,10 @@ nixlean compile --dump-bytecode --expr 'let x = 20; in x + 22'
 nixlean --help
 ```
 
+`nixlean session` stays running and answers again after each edit, reusing
+unchanged work. On a small NixOS server, six typical edits took 5 to 350 ms. A
+new Nix process took 1.8 s. [How it works and what it costs](docs/REUSE.md).
+
 Run a real library expression from the locked nixpkgs input.
 
 ```sh
@@ -112,6 +116,7 @@ python3 scripts/test_differential.py -v
 python3 Tests/Contexts.py
 python3 Tests/Sharing.py
 python3 Tests/Projection.py
+python3 Tests/Incremental.py --cases 200
 python3 Tests/Profiles.py
 python3 Tests/Description.py
 python3 Tests/Source.py

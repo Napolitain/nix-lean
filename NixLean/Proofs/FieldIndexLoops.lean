@@ -211,7 +211,7 @@ private def zipProgram (ops : Ops) (p : Pos) (a b : Addr)
   let reuse := (← get).config.seedZip
   let single := (← get).config.alterZip
   let mut fields := 0
-  let limit := (← get).config.maxCells
+  let limit := (← get).config.cellLimit
   for x in ← listArg ops p b do
     let m ← attrsArg ops p x
     fields := fields + m.size

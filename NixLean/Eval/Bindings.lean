@@ -80,9 +80,9 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
     let cell := match e.unloc with
       | .lambda .. => .suspended (.namedLambda inner e name)
       | _ => if hasOverrides then .suspended (.expr inner e) else initialCell inner e
-    putCell a cell
+    bindCell a cell
   for (a, e) in sources do
-    putCell a (.suspended (.expr inner e))
+    bindCell a (.suspended (.expr inner e))
   if hasOverrides then
     let a ← requireField p frame "__overrides"
     let (replacements, locations) ← fieldsWithSites p (← ops.force p a)
@@ -134,7 +134,7 @@ def bindArg (ops : Ops) (p : Pos) (env : Env) (param : Param Expr) (arg : Addr) 
       failAt p "argument" s!"unexpected argument '{extra.getD "?"}'"
     let inner := env.extend frame
     for (a, e) in defaults do
-      putCell a (initialCell inner e)
+      bindCell a (initialCell inner e)
     return inner
 
 private def keyName (ops : Ops) (env : Env) : Key Expr → EvalM String

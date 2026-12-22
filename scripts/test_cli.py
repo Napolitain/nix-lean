@@ -406,6 +406,75 @@ in [ (pos "zeta") (pos "apple") (pos "args") ]
         (self.root / "loop.nix").write_text("import ./loop.nix")
         self.expr("import ./loop.nix", status=1, category="recursion")
 
+    def session(self, *args):
+        proc = subprocess.Popen([str(BINARY), "session", "--stats", *args], cwd=self.root, text=True,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        def close():
+            proc.kill()
+            for pipe in [proc.stdin, proc.stdout, proc.stderr]:
+                pipe.close()
+            proc.wait()
+        self.addCleanup(close)
+
+        def answer(first=False):
+            if not first:
+                proc.stdin.write("\n")
+                proc.stdin.flush()
+            return proc.stdout.readline().rstrip("\n"), json.loads(proc.stderr.readline())
+        return proc, answer
+
+    def test_session(self):
+        main, dep = self.root / "main.nix", self.root / "dep.nix"
+        main.write_text("let d = import ./dep.nix; in { a = d.x + 1; b = builtins.length d.y; }")
+        dep.write_text("{ x = 1; y = [ 1 2 ]; }")
+        proc, answer = self.session("main.nix")
+        text, stats = answer(first=True)
+        self.assertEqual((text, stats["full"]), ("{ a = 2; b = 2; }", "first"))
+        text, stats = answer()
+        self.assertEqual((text, stats["full"], stats["reran"]), ("{ a = 2; b = 2; }", "", 0))
+        for edited, source, expected in [
+                (dep, "{ x = 5; y = [ 1 2 ]; }", "{ a = 6; b = 2; }"),
+                (main, "let d = import ./dep.nix; in { a = d.x; }", "{ a = 5; }"),
+                (dep, "{ x = 7; }", "{ a = 7; }")]:
+            edited.write_text(source)
+            text, stats = answer()
+            self.assertEqual((text, stats["full"]), (expected, ""))
+        # A mistake in either file is an answer, and correcting it is an edit.
+        for edited, source in [(dep, "{ x = 7; }"), (main, "import ./dep.nix")]:
+            edited.write_text("{ x = ; }")
+            text, stats = answer()
+            self.assertTrue(text.startswith(f"error: {edited}:1:7: error[syntax]"), text)
+            self.assertEqual(stats["full"], "")
+            edited.write_text(source)
+            self.assertEqual(answer()[1]["full"], "")
+        dep.write_text('throw "no"')
+        self.assertTrue(answer()[0].endswith("error[throw]: no"))
+        proc.stdin.close()
+        self.assertEqual(proc.wait(timeout=10), 0)
+
+    def test_session_observations(self):
+        (self.root / "dir").mkdir()
+        script = self.root / "dir/run"
+        script.write_text("#!")
+        (self.root / "main.nix").write_text(
+            '{ e = builtins.pathExists ./new; n = builtins.attrNames (builtins.readDir ./dir); p = "${./dir}"; }')
+        _, answer = self.session("--json", "--read-only", "--file", "main.nix")
+        fresh = lambda: self.cli("eval", "--json", "--read-only", "--file", "main.nix").stdout.rstrip("\n")
+        seen = [answer(first=True)[0]]
+        self.assertEqual(seen[0], fresh())
+        for edit in [lambda: (self.root / "new").touch(), lambda: script.chmod(0o755),
+                     lambda: (self.root / "dir/two").touch(), lambda: (self.root / "new").unlink()]:
+            edit()
+            text, stats = answer()
+            self.assertEqual((text, stats["full"]), (fresh(), ""))
+            self.assertNotEqual(text, seen[-1])
+            seen.append(text)
+
+    def test_session_options(self):
+        for flags in [["--repeat", "2"], ["--engine", "vm"], ["--source-view"]]:
+            self.assertEqual(self.cli("session", "--expr", "1", *flags, status=2).stdout, "")
+
     def test_staged_symbols(self):
         (self.root / "order.nix").write_text(
             'let z = alias; alias = x: x; in [ [z] [alias] ([z] == [alias]) ]')

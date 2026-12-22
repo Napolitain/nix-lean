@@ -115,7 +115,7 @@ theorem no_space (ops : Ops) (files : Files) :
     let s : Machine := {config := {files, maxCells := 1}, heap := #[.evaluating]}
     (bindings ops {} {} true paired.group none).run.run s =
       pure (.error ⟨"resource", "heap cell limit exceeded", {}⟩, s) := by
-  exact install_full ops {} {} paired _ (Nat.le_refl _) (by decide)
+  exact install_full ops {} {} paired _ (Nat.le_refl _) rfl (by decide)
 
 private def stream : Code := {loop with
   kind := .singleton, site := col 9, use := col 11, extra := some ("y", col 20)}
@@ -237,7 +237,7 @@ theorem partial_install (prim : Primitives) (files : Files) (requests : List (In
       .suspended (stream.job {} 2)]}
     (Interleave.run prim {} three requests).run.run s =
       pure (.error ⟨"resource", "heap cell limit exceeded", {}⟩, final) ∧ Protects s final := by
-  exact Interleave.short_run prim {} three (family files 3) (Nat.lt_succ_self _) rfl requests
+  exact Interleave.short_run prim {} three (family files 3) (Nat.lt_succ_self _) rfl rfl requests
 
 #print axioms same_demands
 #print axioms shared_limit

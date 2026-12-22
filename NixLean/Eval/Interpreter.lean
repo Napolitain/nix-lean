@@ -5,7 +5,7 @@ namespace NixLean.Runtime
 
 abbrev Primitives := Ops → Pos → String → List Addr → EvalM Value
 
-private def apply (prim : Primitives) (ops : Ops) (p : Pos) (f : Value) (a : Addr) :
+def applyValue (prim : Primitives) (ops : Ops) (p : Pos) (f : Value) (a : Addr) :
     EvalM Value := do
   bump fun s => { s with applications := s.applications + 1 }
   match f with
@@ -119,7 +119,7 @@ def operations (prim : Primitives) : Nat → Ops
   | n + 1 => {
       eval := fun env e => eval (operations prim n) env e
       force := fun p a => force (operations prim n) p a
-      apply := fun p f a => apply prim (operations prim n) p f a
+      apply := fun p f a => applyValue prim (operations prim n) p f a
       equal := fun p a b => equal (operations prim n) p a b
       less := fun p a b => less (operations prim n) p a b
       coerce := fun p m c v => coerce (operations prim n) p m c v
@@ -134,7 +134,7 @@ def sharedOperations (prim : Primitives) : Nat → Ops
     let next := Thunk.mk fun _ => sharedOperations prim n
     { eval := fun env e => eval next.get env e
       force := fun p a => force next.get p a
-      apply := fun p f a => apply prim next.get p f a
+      apply := fun p f a => applyValue prim next.get p f a
       equal := fun p a b => equal next.get p a b
       less := fun p a b => less next.get p a b
       coerce := fun p m c v => coerce next.get p m c v

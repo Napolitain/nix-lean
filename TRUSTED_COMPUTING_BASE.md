@@ -58,6 +58,11 @@ does not extend to every caller. In particular, legal-history premises
 of the forcing theorem still need a compositional proof for arbitrary
 builtins and imports.
 
+`nixlean session` compares old and new values and skips a comparison when both
+are the same object in memory. This pointer test is installed with
+`implemented_by`, so no theorem covers it. The [engine](docs/REUSE.md) as a whole
+is tested, not proved. The other commands do not use either.
+
 ## File and environment contract
 
 The caller selects a **trusted, stable source tree**. The initial file

@@ -6,6 +6,8 @@ open NixLean.Runtime
 
 def help := "NixLean 0.1.0\n\n" ++
   "  nixlean eval (--expr EXPR | --file PATH) [--json | --raw]\n" ++
+  "  nixlean session (--expr EXPR | --file PATH) [--json | --raw]\n" ++
+  "                            answer again after each input line, reusing unchanged work\n" ++
   "  nixlean describe (--expr ATTRS | --file PATH) [--paths]  read-only derivation inputs\n" ++
   "  nixlean graph (--expr DERIVATION | --file PATH)  read-only derivation closure\n" ++
   "  nixlean parse PATH [--quiet]\n" ++
@@ -89,21 +91,25 @@ private def flags (o : Options) : List String → Except String Options
     if o.repeatCount == 0 then throw "--repeat requires a positive count"
     if o.depth > 2048 then throw "--max-depth cannot exceed 2048"
     if o.dump && o.command != "compile" then throw "--dump-bytecode requires compile"
-    let executes := ["eval", "describe", "graph"].contains o.command
+    let executes := ["eval", "session", "describe", "graph"].contains o.command
+    -- These commands only plan derivations when asked to.
+    let planned := ["eval", "session"].contains o.command
+    if o.command == "session" && (o.engine != "interpreter" || o.repeatCount != 1) then
+      throw "session requires the interpreter and evaluates once per input line"
     if o.engine != "vm" && executes && (!o.fold || !o.prune) then
       throw "optimization switches require --engine vm"
-    if o.sourceView && (!executes || o.engine != "interpreter" || (!o.readOnly && o.command == "eval")) then
+    if o.sourceView && (!executes || o.engine != "interpreter" || (!o.readOnly && planned)) then
       throw "--source-view requires read-only evaluation"
-    if !o.batchStat && (!executes || o.engine != "interpreter" || (!o.readOnly && o.command == "eval")) then
+    if !o.batchStat && (!executes || o.engine != "interpreter" || (!o.readOnly && planned)) then
       throw "--no-batch-stat requires read-only evaluation"
-    if !o.metadataHelper && (!executes || o.engine != "interpreter" || (!o.readOnly && o.command == "eval")) then
+    if !o.metadataHelper && (!executes || o.engine != "interpreter" || (!o.readOnly && planned)) then
       throw "--no-metadata-helper requires read-only evaluation"
     if let some n := o.narBytes then
-      unless executes && o.engine == "interpreter" && (o.readOnly || o.command != "eval") do
+      unless executes && o.engine == "interpreter" && (o.readOnly || !planned) do
         throw "--max-nar-bytes requires read-only evaluation"
       if n > Source.maxAllowedBytes then throw "--max-nar-bytes cannot exceed 268435456"
     if let some n := o.derivationBytes then
-      unless executes && o.engine == "interpreter" && (o.readOnly || o.command != "eval") do
+      unless executes && o.engine == "interpreter" && (o.readOnly || !planned) do
         throw "--max-derivation-bytes requires read-only evaluation"
       if n > 33554432 then throw "--max-derivation-bytes cannot exceed 33554432"
     if o.paths && o.command != "describe" then throw "--paths requires describe"
@@ -201,7 +207,7 @@ private def flags (o : Options) : List String → Except String Options
 
 def options : List String → Except String Options
   | command :: args => do
-    unless ["parse", "compile", "eval", "describe", "graph"].contains command do throw s!"unknown command '{command}'"
+    unless ["parse", "compile", "eval", "session", "describe", "graph"].contains command do throw s!"unknown command '{command}'"
     flags { command } args
   | [] => .error "expected a command"
 

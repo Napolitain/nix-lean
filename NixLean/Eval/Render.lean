@@ -11,6 +11,7 @@ private def sourceString (p : Pos) (path : String) (core : Bool) : EvalM NixStri
   unless (← get).config.readOnly do
     failAt p "unsupported" "coercing a path here requires a Nix store copy"
   let key := CorePackage.cacheKey core path
+  noteSource path
   if let some name := (← get).sourceNames[key]? then return ⟨name, [.path name]⟩
   let base := (← get).config.files
   let source := (if core then CorePackage.files base else base).sourceReader

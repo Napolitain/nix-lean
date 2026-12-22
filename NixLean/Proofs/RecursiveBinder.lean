@@ -90,7 +90,7 @@ private theorem assoc {α β γ} (x : EvalM α) (f : α → EvalM β) (g : β �
 theorem single_binder (ops : Ops) (p : Pos) (outer : Env) (c : Code) :
     bindings ops p outer true c.single none = (do
       let a ← alloc .reserved p
-      putCell a (.suspended (c.inScope (outer.extend (c.first a))))
+      bindCell a (.suspended (c.inScope (outer.extend (c.first a))))
       pure (c.first a, {})) := by
   simp only [bindings, Code.single, List.forIn_cons, List.forIn_nil, leftId, List.flatMap_cons,
     bindingNames, List.flatMap_nil, List.append_nil, Option.isSome_none, Bool.false_and,
@@ -120,7 +120,7 @@ theorem pair_binder (ops : Ops) (p q : Pos) (outer : Env) (c : Code) (y : String
       let a ← alloc .reserved p
       let b ← resolveSlot a
       let frame := (c.first a).insert y b
-      putCell a (.suspended (c.inScope (outer.extend frame)))
+      bindCell a (.suspended (c.inScope (outer.extend frame)))
       pure (frame, {})) := by
   simp only [bindings, Code.pair, List.forIn_cons, List.forIn_nil, leftId, List.flatMap_cons,
     bindingNames, List.flatMap_nil, List.append_nil, List.cons_append, List.nil_append,
@@ -153,33 +153,43 @@ private theorem resolve (s : Machine) (a : Addr) (direct : s.redirects.isEmpty) 
   rw [resolveSlot, bind_ok g, ite_eq_left direct]
   rfl
 
+private theorem bind_cell (a : Addr) (c : Cell) (s : Machine) (plain : s.config.maxCells ≠ 0) :
+    (bindCell a c).run.run s = pure (.ok (), {s with heap := Heap.write s.heap a c}) := by
+  show (pure (Except.ok (), if s.config.maxCells = 0 then s.install a c
+    else {s with heap := Heap.write s.heap a c}) : IO (Except Diagnostic Unit × Machine)) = _
+  rw [ite_eq_right plain]
+
 theorem install (ops : Ops) (p : Pos) (outer : Env) (c : Code) (s : Machine)
     (space : s.heap.size < s.config.maxCells) (name : c.name ≠ "__curPos")
     (direct : s.redirects.isEmpty) :
     (bindings ops p outer true c.group none).run.run s =
       pure (.ok (c.frame s.heap.size, {}), c.install outer s) := by
   rw [Code.install, ← replace_last s.heap .reserved (.suspended (c.job outer s.heap.size))]
+  have plain : s.config.maxCells ≠ 0 := Nat.ne_of_gt (Nat.zero_lt_of_lt space)
   cases extra : c.extra with
   | none =>
-    simp only [Code.group, extra, single_binder, bind_ok (reserve s p space), Code.job,
+    simp only [Code.group, extra, single_binder, bind_ok (reserve s p space),
+      bind_ok (bind_cell _ _ {s with heap := s.heap.push .reserved} plain), Code.job,
       Code.scope, Code.frame]
     rfl
   | some pair =>
     obtain ⟨y, q⟩ := pair
     have lookup := resolve {s with heap := s.heap.push .reserved} s.heap.size direct
     simp only [Code.group, extra, pair_binder _ _ _ _ _ _ name, bind_ok (reserve s p space),
-      bind_ok lookup, Code.job, Code.scope, Code.frame]
+      bind_ok lookup, bind_ok (bind_cell _ _ {s with heap := s.heap.push .reserved} plain),
+      Code.job, Code.scope, Code.frame]
     rfl
 
 theorem install_full (ops : Ops) (p : Pos) (outer : Env) (c : Code) (s : Machine)
-    (full : s.config.maxCells ≤ s.heap.size) (name : c.name ≠ "__curPos") :
+    (full : s.config.maxCells ≤ s.heap.size) (ordinary : s.config.recordCells = 0) (name : c.name ≠ "__curPos") :
     (bindings ops p outer true c.group none).run.run s =
       pure (.error ⟨"resource", "heap cell limit exceeded", p⟩, s) := by
   have g : (get : EvalM Machine).run.run s = pure (.ok s, s) := rfl
   have fail : (alloc .reserved p).run.run s =
       pure (.error ⟨"resource", "heap cell limit exceeded", p⟩, s) := by
     rw [alloc, bind_ok g, bind_ok (show (pure s.heap.size : EvalM Addr).run.run s =
-      pure (.ok s.heap.size, s) from rfl), bind_ok g, ite_eq_left full]
+      pure (.ok s.heap.size, s) from rfl), bind_ok g, ite_eq_left full, allocFull, bind_ok g,
+      bind_ok g, ite_eq_left (show s.heap.size ≥ s.config.recordCells by omega)]
     rfl
   cases extra : c.extra with
   | none => rw [Code.group, extra, single_binder, bind_error fail]
