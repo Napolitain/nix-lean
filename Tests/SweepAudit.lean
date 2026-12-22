@@ -3,6 +3,7 @@ import NixLean.Proofs.Sweep
 open NixLean.Reuse
 
 #print axioms Sweep.Sound.means
+#print axioms Sweep.Sound.ahead
 #print axioms Sweep.Sound.step
 #print axioms Sweep.Sound.run
 #print axioms Sweep.Sound.stop

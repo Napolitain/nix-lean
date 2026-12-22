@@ -26,6 +26,7 @@ class Program:
             self.files[f"m{i}.nix"] = self.module(i)
         self.files["dir/one"] = "1"
         self.executable = False
+        self.mistake = None
 
     def text(self):
         return "".join(self.rng.choice("xyz \n") for _ in range(self.rng.randint(0, 6)))
@@ -87,7 +88,11 @@ in self
     def edit(self):
         """Change one thing, as a person would. Sometimes nothing changes."""
         r = self.rng
-        kind = r.randrange(13)
+        if self.mistake and r.random() < .7:
+            name, text = self.mistake
+            self.files[name], self.mistake = text, None
+            return
+        kind = r.randrange(14)
         if kind == 0: self.files["data.txt"] = self.text()
         elif kind in (1, 2): self.files["list.nix"] = self.numbers()
         elif kind == 3: self.files["dir/two"] = "2"
@@ -96,6 +101,12 @@ in self
             name = f"m{r.randrange(3)}.nix"
             self.files[name] = "# moved\n" + self.files[name]
         elif kind == 6 and r.random() < .3: self.files["list.nix"] = "[ ( ]"
+        elif kind == 13:
+            # A syntax error or an undefined name, usually corrected next.
+            name = r.choice(["m0.nix", "m1.nix", "m2.nix", "list.nix"])
+            text = self.files[name]
+            self.mistake = name, text
+            self.files[name] = r.choice([text + ")", text.replace("]", "] ++ [ nowhere ]", 1), text.replace("=", "= =", 1)])
         elif kind == 12: self.executable = not self.executable
         elif kind == 7:
             i = r.randrange(3)

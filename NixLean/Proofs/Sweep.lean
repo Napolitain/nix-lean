@@ -40,6 +40,28 @@ theorem Sweep.Sound.means {s : Sweep A W V} {rest : List A} (h : s.Sound p place
     rw [← hv]
     exact ih _ before r.1 rfl e' he' settled fun b hb => by have := low b hb; omega
 
+omit [DecidableEq W] [DecidableEq V] in
+/-- Results above unvisited ones are right as well if nothing below them is in
+    doubt. `clean` is what a search from such a result down to settled ones
+    went through. -/
+theorem Sweep.Sound.ahead {s : Sweep A W V} {rest : List A} (h : s.Sound p place rest)
+    {clean : A → Prop} (sure : ∀ a, clean a → s.doubt a = false)
+    (closed : ∀ a e, clean a → s.saved a = some e → ∀ r ∈ e.reads,
+      clean r.1 ∨ (s.doubt r.1 = false ∧ ∀ b ∈ rest, place r.1 ≤ place b)) :
+    ∀ a e, clean a → s.saved a = some e → p.Means a e.value := by
+  intro a
+  induction hn : place a using Nat.strongRecOn generalizing a with
+  | _ n ih =>
+    intro e in_ he
+    subst hn
+    refine ⟨e.reads, ?_⟩
+    rw [← h.work a e he (sure a in_)]
+    refine fresh_of_replay (h.honest a e he) fun r hr => ?_
+    obtain ⟨before, ⟨e', he', hv⟩, _⟩ := h.reads a e he (sure a in_) r hr
+    rw [← hv]
+    rcases closed a e in_ he r hr with more | ⟨clear, low⟩
+    · exact ih _ before r.1 rfl e' more he'
+    · exact h.means r.1 e' he' clear low
 omit [DecidableEq A] [DecidableEq W] [DecidableEq V] in
 /-- A run on right answers is a fresh run, and its reads were all known. -/
 private theorem follow_fresh {known : A → Option V} (right : ∀ a v, known a = some v → p.Means a v)

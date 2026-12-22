@@ -331,6 +331,24 @@ def extract (p : Packed) (i j : Nat) : Array Nat := Id.run do
 
 end Packed
 
+/-- A set of addresses with one byte each. Addresses past the end are never in
+    it. The count makes the common empty set cheap to recognize. -/
+structure Marks where
+  bytes : ByteArray := .empty
+  count : Nat := 0
+  deriving Inhabited
+
+namespace Marks
+
+@[inline] def zeros (n : Nat) : Marks := ⟨⟨Array.replicate n 0⟩, 0⟩
+@[inline] def get (m : Marks) (a : Addr) : UInt8 := if h : a < m.bytes.size then m.bytes[a] else 0
+@[inline] def contains (m : Marks) (a : Addr) : Bool := m.get a == 1
+@[inline] def isEmpty (m : Marks) : Bool := m.count == 0
+@[inline] def erase (m : Marks) (a : Addr) : Marks :=
+  if m.contains a then { bytes := m.bytes.set! a 0, count := m.count - 1 } else m
+
+end Marks
+
 /-- What the reuse engine keeps. Most values never run again after the first
     version. So only the work and links of a value have a slot per address, and
     tables hold what later versions changed. An address without an entry in
@@ -347,7 +365,8 @@ structure Track where
   stamps : Std.HashMap Addr Nat := {}
   changes : Std.HashMap Addr Nat := {}
   runs : Std.HashMap Addr Nat := {}
-  /-- The last version that used an address. Not kept during the first. -/
+  /-- The addresses that this version used, with the length of `recent` at the
+      first use. Not kept during the first version. -/
   uses : Std.HashMap Addr Nat := {}
   /-- Something these values read, directly or not, may have changed since they
       were last checked. This outlives a version that does not demand them. -/
@@ -363,6 +382,15 @@ structure Track where
   level : Nat := 0
   todo : Std.TreeMap Nat Addr := {}
   running : Array Addr := #[]
+  /-- The next demand comes from the queue and not from a value. No value rests
+      on its answer, so it is not a use. -/
+  probe : Bool := false
+  /-- Values above `level` that can reach nothing queued, with everything that
+      lies between them and settled values. None of them ran in this version, so
+      the index knows all their reads. `walked` counts the steps of finding
+      them. -/
+  clean : Marks := {}
+  walked : Nat := 0
   -- Former values of addresses with new work that has not run yet.
   prior : Std.HashMap Addr Cell := {}
   stale : Std.HashSet Addr := {}
@@ -386,7 +414,7 @@ structure Track where
       the version started. -/
   clock : Nat := 1
   began : Nat := 0
-  /-- Values that ran or were checked since the last disturbance. -/
+  /-- Values that ran or were checked in this version, in that order. -/
   recent : Array Addr := #[]
   /-- How often an address changed after it was used in the same version. -/
   disturbed : Nat := 0
@@ -398,7 +426,7 @@ namespace Track
 @[inline] def stampOf (t : Track) (a : Addr) : Nat := t.stamps.getD a 1
 @[inline] def changeOf (t : Track) (a : Addr) : Nat := t.changes.getD a 1
 @[inline] def runOf (t : Track) (a : Addr) : Nat := t.runs.getD a 1
-@[inline] def usedNow (t : Track) (a : Addr) : Bool := t.epoch != 1 && t.uses.getD a 1 == t.epoch
+@[inline] def usedNow (t : Track) (a : Addr) : Bool := t.uses.contains a
 
 /-- Bounds of the recorded reads of a value within `links`. -/
 @[inline] def readRange (t : Track) (a : Addr) : Nat × Nat :=
@@ -638,6 +666,31 @@ def Cell.isReserved : Cell → Bool
   | .reserved => true
   | _ => false
 
+/-- Remove the values that can reach the ones on the stack. Only values in the
+    set are followed, since it has everything in between. -/
+private partial def forget (rows readers : @& Packed) (clean : Marks) (stack : Array Addr) :
+    Marks :=
+  if h : stack.size > 0 then
+    let x := stack[stack.size - 1]
+    let (clean, stack) := row clean stack.pop (rows.get (x + 1)) (rows.get (x + 2))
+    forget rows readers clean stack
+  else clean
+where
+  row (clean : Marks) (stack : Array Addr) (i j : Nat) : Marks × Array Addr :=
+    if i < j then
+      let r := readers.get i
+      if clean.contains r then row (clean.erase r) (stack.push r) (i + 1) j else row clean stack (i + 1) j
+    else (clean, stack)
+
+/-- Note that a value is suspect. A suspect that was neither clean nor settled
+    is not below any clean value. -/
+def Track.doubt (t : Track) (a : Addr) : Track :=
+  let t := { t with suspects := t.suspects.insert a }
+  if t.clean.isEmpty then t else
+  let clean := t.clean
+  let t := { t with clean := {} }
+  { t with clean := forget t.rows t.readers (clean.erase a) #[a] }
+
 /-- Everything that read this address must be checked before it is used again.
     Normally this includes indirect readers, and those of a suspect value are
     already suspect. In the eager phase a reader above the current level only
@@ -648,12 +701,13 @@ def Track.markReaders (t : Track) (a : Addr) : Track := Id.run do
   let mut suspects := t.suspects
   let mut count := t.marked
   let mut todo := t.todo
+  let mut clean := t.clean
   let order := t.order
   let eager := t.eager
   let level := t.level
   let runs := t.runs
   let epoch := t.epoch
-  let t := { t with suspects := {}, todo := {} }
+  let t := { t with suspects := {}, todo := {}, clean := {} }
   let mut stack := #[a]
   while h : stack.size > 0 do
     let x := stack[stack.size - 1]
@@ -667,20 +721,42 @@ def Track.markReaders (t : Track) (a : Addr) : Track := Id.run do
         suspects := suspects.insert r
         count := count + 1
         let place := order.get r
+        if !clean.isEmpty && (place ≤ level || clean.contains r || t.stampOf r ≥ t.began) then
+          clean := forget rows readers (clean.erase r) #[r]
         if eager && place > level then todo := todo.insert place r
         else stack := stack.push r
-  return { t with suspects, marked := count, todo }
+  return { t with suspects, marked := count, todo, clean }
+
+/-- Values that ran or were checked in this version and rest on an address in
+    `on`, by their latest reads. The index does not know those yet. A value is
+    listed after what it read, so one pass finds nearly all of them, and it can
+    start at the first use of the address. -/
+private partial def Track.resting (t : @& Track) (start : Nat) (on : Std.HashSet Addr) (found : Array Addr) :
+    Array Addr :=
+  let (on', found') := pass start on found
+  if found'.size == found.size then found else t.resting start on' found'
+where
+  pass (k : Nat) (on : Std.HashSet Addr) (found : Array Addr) : Std.HashSet Addr × Array Addr :=
+    if h : k < t.recent.size then
+      let r := t.recent[k]
+      if on.contains r then pass (k + 1) on found
+      else
+        let (i, j) := t.readRange r
+        if any on i j then pass (k + 1) (on.insert r) (found.push r) else pass (k + 1) on found
+    else (on, found)
+  any (on : @& Std.HashSet Addr) (i j : Nat) : Bool :=
+    if i < j then on.contains (t.links.get i) || any on (i + 1) j else false
 
 /-- The contents of an address changed. If this version already used the former
-    contents, whatever ran since then may rest on them and is checked again.
-    Values that are still running notice it by the counter. -/
+    contents, whatever rests on them is checked again. Values that are still
+    running notice it by the counter. -/
 def Track.change (t : Track) (a : Addr) (used : Bool) : Track :=
   let clock := t.clock + 1
   let t := { t with clock, changes := t.changes.insert a clock }.markReaders a
   if !used then t else
-    let recent := t.recent
-    let t := { t with recent := #[], disturbed := t.disturbed + 1 }
-    recent.foldl (init := t) fun t r => { t with suspects := t.suspects.insert r }.markReaders r
+    let found := t.resting (t.uses.getD a 0) {a} #[]
+    let t := { t with disturbed := t.disturbed + 1 }
+    found.foldl (init := t) fun t r => (t.doubt r).markReaders r
 
 /-- Leave the eager phase. Afterwards suspects are closed under readers. -/
 def Track.settle (t : Track) : Track :=

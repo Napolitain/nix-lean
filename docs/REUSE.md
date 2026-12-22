@@ -106,14 +106,23 @@ records the reads, the children and the work of every value.
   answer, reads before readers. Values whose reads did not change are never
   visited. This work has a step budget, because it can reach values that the new
   version no longer needs and that need not terminate.
+* **Looking ahead.** A value that runs again can read one whose turn has not
+  come. The engine follows the recorded reads below that value, down to settled
+  ones. If none of them is waiting, the answer is still valid. Otherwise only
+  the values in between are checked at once. A second budget limits these
+  walks. When it runs out, the top-down phase takes over.
 * **Top-down after that.** The outer expression runs again and checks whatever
   is still in doubt, as in the algorithm below.
 * **Files.** Each value owns its observations of files outside the store. They
   are repeated before the next version and compared exactly.
 
-If an address changes after the same version has already used it, all values
-that ran since are checked again. Infinite recursion, limits and overridden
-bindings of a recursive set lead to a full evaluation.
+* **Broken files.** A changed file with a syntax error or an undefined name
+  gets a short evaluation from scratch, which finds the error. The previous
+  version stays as it was. Undoing the mistake then runs nothing again.
+
+If an address changes after the same version has already used it, the values
+that rest on it and ran since are checked again. Infinite recursion, limits and
+overridden bindings of a recursive set lead to a full evaluation.
 
 [Random programs](../Tests/Incremental.py) compare every answer of a session with
 a new process, including the text of errors. They edit expressions, imported
@@ -123,7 +132,7 @@ files, directories, source trees and file modes, and break files on purpose.
 python3 Tests/Incremental.py --cases 1000 --seed 40000
 ```
 
-The last run before publication compared 9,820 incremental answers from 1,000
+The last run before publication compared 9,152 incremental answers from 1,000
 programs without a difference. Earlier runs found several real defects, each
 fixed since. Testing cannot exclude more.
 
@@ -135,24 +144,27 @@ runs from the request to the answer.
 
 | Edit | Median | Slowest | Values run |
 |---|---:|---:|---:|
-| Change the host name | 5 ms | 5 ms | 189 |
-| Add a package | 10 ms | 11 ms | 811 |
-| Add a user to a group | 8 ms | 8 ms | 220 |
-| Open a firewall port, on a new line | 121 ms | 131 ms | 2,786 |
-| Add a comment line, moving every position | 25 ms | 26 ms | 81 |
-| Disable nginx | 439 ms | 539 ms | 49,109 |
+| Change the host name | 13 ms | 17 ms | 189 |
+| Add a package | 13 ms | 13 ms | 849 |
+| Add a user to a group | 9 ms | 10 ms | 220 |
+| Open a firewall port, on a new line | 36 ms | 41 ms | 2,863 |
+| Add a comment line, moving every position | 34 ms | 34 ms | 81 |
+| Disable nginx | 586 ms | 587 ms | 65,905 |
 
-A new Nix process took 1.8 s (median of seven). This compares a warm session
+A new Nix process took 2.2 s (median of seven). This compares a warm session
 with a cold process, because Nix has no comparable mode for this expression.
+Other programs were running, so compare the times with each other and not with
+those of another run.
 
 A session has costs:
 
-* The first answer took 10.7 s. `nixlean eval` took 7.7 to 8.1 s.
-* After each answer it spends 0.4 s on an index for the next one. An edit that
-  arrives during that time waits.
-* It needs 2.0 GB after the first answer and peaked at 2.2 GB in this run.
-  `nixlean eval` needs 1.5 GB and Nix 0.6 GB. Values that are no longer needed
-  are not freed, and the records of values that ran again only grow.
+* The first answer took 13.6 s. In a quieter run it took 10.7 s, and `nixlean
+  eval` took 7.7 to 8.1 s.
+* After each answer it spends about 0.5 s on an index for the next one. An edit
+  that arrives during that time waits.
+* It needs 2.0 GB. `nixlean eval` needs 1.5 GB and Nix 0.6 GB. Values that are
+  no longer needed are not freed, and the records of values that ran again only
+  grow.
 
 ```sh
 python3 Benchmarks/reuse/session.py --nixpkgs "$NIXLEAN_NIXPKGS"
@@ -211,6 +223,9 @@ session:
   and the store is ready for the next edit. The phase may stop anywhere, give
   up on any address and run work that the new version does not need.
 * `session_complete`: if the fresh evaluation finishes, the session answers.
+* `Sweep.Sound.ahead`: a result above values that still wait is right if a
+  search below it, down to settled results, meets nothing in doubt. This is the
+  condition for looking ahead.
 * `order_exists`: every finished version has an order with reads before
   readers, so the assumption about the order can always be met.
 
@@ -227,6 +242,8 @@ such a program. A connected proof must also establish that:
   creates new ones and can give a former address new work halfway through
 * the index, the queue and the clock of the engine find every reader that the
   model puts in doubt
+* a value that ran may have read a later one, after looking ahead. In the model
+  a value only reads earlier ones when it is settled
 * traces, warnings and resource limits behave as in a fresh evaluation, or
   force one
 

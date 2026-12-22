@@ -441,13 +441,26 @@ in [ (pos "zeta") (pos "apple") (pos "args") ]
             text, stats = answer()
             self.assertEqual((text, stats["full"]), (expected, ""))
         # A mistake in either file is an answer, and correcting it is an edit.
-        for edited, source in [(dep, "{ x = 7; }"), (main, "import ./dep.nix")]:
-            edited.write_text("{ x = ; }")
-            text, stats = answer()
-            self.assertTrue(text.startswith(f"error: {edited}:1:7: error[syntax]"), text)
-            self.assertEqual(stats["full"], "")
-            edited.write_text(source)
-            self.assertEqual(answer()[1]["full"], "")
+        # A broken import does not disturb the last good version: undoing the
+        # mistake runs nothing again.
+        good = answer()[0]
+        for mistake, category in [("{ x = ; }", "syntax"), ("{ x = y; }", "undefined")]:
+            for edited, full in [(dep, "broken file"), (main, "")]:
+                source = edited.read_text()
+                edited.write_text(mistake)
+                text, stats = answer()
+                self.assertTrue(text.startswith(f"error: {edited}:1:7: error[{category}]"), text)
+                self.assertEqual(stats["full"], full)
+                edited.write_text(source)
+                text, stats = answer()
+                self.assertEqual((text, stats["full"], stats["reran"]), (good, "", 0))
+        # If the broken file does not decide the answer, the others still count.
+        main.write_text("if true then 4 else import ./dep.nix")
+        dep.write_text("{ x = ; }")
+        self.assertEqual(answer()[0], "4")
+        dep.write_text("{ x = 7; }")
+        main.write_text("import ./dep.nix")
+        self.assertEqual(answer()[0], "{ x = 7; }")
         dep.write_text('throw "no"')
         self.assertTrue(answer()[0].endswith("error[throw]: no"))
         proc.stdin.close()

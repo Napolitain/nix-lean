@@ -32,14 +32,106 @@ private inductive Status where
       else .ready
     | _ => .rerun
 
+/-- Whether a value was settled in this version, given that it is complete and
+    neither stale nor suspect. -/
+@[inline] private def settled (t : @& Track) (a : @& Addr) : Bool :=
+  let place := t.order.get a
+  (place != 0 && place ≤ t.level) || (t.workOf a).isReserved || t.stampOf a ≥ t.began
+
+@[inline] private def pending (s : @& Machine) (a : @& Addr) : Bool :=
+  let t := s.track
+  t.suspects.contains a || t.stale.contains a || !s.heap[a]!.completed
+
 /-- Whether an old value is demanded before its turn in the eager phase. -/
 @[noinline] private def early (s : @& Machine) (a : @& Addr) : Bool :=
   let t := s.track
-  if !t.eager then false else
-  if (t.workOf a).isReserved || t.suspects.contains a then false
-  else
+  t.eager && !settled t a && !t.clean.contains a && !pending s a
+
+/-! A walk marks each value it meets with one byte: 1 when it is clean, 2 while
+    its reads are visited, and 3 when it can reach something pending. Only the
+    first remains afterwards. -/
+
+private structure Walk where
+  marks : ByteArray
+  /-- Values marked 3. -/
+  dirty : Array Addr := #[]
+  /-- The values among them that were not pending yet. -/
+  found : Array Addr := #[]
+  steps : Nat := 0
+  complete : Bool := true
+  deriving Inhabited
+
+private def markOf (marks : @& ByteArray) (a : Addr) : UInt8 := if h : a < marks.size then marks[a] else 0
+
+private def reaches (links : @& Packed) (marks : @& ByteArray) (i j : Nat) : Bool :=
+  if i < j then markOf marks (links.get i) == 3 || reaches links marks (i + 1) j else false
+termination_by j - i
+
+private def pushUnmarked (links : @& Packed) (marks : @& ByteArray) (i j : Nat) (stack : Array Nat) : Array Nat :=
+  if i < j then
+    let r := links.get (j - 1)
+    pushUnmarked links marks i (j - 1) (if markOf marks r == 1 then stack else stack.push (2 * r))
+  else stack
+termination_by j - i
+
+/-- Follow the reads below a value down to settled ones. An odd stack entry
+    closes a value after its reads. -/
+private partial def walk (s : @& Machine) (limit steps : Nat) (marks : ByteArray) (dirty found : Array Addr)
+    (stack : Array Nat) : Walk :=
+  if h : stack.size > 0 then
+    let top := stack[stack.size - 1]
+    let stack := stack.pop
+    let a := top / 2
+    let t := s.track
+    let (i, j) := t.readRange a
+    if top % 2 == 1 then
+      if reaches t.links marks i j then walk s limit steps (marks.set! a 3) (dirty.push a) (found.push a) stack
+      else walk s limit steps (marks.set! a 1) dirty found stack
+    else
+      let mark := markOf marks a
+      if mark == 1 || mark == 3 then walk s limit steps marks dirty found stack
+      -- A cycle among old reads has no lowest value to start from.
+      else if mark == 2 || steps ≥ limit then { marks, dirty, found, steps, complete := false }
+      else if pending s a then
+        -- The index of the last version covers everything that can be pending
+        -- below an old value.
+        if a < marks.size then walk s limit steps (marks.set! a 3) (dirty.push a) found stack
+        else { marks, dirty, found, steps, complete := false }
+      else if settled t a || a ≥ marks.size then walk s limit steps marks dirty found stack
+      else
+        -- Read the marks before the update, which would copy them otherwise.
+        let stack := pushUnmarked t.links marks i j (stack.push (2 * a + 1))
+        walk s limit (steps + 1) (marks.set! a 2) dirty found stack
+  else { marks, dirty, found, steps }
+
+private def walkSteps : Nat := 4000000
+
+@[noinline] private def walkFrom (s : @& Machine) (marks : ByteArray) (a : @& Addr) : Walk :=
+  walk s (walkSteps - s.track.walked) 0 marks #[] #[] #[2 * a]
+
+@[noinline] private def takeClean (s : Machine) : ByteArray × Machine :=
+  let marks := s.track.clean.bytes
+  (marks, s.tracked fun t => { t with clean := {} })
+
+/-- Queue what the walk found. An unordered value has no place in the queue, so
+    its readers are suspect too. -/
+private def _root_.NixLean.Runtime.Track.found (t : Track) (w : Walk) : Track :=
+  let t := { t with walked := t.walked + w.steps }
+  if !w.complete then t.settle else
+  let bytes := w.dirty.foldl (init := w.marks) fun marks a => marks.set! a 0
+  -- The count only has to be zero for an empty set.
+  w.found.foldl (init := { t with clean := { bytes, count := bytes.size } }) fun t a =>
     let place := t.order.get a
-    place > t.level || (place == 0 && t.stampOf a < t.began)
+    let t := { t with suspects := t.suspects.insert a }
+    if place == 0 then t.markReaders a else { t with todo := t.todo.insert place a }
+
+/-- A settled value may start to read one whose turn has not come. Find out
+    whether anything queued can still change it. Only the values between the
+    two are checked early, and the phase goes on. -/
+@[noinline] private def ahead (s : Machine) (a : Addr) : Machine :=
+  let (marks, s) := takeClean s
+  let w := walkFrom s marks a
+  s.tracked (·.found w)
 
 /-! Reads of the state go through functions that borrow it. An inlined read
     may be delayed past the next update, which then has to copy whole arrays. -/
@@ -54,7 +146,7 @@ private inductive Status where
 @[noinline] private def usage (s : @& Machine) (a : @& Addr) : Bool × Bool :=
   let t := s.track
   let used := t.usedNow a
-  (t.epoch != 1 && !used, used)
+  (t.epoch != 1 && !used && !t.probe, used)
 
 private structure Context where
   cur : Addr
@@ -93,7 +185,7 @@ private def leave (c : Context) : EvalM Unit := do
 /-- A limit stopped this value. It stays unsettled, and so do its readers,
     until one of them demands it again. -/
 private def _root_.NixLean.Runtime.Track.defer (t : Track) (a : Addr) : Track :=
-  { t with suspects := t.suspects.insert a }.markReaders a
+  (t.doubt a).markReaders a
 
 /-- Record that a value holds as of now. After a disturbance during its run it
     may rest on former contents, so it only holds as of its start. -/
@@ -165,11 +257,11 @@ private def unchanged (ops : Ops) (p : Pos) (a : Addr) : EvalM Bool := do
 
 def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   let (state, used) ← modifyGet fun s : Machine =>
-    -- A settled value may start to read one that is not settled yet.
-    let s := if early s a then s.tracked (·.settle) else s
+    let s := if early s a then ahead s a else s
     let state := if a < s.heap.size then status s a else .ready
     let (note, used) := usage s a
-    let s := if note then s.tracked fun t => { t with uses := t.uses.insert a t.epoch } else s
+    let s := if note then s.tracked fun t => { t with uses := t.uses.insert a t.recent.size }
+      else if s.track.probe then s.tracked fun t => { t with probe := false } else s
     ((state, used), s.tracked fun t =>
       if t.readStack.size > t.readBase && t.readStack.back? == some a then t
       else { t with readStack := t.readStack.push a })
@@ -366,7 +458,7 @@ def arrange (s : Machine) : Machine :=
     let t := { t with order := {} }
     let entered := ByteArray.mk (Array.replicate n 0)
     let order := postorder t 0 (Packed.zeros n) entered (t.readStack.reverse.map (2 * ·))
-    { t with order }
+    { t with order, clean := .zeros n }
 
 structure Session where
   ops : Ops
@@ -410,7 +502,7 @@ private partial def sweep (c : Session) : EvalM Unit := do
     (if s.track.eager then s.track.todo.minEntry? else none, s) | return
   -- The value counts as running even while it is only checked: its readers
   -- have not been marked, and this phase can end before its check does.
-  track fun t => { t with todo := t.todo.erase place, level := place, running := #[a] }
+  track fun t => { t with todo := t.todo.erase place, level := place, running := #[a], probe := true }
   try discard <| c.ops.force c.term.pos a
   catch _ => pure ()
   if ← modifyGet fun s : Machine => (exhausted s, s) then return
@@ -474,18 +566,43 @@ private def _root_.NixLean.Runtime.Track.expire (t : Track) (a : Addr) : Track :
   if place == 0 || t.suspects.contains a then t.markReaders a
   else { t with suspects := t.suspects.insert a, todo := t.todo.insert place a }
 
+/-- The numbers of the observations that no longer hold. -/
+private def changed (s : @& Machine) : IO (Array Nat) := do
+  let mut out := #[]
+  for h : i in [0:s.track.observed.size] do
+    unless ← (s.track.observed[i].2.2).same do out := out.push i
+  return out
+
+/-- Parse a changed file as an import does. This also finds undefined names. -/
+private def parseChanged (s : @& Machine) (parse : String → String → Parser.Symbols → Except Diagnostic (Expr × Array String))
+    (path text : String) : Except Diagnostic (Expr × Array String) := do
+  let (term, added) ← parse text path s.symbols
+  validateScoped term (if s.config.host.isSome then hostNames else [])
+  return (term, added)
+
+/-- Whether a changed import cannot be parsed now. -/
+private def broken (s : @& Machine) (changes : @& Array Nat) : IO Bool := do
+  let some parseImport := s.config.files.parseImport? | return false
+  for i in changes do
+    let some (_, _, o) := s.track.observed[i]? | continue
+    let some (path, _) := o.imported | continue
+    if let .ok text ← s.config.files.read path then
+      if let .error _ := parseChanged s parseImport path text then return true
+  return false
+
 /-- Apply changed files to the previous version. An error asks for a full
     evaluation: state outside the recorded reads may have changed. -/
-private def apply (s : Machine) : IO (Except String Machine) := do
+private def apply (s : Machine) (changes : Array Nat) : IO (Except String Machine) := do
   if !s.redirects.isEmpty then return .error "overrides"
   let mut s := s.tracked fun t => { t with
-    epoch := t.epoch + 1, began := t.clock + 1, clock := t.clock + 1, recent := #[], disturbed := 0
+    epoch := t.epoch + 1, began := t.clock + 1, clock := t.clock + 1, recent := #[], uses := {}, disturbed := 0
     eager := true, level := 0, todo := {}, running := #[], frames := none
-    reran := 0, verified := 0, marked := 0 }
+    reran := 0, verified := 0, marked := 0, walked := 0 }
   let mut parsed : Std.HashMap String String := {}
   let mut sources := false
-  for (a, _, o) in s.track.observed do
-    if ← o.same then continue
+  let observed := s.track.observed
+  for i in changes do
+    let some (a, _, o) := observed[i]? | continue
     sources := sources || o.source
     let place := o.imported.bind fun (path, _) => s.imported[path]?.map (path, ·)
     match place with
@@ -494,12 +611,7 @@ private def apply (s : Machine) : IO (Except String Machine) := do
       let .ok text ← s.config.files.read path | return .error "unreadable import"
       parsed := parsed.insert path text
       let some parseImport := s.config.files.parseImport? | return .error "parser"
-      let names := if s.config.host.isSome then hostNames else []
-      let result := do
-        let (term, added) ← parseImport text path s.symbols
-        validateScoped term names
-        return (term, added)
-      match result with
+      match parseChanged s parseImport path text with
       | .ok (term, added) =>
         let env : Env := { frames := .table s.globals .empty, dir := ((System.FilePath.mk path).parent.getD "/").toString }
         s := { s with symbols := s.symbols.commit added }.install addr (.suspended (.expr env term))
@@ -529,11 +641,25 @@ private def apply (s : Machine) : IO (Except String Machine) := do
     | none => kept := kept.push (a, n, o)
   return .ok (s.tracked fun t => { t with observed := kept })
 
+/-- A file with a syntax error or an undefined name usually decides the answer after little work. A
+    short evaluation from scratch finds that error and leaves the previous
+    version alone, so that the corrected file is compared with the last good
+    one. `none` if it takes longer or finds something else. -/
+private def brief (c : Session) : IO (Option Answer) := do
+  let (a, _) ← start { c with config := { c.config with maxSteps := min c.config.maxSteps sweepSteps } } "broken file"
+  c.log.set #[]
+  match a.text with
+  | .error e => return if ["syntax", "undefined"].contains e.category then some a else none
+  | .ok _ => return none
+
 /-- The answer for the current files, given the outer expression. An error is
     an answer like any other, and the version that has it can be reused. -/
 private def update (c : Session) (previous : Machine) : IO (Answer × Machine) := do
   c.log.set #[]
-  match ← apply previous with
+  let changes ← changed previous
+  if ← broken previous changes then
+    if let some a ← brief c then return (a, previous)
+  match ← apply previous changes with
   | .error reason => start c reason
   | .ok s =>
     c.log.set #[]
