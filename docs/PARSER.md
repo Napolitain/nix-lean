@@ -25,6 +25,25 @@ The parser checks duplicate formals, aliases and static attributes. Dynamic
 keys stay in source order. Variable resolution belongs to a later stage.
 Consequently parsing `x: y` succeeds even though resolving it must fail.
 
+## Atom parsing
+
+The [atom classifier](../NixLean/Syntax/Atom.lean) reads the opening
+token and requests one more token only for `let`. For example,
+`f let { body = 42; }` is an application, while the `let` in
+`f let x = 1; in x` ends the application. In a list, a required
+element starting with the latter form fails at the `let` itself.
+The parser uses the resulting branch directly and constructs a
+recursive list-element parser only after seeing `[`. The compiler can
+specialize `nested` on each recursive callback.
+
+[`Atom.classify_eq`](../NixLean/Proofs/Atom.lean) checks that the
+chosen branch agrees with the previous guard followed by dispatch for
+every token and lookahead. `Atom.starts_eq` covers the decision to
+continue a function application. The theorems concern the grammar
+decision only. [Parser tests](../Tests/Parser.lean) check the resulting
+trees and exact diagnostics for these examples, including a distinction
+between a recursive set and the historical `let { ... }` form.
+
 ## Symbol order and sharing
 
 A direct reference to a previously installed variable can reuse its address.

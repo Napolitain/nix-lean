@@ -78,6 +78,16 @@ private def shapeTests : IO Unit := do
   expectTree "[ f x (f x) ]" fun e => match e with
     | .list [_, _, .loc _ (.app _ _)] => true
     | _ => false
+  expectTree "f let { body = 42; }" fun e => match e with
+    | .app _ (.loc _ (.select (.loc _ (.attrs true _ _)) [.named "body"] none)) => true
+    | _ => false
+  expectTree "f rec { body = 42; }" fun e => match e with
+    | .app _ (.loc _ (.attrs true _ _)) => true
+    | _ => false
+  expectTree "[ f [ x.y ] (f [ x ]) ]" fun e => match e with
+    | .list [_, .loc _ (.list [.loc _ (.select _ [.named "y"] none)]),
+        .loc _ (.app _ (.loc _ (.list [_])))] => true
+    | _ => false
   expectTree "{ a.b = 1; a.c = 2; }" fun e => match e with
     | .attrs false [.assign (.named "a") (.loc _ (.attrs false [_, _] _))] _ => true
     | _ => false
@@ -140,6 +150,18 @@ private def orderingTests : IO Unit := do
 def main : IO Unit := do
   for source in examples do discard (IO.ofExcept (parse source))
   for source in malformed do reject source
+  -- The same lookahead can stop an application or fail at the first
+  -- token of a required list element. Preserve each diagnostic exactly.
+  for (input, message, line, column) in [
+      ("f let x = 1; in x", "expected end of input, found 'let'", 1, 3),
+      ("[ let x = 1; in x ]", "expected an expression, found 'let'", 1, 3),
+      ("[ rec ]", "expected '{', found ']'", 1, 7),
+      ("f [\n  ) ]", "expected an expression, found ')'", 2, 3)] do
+    let .error d := parse input "head-test"
+      | throw (IO.userError s!"unexpectedly accepted {input}")
+    unless d.category == "syntax" && d.message == message &&
+        d.pos == ⟨"head-test", line, column⟩ do
+      throw (IO.userError s!"unexpected atom diagnostic for {input}: {d}")
   reject "\"\x00\"" "serialization"
   reject "''\x00''" "serialization"
   for source in duplicates do reject source "duplicate"

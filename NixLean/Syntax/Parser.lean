@@ -1,4 +1,5 @@
 import NixLean.Syntax.Lexer
+import NixLean.Syntax.Atom
 import NixLean.Syntax.Bindings
 import NixLean.Syntax.Fragments
 
@@ -19,9 +20,11 @@ private def intern (name : String) : P Unit :=
 
 -- These cursor reads and updates occur repeatedly per token. Inlining
 -- lets the compiler eliminate intermediate Except and state-pair values.
+@[inline] private def tokenAt (s : Cursor) (offset : Nat) : Token :=
+  s.tokens[s.index + offset]?.getD ⟨.eof, {}⟩
+
 @[inline] private def peek (offset : Nat := 0) : P Token := do
-  let s ← get
-  return s.tokens[s.index + offset]?.getD ⟨.eof, {}⟩
+  return tokenAt (← get) offset
 
 @[inline] private def current : P TokenKind := do return (← peek).kind
 
@@ -41,8 +44,10 @@ private def tooDeep : P α := do
   throw ⟨"resource", "expression nesting limit exceeded", (← peek).pos⟩
 
 /-- Structural recursion bounds each grammar production. This additional
-    budget bounds the shared call stack when productions are interleaved. -/
-private def nested (parser : P Expr) : P Expr := do
+    budget bounds the shared call stack when productions are interleaved.
+    Specialize on each recursive callback to avoid allocating a wrapper
+    closure around a partially applied production. -/
+@[specialize] private def nested (parser : P Expr) : P Expr := do
   let n := (← get).nesting
   if n ≥ 511 then return ← tooDeep
   modify fun s => { s with nesting := n+1 }
@@ -194,18 +199,14 @@ private def startsPattern : P Bool := do
   | .ident _ => return [.symbol "?", .symbol ",", .symbol "}"].contains following
   | _ => return false
 
-private def startsAtom : P Bool := do
-  match ← current with
-  | .ident _ | .integer _ | .decimal _ | .uri _ | .pathStart _ | .searchPath _ | .homePath _
-  | .symbol "(" | .symbol "[" | .symbol "{" | .symbol "rec"
-  | .symbol "\"" | .symbol "''" => return true
-  | .symbol "let" => return (← peek 1).kind == .symbol "{"
-  | _ => return false
+@[inline] private def atomHead (k : TokenKind) : P (Option Atom.Head) := do
+  let s ← get
+  return Atom.classify k fun _ => (tokenAt s 1).kind
 
-private def atom (sub selected : P Expr) : P Expr := do
-  let t ← peek
-  unless ← startsAtom do expectError "an expression"
-  advance
+@[inline] private def startsAtom : P Bool := do
+  return (← atomHead (← current)).isSome
+
+private def literal (sub : P Expr) (t : Token) : P Expr := do
   let p := t.pos
   match t.kind with
   | .ident x =>
@@ -214,7 +215,6 @@ private def atom (sub selected : P Expr) : P Expr := do
   | .integer n => return .loc p (.int n)
   | .decimal n => return .loc p (.float n)
   | .uri s => return .loc p (.str s)
-  | .symbol "\"" | .symbol "''" => return .loc p (← parts sub t.kind)
   | .searchPath key =>
     let lookup := Expr.loc p (.app (.loc p (.var "__findFile")) (.loc p (.var "__nixPath")))
     return .loc p (.app lookup (.loc p (.str key)))
@@ -238,34 +238,42 @@ private def atom (sub selected : P Expr) : P Expr := do
     -- must survive until the interpolated result is normalized.
     return .loc p (← parts sub .pathEnd #[.hole (.homePath initial)])
   | .pathStart s => return .loc p (← parts sub .pathEnd #[.text s false])
-  | .symbol "(" =>
-    let e ← sub
-    expect ")"
-    return e
-  | .symbol "[" =>
-    let mut items := #[]
-    for _ in [:(← remaining)] do
-      if ← eat "]" then return .loc p (.list items.toList)
-      items := items.push (← selected)
-    expectError "']'"
-  | .symbol "{" =>
-    let (bs, sites) ← bindings sub "}" false
-    return .loc p (.attrs false bs sites)
-  | .symbol "rec" | .symbol "let" =>
-    expect "{"
-    let (bs, sites) ← bindings sub "}" true
-    let set := Expr.loc p (.attrs true bs sites)
-    if t.kind == .symbol "let" then return .loc p (.select set [.named "body"] none)
-    return set
   | _ => expectError "an expression"
+
+private def list (p : Pos) (selected : P Expr) : P Expr := do
+  let mut items := #[]
+  for _ in [:(← remaining)] do
+    if ← eat "]" then return .loc p (.list items.toList)
+    items := items.push (← selected)
+  expectError "']'"
 
 /-- Lists consist of selections, not applications. The second recursive call
     also encodes the tight binding of the selection fallback. -/
 private def selection (sub : P Expr) : Nat → P Expr
   | 0 => tooDeep
   | n+1 => do
-    let p := (← peek).pos
-    let e ← atom sub (nested (selection sub n))
+    let t ← peek
+    let p := t.pos
+    let some head ← atomHead t.kind | expectError "an expression"
+    advance
+    -- Construct the recursive element parser only after an opening '['.
+    let e ← match head with
+      | .list => list p (nested (selection sub n))
+      | .literal => literal sub t
+      | .string => do pure (.loc p (← parts sub t.kind))
+      | .group => do
+        let e ← sub
+        expect ")"
+        pure e
+      | .attrs => do
+        let (bs, sites) ← bindings sub "}" false
+        pure (.loc p (.attrs false bs sites))
+      | .recursive | .legacy => do
+        expect "{"
+        let (bs, sites) ← bindings sub "}" true
+        let set := Expr.loc p (.attrs true bs sites)
+        if let .legacy := head then pure (.loc p (.select set [.named "body"] none))
+        else pure set
     if ← eat "." then
       let path ← attrPath sub
       let fallback ← if ← eat "or" then do pure (some (← nested (selection sub n))) else pure none
