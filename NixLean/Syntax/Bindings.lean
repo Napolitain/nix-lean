@@ -18,9 +18,9 @@ private def names : Binding Expr → List String
   | .inheritFrom _ xs => xs
   | .assign (.dynamic _) _ => []
 
-private def fields : Binding Expr → Option (List (Binding Expr) × FieldSites)
+private def fields : Binding Expr → Option (List (Binding Expr) × FieldSites × Bool)
   | .assign (.named _) e => match e.unloc with
-    | .attrs _ bs sites => some (bs, sites)
+    | .attrs r bs sites => some (bs, sites, r)
     | _ => none
   | _ => none
 
@@ -51,9 +51,9 @@ private def groupAliases (ids : SymbolView) (ordered : List (Nat × Binding Expr
 
 /-- Reorder only the finished recursive group. Stable sorting keeps the
     evaluation order of dynamic keys. -/
-private def orderBindings (ids : SymbolView) (recursive : Bool) (bs : List (Binding Expr)) :
+def orderBindings (ids : SymbolView) (recursive : Bool) (bs : List (Binding Expr)) :
     List (Binding Expr) := Id.run do
-  unless recursive do return bs
+  unless recursive && !ids.deferred do return bs
   let rank (b : Binding Expr) := match b with
     | .assign (.named x) _ | .inheritName x => ids.rank x
     | .inheritFrom _ xs => xs.foldl (fun r x => min r (ids.rank x)) ids.size
@@ -74,7 +74,7 @@ def mergeBindings (ids : SymbolView) (recursive : Bool) (depth : Nat)
   | 0 => throw ⟨"resource", "too many nested attribute definitions", (bs[0]?.map Prod.fst).getD {}⟩
   | d+1 =>
     let mut seen : Std.HashMap String (Pos × Bool) := {}
-    let mut more : Std.HashMap String (List (Pos × List (Binding Expr) × FieldSites)) := {}
+    let mut more : Std.HashMap String (List (Pos × List (Binding Expr) × FieldSites × Bool)) := {}
     let mut unique := #[]
     for (p, b) in bs do
       let mut merged := false
@@ -93,9 +93,12 @@ def mergeBindings (ids : SymbolView) (recursive : Bool) (depth : Nat)
       if let .assign (.named x) rhs := b then
         if let some groups := more[x]? then
           if let .attrs r original originalSites := rhs.unloc then
+            -- Definitions of a recursive set are merged in their final order.
+            if ids.deferred && (r || groups.any (·.2.2.2)) then
+              throw ⟨"deferred", "merged recursive sets need the symbol table", rhs.pos⟩
             let mut children := original.toArray.map (rhs.pos, ·)
             let mut sites := originalSites
-            for (p, group, extra) in groups.reverse do
+            for (p, group, extra, _) in groups.reverse do
               sites := ⟨extra.named ∪ sites.named, sites.dynamic ++ extra.dynamic⟩
               for child in group do children := children.push (p, child)
             let nested ← mergeBindings ids r d children

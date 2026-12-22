@@ -1,6 +1,7 @@
 import NixLean.Compiler.Pipeline
 import NixLean.CLI.Options
 import NixLean.CLI.Files
+import NixLean.CLI.ParseAhead
 import NixLean.Eval.Builtins
 import NixLean.Eval.Reuse
 import NixLean.Store.Description
@@ -115,9 +116,15 @@ private def execute (o : Options) (client : Option Metadata.Client) (retained : 
     let ahead ← match client, modes with
       | some client, some modes => some <$> Ahead.new client modes
       | _, _ => pure none
+    let files := hostFiles root.toString home o.stagedSymbols o.batchStat query modes ahead
+    let loader ← if o.parseAhead && o.command != "session" && (← severalCores) then
+        some <$> Loader.new root.toString home names
+      else pure none
     let config : Config := {
       host := host
-      files := hostFiles root.toString home o.stagedSymbols o.batchStat query modes ahead
+      files := match loader with
+        | some l => l.attach ahead files
+        | none => files
       cwd := cwd
       lookupPath := o.entries.reverse
       maxSteps := o.fuel

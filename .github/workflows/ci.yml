@@ -98,6 +98,8 @@ jobs:
             python3 Tests/JSONNumbers.py
             lake build parse-view
             python3 Tests/ParseView.py
+            lake build parse-ahead
+            .lake/build/bin/parse-ahead "$NIXLEAN_NIXPKGS"
             lake build retention
             python3 Tests/Retention.py --nixpkgs "$NIXLEAN_NIXPKGS" --full > .lake/reachability.json
             cmp Benchmarks/results/heap-reachability.json .lake/reachability.json

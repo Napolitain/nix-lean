@@ -524,6 +524,11 @@ structure Files where
       full-table callback and its exact error behavior by default. -/
   parseImport? : Option (String → String → Parser.Symbols →
     Except Diagnostic (Expr × Array String)) := none
+  /-- A file that was parsed and checked ahead of its import, with its names in
+      grammar order. Its tree still has to be settled. -/
+  takeParsed? : Option (String → BaseIO (Option (Expr × Array String))) := none
+  /-- Told about every other imported file. -/
+  parsed : String → Expr → BaseIO Unit := fun _ _ => pure ()
 
 /-- Host observations are supplied only in the explicitly selected impure
     profile. Time and system are sampled once per command invocation. -/

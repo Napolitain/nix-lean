@@ -97,11 +97,15 @@ and a preservation proof.
   used Clang profiles of the language and synthetic cases took 4.7% fewer
   cycles there and 7.5% fewer on Hello metadata. Link-time optimization and
   `-O2` gave little. Any such build must stay optional and keep training inputs
-  apart from the measured ones.
+  apart from the measured ones. On Apple silicon, profiles from Hello and small
+  module sets together with link-time optimization saved 6.9% of the
+  instructions, 5.5% of the cycles and 4% of the time of a NixOS system.
 * **Shared parse results.** Parsing is a pure function of the source, its
-  path and the home directory, apart from symbol order. A cache keyed by the
-  content hash could serve later processes, and files could be parsed ahead
-  on other cores. Both need the validity rules of the read-only cache model.
+  path and the home directory, apart from symbol order. Files are now
+  [parsed ahead](docs/PARSE-AHEAD.md) on other cores. Next, prove that settling a
+  tree equals parsing with the final table, and start the largest files sooner.
+  A cache keyed by the content hash could also serve later processes. It needs
+  the validity rules of the read-only cache model.
 
 ## Long-term acceptance gates
 

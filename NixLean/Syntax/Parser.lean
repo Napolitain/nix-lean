@@ -186,7 +186,8 @@ private def formals (sub : P Expr) (aliasBefore : Option String) : P (Param Expr
   if let some id := aliasName then
     if seen.contains id then throw ⟨"duplicate", s!"duplicate formal argument '{id}'", aliasPos⟩
   let ids := (← get).symbols
-  let ordered := fields.toList.mergeSort fun a b => ids.rank a.1 ≤ ids.rank b.1
+  let ordered := if ids.deferred then fields.toList else
+    fields.toList.mergeSort fun a b => ids.rank a.1 ≤ ids.rank b.1
   return .pattern ordered ellipsis aliasName positions
 
 /-- Two tokens after the opening brace distinguish a pattern from a set
@@ -414,6 +415,13 @@ def parseTokensWith (tokens : Array Token) (symbols : Symbols) (home : Option St
 def parseImport (input source : String) (symbols : Symbols) (home : Option String := none) :
     Except Diagnostic (Expr × Array String) := do
   let (e, view) ← parseFrame (← Lexer.lex input source) {inherited := some symbols} home
+  return (e, view.added)
+
+/-- Parse without the table of the importer. The names are those of the file
+    in grammar order, and `settle` must order the result. -/
+def parseDeferred (input source : String) (home : Option String := none) :
+    Except Diagnostic (Expr × Array String) := do
+  let (e, view) ← parseFrame (← Lexer.lex input source) {inherited := some {}, deferred := true} home
   return (e, view.added)
 
 def parseTokens (tokens : Array Token) : Except Diagnostic Expr := do

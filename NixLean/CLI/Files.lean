@@ -19,7 +19,7 @@ def nixSystem (machine name : String) : Option String :=
 private def inside (root path : String) : Bool :=
   root == "/" || path == root || path.startsWith (root ++ "/")
 
-private def resolve (root path : String) (forImport : Bool) :
+def resolve (root path : String) (forImport : Bool) :
     IO (Except String (Option String)) := do
   if !inside root path || path.contains '\x00' then return .error "path outside the read root"
   try
@@ -193,7 +193,7 @@ def Ahead.new (client : Metadata.Client) (cache : ModeCache) : IO Ahead :=
 /-- An expression tends to use the other files next to it, such as patches and
     scripts. Ask for their permissions while evaluation goes on. Store objects
     never change, so it does not matter when the reply arrives. -/
-private def Ahead.note (ahead : Ahead) (root path : String) : IO Unit := do
+def Ahead.note (ahead : Ahead) (root path : String) : IO Unit := do
   unless immutablePath path do return
   let some dir := (System.FilePath.mk path).parent | return
   if dir.toString == root || !inside root dir.toString || (← ahead.seen.get).contains dir.toString then return

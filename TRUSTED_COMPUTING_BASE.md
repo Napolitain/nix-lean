@@ -63,6 +63,13 @@ are the same object in memory. This pointer test is installed with
 `implemented_by`, so no theorem covers it. The [engine](docs/REUSE.md) as a whole
 is tested, not proved. The other commands do not use either.
 
+Files that are [parsed ahead](docs/PARSE-AHEAD.md) on other cores are marked as
+permanent, so that threads can share them without counting references. This is
+also installed with `implemented_by`. It assumes that no other thread holds a
+counted reference into such a tree, which the loader ensures by construction
+and no theorem covers. The step that puts names into their final order is tested
+against the ordinary parser, not proved. `--no-parse-ahead` avoids both.
+
 ## File and environment contract
 
 The caller selects a **trusted, stable source tree**. The initial file

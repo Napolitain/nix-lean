@@ -9,6 +9,9 @@ structure SymbolView where
   ids : Symbols := {}
   inherited : Option Symbols := none
   added : Array String := #[]
+  /-- Leave recursive groups and patterns in source order. `settle` orders
+      them once the table of the importer is known. -/
+  deferred : Bool := false
 
 namespace SymbolView
 

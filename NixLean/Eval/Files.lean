@@ -1,5 +1,6 @@
 import NixLean.Eval.Operators
 import NixLean.Runtime.SourceView
+import NixLean.Syntax.Settle
 
 namespace NixLean.Runtime
 
@@ -118,6 +119,25 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
       if let some addr := (← get).imported[cacheKey]? then
         bump fun s => { s with importHits := s.importHits + 1 }
         return ← ops.force p addr
+  let enter (expr : Expr) (checked : Bool) : EvalM Value := do
+    let dir := ((System.FilePath.mk file).parent.getD "/").toString
+    let env : Env := { frames := .table (← get).globals .empty .full, dir }
+    bump fun s => { s with imports := s.imports + 1 }
+    let names := if (← get).config.host.isSome then hostNames else []
+    if let some frame := extra then
+      -- A scoped import can observe caller-provided bindings. Reuse by file
+      -- name alone would confuse distinct callers, even with an empty scope.
+      ofExcept (validateScoped expr (names ++ frame.keys))
+      return ← ops.eval (env.extend frame) expr
+    unless checked do ofExcept (validateScoped expr names)
+    let addr ← if (← get).config.maxCells = 0 then modifyGet (·.shared (.suspended (.expr env expr)))
+      else alloc (.suspended (.expr env expr)) p
+    modify fun s => { s with imported := s.imported.insert cacheKey addr }
+    ops.force p addr
+  if let some take := (if name == "import" && extra.isNone && file == actual then files.takeParsed? else none) then
+    if let some (expr, added) ← (take actual : IO _) then
+      modify fun s => { s with symbols := s.symbols.commit added }
+      return ← enter (Parser.settle (← get).symbols expr) true
   let read := if name == "import" && extra.isNone then files.readImport?.getD files.read else files.read
   let input ← fileResult p (read actual)
   if name == "readFile" then
@@ -132,19 +152,7 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
       let (expr, symbols) ← ofExcept (files.parseWithSymbols input file (← get).symbols)
       modify fun s => { s with symbols }
       pure expr
-  let dir := ((System.FilePath.mk file).parent.getD "/").toString
-  let env : Env := { frames := .table (← get).globals .empty .full, dir }
-  bump fun s => { s with imports := s.imports + 1 }
-  let names := if (← get).config.host.isSome then hostNames else []
-  if let some frame := extra then
-    -- A scoped import can observe caller-provided bindings. Reuse by file
-    -- name alone would confuse distinct callers, even with an empty scope.
-    ofExcept (validateScoped expr (names ++ frame.keys))
-    return ← ops.eval (env.extend frame) expr
-  ofExcept (validateScoped expr names)
-  let addr ← if (← get).config.maxCells = 0 then modifyGet (·.shared (.suspended (.expr env expr)))
-    else alloc (.suspended (.expr env expr)) p
-  modify fun s => { s with imported := s.imported.insert cacheKey addr }
-  ops.force p addr
+  if name == "import" && extra.isNone && file == actual then (files.parsed actual expr : IO _)
+  enter expr false
 
 end NixLean.Runtime

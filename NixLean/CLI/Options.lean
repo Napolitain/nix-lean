@@ -38,6 +38,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --max-cells N              interpreter heap limit\n" ++
   "  --no-batch-stat           query each archived file mode separately\n" ++
   "  --no-metadata-helper      start each metadata tool from the evaluator process\n" ++
+  "  --no-parse-ahead          parse each file only when it is imported\n" ++
   "  --max-nar-bytes N          encoded source limit (16 MiB default, up to 256 MiB)\n" ++
   "  --max-derivation-bytes N   strict field limit (2 MiB default, up to 32 MiB)"
 
@@ -63,6 +64,7 @@ structure Options where
   cells : Nat := 1000000
   batchStat : Bool := true
   metadataHelper : Bool := true
+  parseAhead : Bool := true
   narBytes : Option Nat := none
   derivationBytes : Option Nat := none
   fold : Bool := true
@@ -104,6 +106,8 @@ private def flags (o : Options) : List String → Except String Options
       throw "--no-batch-stat requires read-only evaluation"
     if !o.metadataHelper && (!executes || o.engine != "interpreter" || (!o.readOnly && planned)) then
       throw "--no-metadata-helper requires read-only evaluation"
+    if !o.parseAhead && (!executes || o.engine != "interpreter") then
+      throw "--no-parse-ahead requires the interpreter"
     if let some n := o.narBytes then
       unless executes && o.engine == "interpreter" && (o.readOnly || !planned) do
         throw "--max-nar-bytes requires read-only evaluation"
@@ -195,6 +199,7 @@ private def flags (o : Options) : List String → Except String Options
   | "--max-depth" :: n :: xs => do flags { o with depth := ← requireNat "--max-depth" n } xs
   | "--fuel" :: n :: xs => do flags { o with fuel := ← requireNat "--fuel" n } xs
   | "--no-batch-stat" :: xs => flags { o with batchStat := false } xs
+  | "--no-parse-ahead" :: xs => flags { o with parseAhead := false } xs
   | "--no-metadata-helper" :: xs => flags { o with metadataHelper := false } xs
   | "--max-nar-bytes" :: n :: xs => do
     flags { o with narBytes := some (← requireNat "--max-nar-bytes" n) } xs

@@ -47,3 +47,7 @@ root = "Tests.Lexer"
 [[lean_exe]]
 name = "import-check"
 root = "Tests.ImportSymbols"
+
+[[lean_exe]]
+name = "parse-ahead"
+root = "Tests.ParseAhead"
