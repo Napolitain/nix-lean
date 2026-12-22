@@ -354,7 +354,35 @@ private def checkEffects : IO Unit := do
   unless escaped && (← events.get) == #["start", "throw", "host"] do
     throw <| IO.userError "host failure crossed a language handler incorrectly"
 
+/-- Two numbers share a slot. A write must not touch its neighbour, also at the
+    largest number, and places past the end must read as zero. -/
+def checkPacked : IO Unit := do
+  let edge := Packed.limit - 1
+  let samples := #[0, 1, edge, edge - 1, 1 <<< 30, 12345, edge, edge]
+  let mut plain : Array Nat := #[]
+  let mut packed : Packed := {}
+  for i in [:101] do
+    let x := samples[(i * i + i / 3) % samples.size]!
+    packed := packed.push plain.size x
+    plain := plain.push x
+  let mut zeros := Packed.zeros plain.size
+  for step in [:1000] do
+    let i := step * 37 % plain.size
+    let x := samples[(step * step + step / 7) % samples.size]!
+    plain := plain.set! i x
+    packed := packed.set i x
+    zeros := zeros.set i x
+    unless (packed.set 5000 edge).slots == packed.slots do
+      throw <| IO.userError "write past the end changed a packed array"
+    if step % 50 == 0 || step == 999 then
+      for k in [:plain.size + 10] do
+        unless packed.get k == plain[k]?.getD 0 do
+          throw <| IO.userError s!"packed array differs at {k} after write {step}"
+  unless packed.extract 0 plain.size == plain && zeros.extract 0 plain.size == plain do
+    throw <| IO.userError "packed arrays lost numbers"
+
 def main : IO Unit := do
+  checkPacked
   checkDemand
   checkContexts
   checkEffects
@@ -373,4 +401,4 @@ def main : IO Unit := do
     for compact in [true, false] do
       for batch in [true, false] do
         for n in [:9] do checkCallHeap gen compact batch n
-  IO.println "import symbol state, heap retry, unary calls, exception sharing, lifted IO and string dependency checks passed"
+  IO.println "packed arrays, import symbol state, heap retry, unary calls, exception sharing, lifted IO and string dependency checks passed"

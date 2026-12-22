@@ -69,7 +69,7 @@ nixlean --help
 ```
 
 `nixlean session` stays running and answers again after each edit, reusing
-unchanged work. On a small NixOS server, six typical edits took 5 to 350 ms. A
+unchanged work. On a small NixOS server, six typical edits took 5 to 440 ms. A
 new Nix process took 1.8 s. [How it works and what it costs](docs/REUSE.md).
 
 Run a real library expression from the locked nixpkgs input.

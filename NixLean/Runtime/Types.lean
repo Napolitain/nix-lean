@@ -283,24 +283,80 @@ structure Observed where
   imported : Option (String × String) := none
   same : IO Bool
 
-/-- What the reuse engine keeps for each address. All arrays have the length
-    of the heap. `work` is `reserved` for a value that never ran. -/
+/-- An array of numbers below 2^31. Two of them share a slot, which Lean stores
+    without an allocation of its own. A structure with one field costs nothing,
+    so whoever appends has to know the length. -/
+structure Packed where
+  slots : Array Nat := #[]
+  deriving Inhabited
+
+namespace Packed
+
+def limit : Nat := 1 <<< 31
+
+-- Shifting a `Nat` to the left always takes the big number path of the
+-- runtime, so slots are combined as machine words. They stay below 2^62.
+private def low : UInt64 := 0x7fffffff
+
+/-- The number at a place, or zero outside the array. -/
+@[inline] def get (p : Packed) (i : Nat) : Nat :=
+  let i := i.toUInt64
+  let slot := (p.slots[(i >>> 1).toNat]?.getD 0).toUInt64
+  (if i &&& 1 == 0 then slot &&& low else slot >>> 31).toNat
+
+@[inline] def set (p : Packed) (i x : Nat) : Packed :=
+  let ⟨slots⟩ := p
+  let i := i.toUInt64
+  let k := (i >>> 1).toNat
+  let slot := (slots[k]?.getD 0).toUInt64
+  let slot := if i &&& 1 == 0 then (slot >>> 31) <<< 31 ||| x.toUInt64 else slot &&& low ||| x.toUInt64 <<< 31
+  ⟨slots.setIfInBounds k slot.toNat⟩
+
+/-- Append to an array that holds `size` numbers. -/
+@[inline] def push (p : Packed) (size x : Nat) : Packed :=
+  let ⟨slots⟩ := p
+  let n := size.toUInt64
+  if n &&& 1 == 0 then ⟨slots.push x⟩
+  else
+    let k := (n >>> 1).toNat
+    let slot := (slots[k]?.getD 0).toUInt64
+    ⟨slots.setIfInBounds k (slot ||| x.toUInt64 <<< 31).toNat⟩
+
+def zeros (n : Nat) : Packed := ⟨Array.replicate ((n + 1) / 2) 0⟩
+
+def extract (p : Packed) (i j : Nat) : Array Nat := Id.run do
+  let mut out := #[]
+  for k in [i:j] do out := out.push (p.get k)
+  return out
+
+end Packed
+
+/-- What the reuse engine keeps. Most values never run again after the first
+    version. So only the work and links of a value have a slot per address, and
+    tables hold what later versions changed. An address without an entry in
+    them still has the state that the first version gave it. -/
 structure Track where
   epoch : Nat := 1
+  /-- `reserved` for a value that never ran. Shorter than the heap. -/
   work : Array Cell := #[]
-  reads : Array (Array Addr) := #[]
-  kids : Array (Array Addr) := #[]
-  stamp : Array Nat := #[]
-  changed : Array Nat := #[]
-  ran : Array Nat := #[]
-  /-- Something this value read, directly or not, may have changed since it was
-      last checked. This outlives a version that does not demand the value. -/
-  suspect : Array Bool := #[]
+  /-- Where the links of a value start, or zero. At that place `links` has the
+      number of reads, the number of children, the reads and the children. -/
+  linksAt : Packed := {}
+  links : Packed := .zeros 1
+  linksSize : Nat := 1
+  stamps : Std.HashMap Addr Nat := {}
+  changes : Std.HashMap Addr Nat := {}
+  runs : Std.HashMap Addr Nat := {}
+  /-- The last version that used an address. Not kept during the first. -/
+  uses : Std.HashMap Addr Nat := {}
+  /-- Something these values read, directly or not, may have changed since they
+      were last checked. This outlives a version that does not demand them. -/
+  suspects : Std.HashSet Addr := {}
   -- Readers of each address in compressed rows, built between versions.
-  rows : Array Nat := #[]
-  readers : Array Nat := #[]
+  rows : Packed := {}
+  readers : Packed := {}
   -- Postorder of the reads from the last answer. Zero for other values.
-  order : Array Nat := #[]
+  order : Packed := {}
   -- While `eager`, every ordered value below `level` is settled and `todo`
   -- holds the suspects above it. Otherwise suspects are closed under readers.
   eager : Bool := false
@@ -312,27 +368,87 @@ structure Track where
   stale : Std.HashSet Addr := {}
   observed : Array (Addr × Nat × Observed) := #[]
   log : Option (IO.Ref (Array Observed)) := none
-  -- The running value: its reads and children, and its former children.
+  -- The running value, and its former children. Its reads and children so far
+  -- are on top of two stacks, above those of the values that wait for it.
   cur : Addr := 0
-  myReads : Array Addr := #[]
-  myKids : Array Addr := #[]
+  readStack : Array Addr := #[]
+  readBase : Nat := 0
+  kidStack : Array Addr := #[]
+  kidBase : Nat := 0
   queue : Array Addr := #[]
   next : Nat := 0
   frames : Option (Frames × Frames) := none
   reran : Nat := 0
   verified : Nat := 0
   marked : Nat := 0
-  /-- Ticks with every change, so `changed` and `stamp` can be compared within
-      a version too. `began` is its value when the version started. -/
+  /-- Ticks with every change after the first version, so that changes and
+      stamps can be compared within a version too. `began` is its value when
+      the version started. -/
   clock : Nat := 1
   began : Nat := 0
-  /-- The last version that used an address. Not kept during the first. -/
-  used : Array Nat := #[]
   /-- Values that ran or were checked since the last disturbance. -/
   recent : Array Addr := #[]
   /-- How often an address changed after it was used in the same version. -/
   disturbed : Nat := 0
   deriving Inhabited
+
+namespace Track
+
+@[inline] def workOf (t : Track) (a : Addr) : Cell := t.work[a]?.getD .reserved
+@[inline] def stampOf (t : Track) (a : Addr) : Nat := t.stamps.getD a 1
+@[inline] def changeOf (t : Track) (a : Addr) : Nat := t.changes.getD a 1
+@[inline] def runOf (t : Track) (a : Addr) : Nat := t.runs.getD a 1
+@[inline] def usedNow (t : Track) (a : Addr) : Bool := t.epoch != 1 && t.uses.getD a 1 == t.epoch
+
+/-- Bounds of the recorded reads of a value within `links`. -/
+@[inline] def readRange (t : Track) (a : Addr) : Nat × Nat :=
+  match t.linksAt.get a with
+  | 0 => (0, 0)
+  | i => (i + 2, i + 2 + t.links.get i)
+
+def readsOf (t : Track) (a : Addr) : Array Addr :=
+  let (i, j) := t.readRange a
+  t.links.extract i j
+
+def kidsOf (t : Track) (a : Addr) : Array Addr :=
+  match t.linksAt.get a with
+  | 0 => #[]
+  | i =>
+    let start := i + 2 + t.links.get i
+    t.links.extract start (start + t.links.get (i + 1))
+
+def reads (t : Track) (a x : Addr) : Bool := Id.run do
+  let (i, j) := t.readRange a
+  for k in [i:j] do if t.links.get k == x then return true
+  return false
+
+private def copyFrom (out : Packed) (size : Nat) (src : Array Nat) (i : Nat) : Packed :=
+  if h : i < src.size then copyFrom (out.push size src[i]) (size + 1) src (i + 1) else out
+
+private def pad (out : Packed) (size : Nat) : Nat → Packed
+  | 0 => out
+  | n + 1 => pad (out.push size 0) (size + 1) n
+
+/-- Save the work of a value with the reads and children on the stacks. -/
+def record (t : Track) (a : Addr) (job : Cell) : Track :=
+  let place := t.linksSize
+  let reads := t.readStack.size - t.readBase
+  let kids := t.kidStack.size - t.kidBase
+  let links := (t.links.push place reads).push (place + 1) kids
+  let links := copyFrom links (place + 2) t.readStack t.readBase
+  let links := copyFrom links (place + 2 + reads) t.kidStack t.kidBase
+  let had := t.work.size
+  let work := Nat.repeat (·.push .reserved) (a + 1 - had) t.work
+  let linksAt := pad t.linksAt had (a + 1 - had)
+  { t with links, linksSize := place + 2 + reads + kids
+           work := work.set! a job, linksAt := linksAt.set a place }
+
+/-- Forget the work of an address that now holds a constant. -/
+def drop (t : Track) (a : Addr) : Track :=
+  { t with work := t.work.setIfInBounds a .reserved, linksAt := t.linksAt.set a 0
+           prior := t.prior.erase a, stale := t.stale.erase a, suspects := t.suspects.erase a }
+
+end Track
 
 /-- Read-only operations are supplied by the CLI. No store or daemon calls. -/
 structure Files where
@@ -509,12 +625,6 @@ def asName (p : Pos) (v : Value) : EvalM String := do
   unless inIntRange i do failAt p "overflow" "integer overflow"
   return .int i
 
-def Track.grow (t : Track) (a : Addr) : Track :=
-  { t with
-    work := t.work.push .reserved, reads := t.reads.push #[], kids := t.kids.push #[]
-    stamp := t.stamp.push 0, changed := t.changed.push t.clock, used := t.used.push 0, ran := t.ran.push 0
-    suspect := t.suspect.push false, order := t.order.push 0, myKids := t.myKids.push a }
-
 @[inline] def Machine.tracked (s : Machine) (f : Track → Track) : Machine :=
   let t := s.track
   let s := { s with track := {} }
@@ -535,43 +645,42 @@ def Cell.isReserved : Cell → Bool
 def Track.markReaders (t : Track) (a : Addr) : Track := Id.run do
   let rows := t.rows
   let readers := t.readers
-  let mut suspect := t.suspect
+  let mut suspects := t.suspects
   let mut count := t.marked
   let mut todo := t.todo
   let order := t.order
   let eager := t.eager
   let level := t.level
-  let ran := t.ran
-  let reads := t.reads
+  let runs := t.runs
   let epoch := t.epoch
-  let t := { t with suspect := #[], todo := {} }
+  let t := { t with suspects := {}, todo := {} }
   let mut stack := #[a]
   while h : stack.size > 0 do
     let x := stack[stack.size - 1]
     stack := stack.pop
-    if x + 1 < rows.size then
-      for i in [rows[x]!:rows[x + 1]!] do
-        let r := readers[i]!
-        -- The index describes the previous version. A value that has run since
-        -- may not read this address any more.
-        unless suspect[r]! || (ran[r]! == epoch && !reads[r]!.contains x) do
-          suspect := suspect.set! r true
-          count := count + 1
-          let place := order[r]?.getD 0
-          if eager && place > level then todo := todo.insert place r
-          else stack := stack.push r
-  return { t with suspect, marked := count, todo }
+    -- The row of an address without an entry is empty.
+    for i in [rows.get (x + 1):rows.get (x + 2)] do
+      let r := readers.get i
+      -- The index describes the previous version. A value that has run since
+      -- may not read this address any more.
+      unless suspects.contains r || (runs.getD r 1 == epoch && !t.reads r x) do
+        suspects := suspects.insert r
+        count := count + 1
+        let place := order.get r
+        if eager && place > level then todo := todo.insert place r
+        else stack := stack.push r
+  return { t with suspects, marked := count, todo }
 
 /-- The contents of an address changed. If this version already used the former
     contents, whatever ran since then may rest on them and is checked again.
     Values that are still running notice it by the counter. -/
 def Track.change (t : Track) (a : Addr) (used : Bool) : Track :=
   let clock := t.clock + 1
-  let t := { t with clock, changed := t.changed.set! a clock }.markReaders a
+  let t := { t with clock, changes := t.changes.insert a clock }.markReaders a
   if !used then t else
     let recent := t.recent
     let t := { t with recent := #[], disturbed := t.disturbed + 1 }
-    recent.foldl (init := t) fun t r => { t with suspect := t.suspect.set! r true }.markReaders r
+    recent.foldl (init := t) fun t r => { t with suspects := t.suspects.insert r }.markReaders r
 
 /-- Leave the eager phase. Afterwards suspects are closed under readers. -/
 def Track.settle (t : Track) : Track :=
@@ -581,22 +690,20 @@ def Track.settle (t : Track) : Track :=
 /-- Give an address its work or constant for this version. Equal contents keep
     the saved result. Otherwise the readers have to be checked again. -/
 @[noinline] def Machine.install (s : Machine) (a : Addr) (c : Cell) : Machine :=
-  let entry := s.track.work[a]!
+  let entry := s.track.workOf a
   let now := s.heap[a]!
   if entry.isReserved && now.isReserved then { s with heap := Heap.write s.heap a c } else
   let before := if entry.isReserved || !now.completed then now else entry
   let (same, frames) := Same.cell s.track.frames before c
   let s := if same then s else
-    let epoch := s.track.epoch
     let old := s.track.prior.getD a now
     let was := old.completed
     let equal := was && c.completed && (Same.cell none old c).1
     let s := { s with heap := Heap.write s.heap a c }
     s.tracked fun t =>
-      let used := t.used[a]! == epoch
+      let used := t.usedNow a
       if c.completed then
-        let t := { t with prior := t.prior.erase a, stale := t.stale.erase a, suspect := t.suspect.set! a false
-                          work := t.work.set! a .reserved, reads := t.reads.set! a #[], kids := t.kids.set! a #[] }
+        let t := t.drop a
         if (was || !entry.isReserved) && !equal then t.change a used else t
       else if entry.isReserved then
         if was then t.change a used else t
@@ -608,25 +715,26 @@ def Track.settle (t : Track) : Track :=
 @[noinline] def Machine.allocTracked (s : Machine) (c : Cell) : Addr × Machine :=
   match s.track.queue[s.track.next]? with
   | some a =>
-    let s := s.tracked fun t => { t with next := t.next + 1, myKids := t.myKids.push a }
+    let s := s.tracked fun t => { t with next := t.next + 1, kidStack := t.kidStack.push a }
     match c with
     | .reserved => (a, s)
     | c => (a, s.install a c)
   | none =>
     let a := s.heap.size
-    (a, { s with heap := s.heap.push c }.tracked (·.grow a))
+    (a, { s with heap := s.heap.push c }.tracked fun t => { t with kidStack := t.kidStack.push a })
 
 /-- Imports are found by path. They belong to no value, because only the first
     importer in a version allocates one. -/
 def Machine.shared (s : Machine) (c : Cell) : Addr × Machine :=
   let a := s.heap.size
-  (a, { s with heap := s.heap.push c }.tracked fun t => let t := t.grow a; { t with myKids := t.myKids.pop })
+  (a, { s with heap := s.heap.push c })
 
 /-- No room, or an evaluation that records what it does. The latter keeps its
     own limit and sets the ordinary one to zero. Every allocation then arrives
     here, and ordinary evaluation needs no further test. -/
 @[noinline] def allocFull (c : Cell) (p : Pos) : EvalM Addr := do
   if (← get).heap.size ≥ (← get).config.recordCells then failAt p "resource" "heap cell limit exceeded"
+  if (← get).track.linksSize ≥ Packed.limit / 2 then failAt p "resource" "too many recorded reads"
   modifyGet (·.allocTracked c)
 
 def alloc (c : Cell) (p : Pos := {}) : EvalM Addr := do

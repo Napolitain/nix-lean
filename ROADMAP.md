@@ -51,20 +51,22 @@ record of work, independent of the proposed calendar.
 This is the main performance goal. A trace of a small NixOS server shows that
 99.7 to 99.99% of the work is unchanged after five typical edits, and 95.6%
 after disabling a service. `nixlean session` exploits this. The same edits
-take 5 to 350 ms, where a new Nix process takes 1.8 s. [The design](docs/REUSE.md)
+take 5 to 440 ms, where a new Nix process takes 1.8 s. [The design](docs/REUSE.md)
 has the measurements, the costs, an algorithm and proofs of its correctness on a
 model. The remaining steps are:
 
 1. Prove that the implementation is an instance of the model. The model covers
    both phases and whole sessions. Next it needs values that create others and
    hand out former addresses again, where testing found another defect.
-2. Lower the memory use. Free the values that no version needs any more and
-   store reads more compactly.
-3. Lower the cost of the first answer and of the index built after each one.
+2. Lower the memory use. Free the values that no version needs any more, and
+   drop the former records of values that ran again.
+3. Check fewer values after an edit that many values can observe, such as a new
+   entry in a large option. Large configurations spend most of the time there.
+4. Lower the cost of the first answer and of the index built after each one.
    Most of the index does not change between versions.
-4. Repeat the traces and warnings of reused values.
-5. Watch files instead of waiting for input.
-6. Consider saving results on disk, for reuse across processes.
+5. Repeat the traces and warnings of reused values.
+6. Watch files instead of waiting for input.
+7. Consider saving results on disk, for reuse across processes.
 
 ## Performance candidates
 

@@ -39,7 +39,7 @@ private partial def session (c : Reuse.Session) (stats : Bool) (retained : Retai
       IO.eprintln (Json.mkObj [("full", toJson (answer.full.getD "")), ("answerNs", toJson (answered - began)),
         ("prepareNs", toJson (ready - answered)), ("reran", toJson answer.reran),
         ("verified", toJson answer.verified), ("marked", toJson answer.marked), ("cells", toJson cells),
-        ("rows", toJson machine.track.rows.size)]).compress
+        ("rows", toJson machine.track.rows.slots.size)]).compress
     if (← (← IO.getStdin).getLine).isEmpty then
       retained.set (some machine)
       return 0

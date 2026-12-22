@@ -20,7 +20,7 @@ private inductive Status where
 @[noinline] private def status (s : @& Machine) (a : @& Addr) : Status :=
   let t := s.track
   let cell := s.heap[a]!
-  if t.work[a]!.isReserved then
+  if (t.workOf a).isReserved then
     match cell with
     | .reserved | .evaluating | .succeeded _ | .failed _ => .ready
     | _ => .first
@@ -28,7 +28,7 @@ private inductive Status where
     | .evaluating => .ready
     | .succeeded _ | .failed _ =>
       if t.stale.contains a then .rerun
-      else if t.suspect[a]! then .verify
+      else if t.suspects.contains a then .verify
       else .ready
     | _ => .rerun
 
@@ -36,34 +36,30 @@ private inductive Status where
 @[noinline] private def early (s : @& Machine) (a : @& Addr) : Bool :=
   let t := s.track
   if !t.eager then false else
-  if h : a < t.work.size then
-    if t.work[a].isReserved || t.suspect[a]! then false
-    else
-      let place := t.order[a]?.getD 0
-      place > t.level || (place == 0 && t.stamp[a]! < t.began)
-  else false
+  if (t.workOf a).isReserved || t.suspects.contains a then false
+  else
+    let place := t.order.get a
+    place > t.level || (place == 0 && t.stampOf a < t.began)
 
 /-! Reads of the state go through functions that borrow it. An inlined read
     may be delayed past the next update, which then has to copy whole arrays. -/
 
 /-- The clock and the number of disturbances. -/
 @[noinline] private def moment (s : @& Machine) : Nat × Nat := (s.track.clock, s.track.disturbed)
-@[noinline] private def stampOf (s : @& Machine) (a : @& Addr) : Nat := s.track.stamp[a]!
-@[noinline] private def readsOf (s : @& Machine) (a : @& Addr) : Array Addr := s.track.reads[a]!
+@[noinline] private def stampOf (s : @& Machine) (a : @& Addr) : Nat := s.track.stampOf a
+@[noinline] private def readsOf (s : @& Machine) (a : @& Addr) : Array Addr := s.track.readsOf a
 
 /-- Whether to note the use of an address, and whether this version has used
     it before. Nothing changes during the first version. -/
 @[noinline] private def usage (s : @& Machine) (a : @& Addr) : Bool × Bool :=
   let t := s.track
-  if t.epoch == 1 || a ≥ t.used.size then (false, false)
-  else
-    let used := t.used[a]! == t.epoch
-    (!used, used)
+  let used := t.usedNow a
+  (t.epoch != 1 && !used, used)
 
 private structure Context where
   cur : Addr
-  reads : Array Addr
-  kids : Array Addr
+  readBase : Nat
+  kidBase : Nat
   queue : Array Addr
   next : Nat
   attrs : Nat
@@ -77,34 +73,41 @@ private def enter (a : Addr) (replay : Bool) : EvalM Context := do
   modifyGet fun s =>
     let t := s.track
     let s := { s with track := {} }
-    let old : Context := ⟨t.cur, t.myReads, t.myKids, t.queue, t.next, s.nextAttrs⟩
-    let queue := if replay then t.kids[a]! else #[]
-    (old, { s with nextAttrs := identities (a + 1), track := { t with cur := a, myReads := #[], myKids := #[], queue, next := 0 } })
+    let old : Context := ⟨t.cur, t.readBase, t.kidBase, t.queue, t.next, s.nextAttrs⟩
+    let queue := if replay && t.epoch != 1 then t.kidsOf a else #[]
+    (old, { s with nextAttrs := identities (a + 1), track := { t with
+      cur := a, readBase := t.readStack.size, kidBase := t.kidStack.size, queue, next := 0 } })
+
+/-- Return to the value that waits. What the finished one read is dropped. -/
+private def _root_.NixLean.Runtime.Track.restore (t : Track) (c : Context) : Track :=
+  { t with
+    cur := c.cur, queue := c.queue, next := c.next
+    readStack := t.readStack.shrink t.readBase, readBase := c.readBase
+    kidStack := t.kidStack.shrink t.kidBase, kidBase := c.kidBase }
 
 private def leave (c : Context) : EvalM Unit := do
   drain
   modify fun s => { s with nextAttrs := c.attrs }
-  track fun t => { t with cur := c.cur, myReads := c.reads, myKids := c.kids, queue := c.queue, next := c.next }
+  track (·.restore c)
 
 /-- A limit stopped this value. It stays unsettled, and so do its readers,
     until one of them demands it again. -/
 private def _root_.NixLean.Runtime.Track.defer (t : Track) (a : Addr) : Track :=
-  { t with suspect := t.suspect.set! a true }.markReaders a
+  { t with suspects := t.suspects.insert a }.markReaders a
 
 /-- Record that a value holds as of now. After a disturbance during its run it
     may rest on former contents, so it only holds as of its start. -/
 private def _root_.NixLean.Runtime.Track.finish (t : Track) (a : Addr) (since calm : Nat) : Track :=
-  if t.disturbed == calm then
-    let t := { t with stamp := t.stamp.set! a t.clock }
-    if t.epoch == 1 then t else { t with recent := t.recent.push a }
-  else { t with stamp := t.stamp.set! a since }.defer a
+  if t.epoch == 1 then t
+  else if t.disturbed == calm then { t with stamps := t.stamps.insert a t.clock, recent := t.recent.push a }
+  else { t with stamps := t.stamps.insert a since }.defer a
 
 /-- Run a value and save its reads and children. An equal result keeps the
     old one, so its readers need not run. -/
 private def compute (ops : Ops) (p : Pos) (a : Addr) (old : Option Cell) (used : Bool) : EvalM Value := do
   let job ← modifyGet fun s : Machine =>
     let cell := s.heap[a]!
-    let job := if cell.completed || cell matches .evaluating then s.track.work[a]! else cell
+    let job := if cell.completed || cell matches .evaluating then s.track.workOf a else cell
     (job, { s with heap := Heap.write s.heap a .evaluating }.tracked fun t =>
       if t.eager then { t with running := t.running.push a } else t)
   let context ← enter a true
@@ -128,19 +131,16 @@ private def compute (ops : Ops) (p : Pos) (a : Addr) (old : Option Cell) (used :
   modify fun s =>
     let s := { s with heap := Heap.write s.heap a final, nextAttrs := context.attrs, stats := { s.stats with forced := s.stats.forced + 1 } }
     s.tracked fun t =>
-      let eager := t.eager
-      let reads := t.myReads
-      let kids := t.myKids
-      let t := { t with
-        cur := context.cur, myReads := context.reads, myKids := context.kids, queue := context.queue, next := context.next
-        work := t.work.set! a job, reads := t.reads.set! a reads, kids := t.kids.set! a kids
-        prior := t.prior.erase a, stale := t.stale.erase a, suspect := t.suspect.set! a false
-        ran := t.ran.set! a t.epoch, reran := t.reran + 1 }
-      let t := if !eager then t else
+      let t := (t.record a job).restore context
+      let t := { t with reran := t.reran + 1 }
+      if t.epoch == 1 then t else
+      let t := { t with prior := t.prior.erase a, stale := t.stale.erase a
+                        suspects := t.suspects.erase a, runs := t.runs.insert a t.epoch }
+      let t := if !t.eager then t else
         let t := { t with running := t.running.pop }
-        if (t.order[a]?.getD 0) == 0 then { t with order := t.order.set! a t.level } else t
+        if (t.order.get a) == 0 then { t with order := t.order.set a t.level } else t
       let t := if same then t
-        else if old.isNone && !used then { t with clock := t.clock + 1, changed := t.changed.set! a (t.clock + 1) }
+        else if old.isNone && !used then { t with clock := t.clock + 1, changes := t.changes.insert a (t.clock + 1) }
         else t.change a used
       t.finish a since calm
   match final with
@@ -151,7 +151,7 @@ private def compute (ops : Ops) (p : Pos) (a : Addr) (old : Option Cell) (used :
 /-- A read that is still running closes a cycle. The value then has to run, so
     that it meets the infinite recursion itself. -/
 @[noinline] private def differs (s : @& Machine) (r : @& Addr) (since : @& Nat) : Bool :=
-  s.track.changed[r]! > since || s.heap[r]! matches .evaluating
+  s.track.changeOf r > since || s.heap[r]! matches .evaluating
 
 /-- Demand the recorded reads in order and stop at the first change. -/
 private def unchanged (ops : Ops) (p : Pos) (a : Addr) : EvalM Bool := do
@@ -169,8 +169,10 @@ def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
     let s := if early s a then s.tracked (·.settle) else s
     let state := if a < s.heap.size then status s a else .ready
     let (note, used) := usage s a
-    let s := if note then s.tracked fun t => { t with used := t.used.set! a t.epoch } else s
-    ((state, used), s.tracked fun t => if t.myReads.back? == some a then t else { t with myReads := t.myReads.push a })
+    let s := if note then s.tracked fun t => { t with uses := t.uses.insert a t.epoch } else s
+    ((state, used), s.tracked fun t =>
+      if t.readStack.size > t.readBase && t.readStack.back? == some a then t
+      else { t with readStack := t.readStack.push a })
   match state with
   | .ready =>
     match ← getCell p a with
@@ -196,7 +198,7 @@ def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
     leave context
     if same then
       modify fun s => { s with heap := Heap.write s.heap a cell }.tracked fun t =>
-        { t with suspect := t.suspect.set! a false, verified := t.verified + 1 }.finish a since calm
+        { t with suspects := t.suspects.erase a, verified := t.verified + 1 }.finish a since calm
       match cell with
       | .succeeded v => return v
       | .failed e => throw e
@@ -260,72 +262,111 @@ where
     | .symlink a, .symlink b => a == b
     | _, _ => false
 
+/-- Owner of the observations made outside any value. -/
+private def outer : Addr := 1 <<< 60
+
+-- The passes over all links are tail recursive functions. A loop with several
+-- mutable variables would allocate a tuple in every round.
+
+/-- Count the readers of `r` at `r + 1`, for the values from `a` below `n`. The
+    reads from `i` to `j` are left of the value before them. -/
+private def countReads (t : @& Track) (n a i j : Nat) (rows : Packed) : Packed :=
+  if i < j then
+    let r := t.links.get i + 1
+    countReads t n a (i + 1) j (rows.set r (rows.get r + 1))
+  else if a < n then
+    let (i, j) := t.readRange a
+    countReads t n (a + 1) i j rows
+  else rows
+termination_by (n - a, j - i)
+
+private def sumRows (n i sum : Nat) (rows : Packed) : Packed :=
+  if i < n then
+    let sum := sum + rows.get (i + 1)
+    sumRows n (i + 1) sum (rows.set (i + 1) sum)
+  else rows
+termination_by n - i
+
+/-- Fill each row from its end. Afterwards entry `r + 1` is where row `r`
+    starts, so the rows only have to move by one place. The reads from `i` to
+    `j` belong to the value before `a`. -/
+private def fillReads (t : @& Track) (n a i j : Nat) (rows readers : Packed) : Packed × Packed :=
+  if i < j then
+    let r := t.links.get i + 1
+    let place := rows.get r - 1
+    fillReads t n a (i + 1) j (rows.set r place) (readers.set place (a - 1))
+  else if a < n then
+    let (i, j) := t.readRange a
+    fillReads t n (a + 1) i j rows readers
+  else (rows, readers)
+termination_by (n - a, j - i)
+
 /-- Invert the recorded reads. This runs after a version is answered, so it
     does not delay the next one. -/
 def index (s : Machine) : Machine :=
   let shared := s.imported
+  let n := s.heap.size
   s.tracked fun t => Id.run do
-  let n := t.reads.size
-  let mut rows := Array.replicate (n + 1) 0
-  for reads in t.reads do
-    for r in reads do rows := rows.modify (r + 1) (· + 1)
-  for i in [0:n] do rows := rows.set! (i + 1) (rows[i]! + rows[i + 1]!)
-  let mut at_ := rows
-  let mut readers := Array.replicate rows[n]! 0
-  let mut a := 0
-  for reads in t.reads do
-    for r in reads do
-      let k := at_[r]!
-      readers := readers.set! k a
-      at_ := at_.set! r (k + 1)
-    a := a + 1
-  let ran := t.ran
+  let t := { t with rows := {}, readers := {}, order := {} }
+  let rows := countReads t t.work.size 0 0 0 (Packed.zeros (n + 2))
+  let rows := sumRows n 0 0 rows
+  let total := rows.get n
+  let (rows, readers) := fillReads t t.work.size 0 0 0 rows (Packed.zeros total)
+  let rows := rows.set (n + 1) total
+  let runs := t.runs
   let observed := t.observed.filter fun (a, epoch, o) =>
     match o.imported with
-    | some (path, _) => shared.contains path || ran[a]?.getD 0 == epoch
-    | none => o.source || ran[a]?.getD 0 == epoch
+    | some (path, _) => shared.contains path || runs.getD a 1 == epoch
+    | none => o.source || (a != outer && runs.getD a 1 == epoch)
   -- Readers of a suspect value are suspect. Keep that true of the new index.
-  let mut suspect := t.suspect
-  let t := { t with suspect := #[] }
-  let mut stack := #[]
-  for i in [0:n] do if suspect[i]! then stack := stack.push i
+  let mut suspects := t.suspects
+  let t := { t with suspects := {} }
+  let mut stack := suspects.toArray
   while h : stack.size > 0 do
     let x := stack[stack.size - 1]
     stack := stack.pop
-    for i in [rows[x]!:rows[x + 1]!] do
-      let r := readers[i]!
-      unless suspect[r]! do
-        suspect := suspect.set! r true
+    for i in [rows.get (x + 1):rows.get (x + 2)] do
+      let r := readers.get i
+      unless suspects.contains r do
+        suspects := suspects.insert r
         stack := stack.push r
-  return { t with rows, readers, observed, suspect }
+  return { t with rows, readers, observed, suspects }
+
+/-- Push the reads from `i` to `j` that were not entered, the first on top. -/
+private def pushReads (t : @& Track) (entered : @& ByteArray) (i j : Nat) (stack : Array Nat) : Array Nat :=
+  if i < j then
+    let r := t.links.get (j - 1)
+    pushReads t entered i (j - 1) (if entered.get! r == 0 then stack.push (2 * r) else stack)
+  else stack
+termination_by j - i
+
+/-- Postorder without recursion into the reads. An entered value waits below
+    its reads. An odd stack entry closes it. -/
+private partial def postorder (t : @& Track) (place : Nat) (order : Packed) (entered : ByteArray)
+    (stack : Array Nat) : Packed :=
+  if h : stack.size > 0 then
+    let top := stack[stack.size - 1]
+    let stack := stack.pop
+    let a := top / 2
+    if top % 2 == 1 then postorder t (place + 1) (order.set a (place + 1)) entered stack
+    else if entered.get! a != 0 then postorder t place order entered stack
+    else
+      let entered := entered.set! a 1
+      if (t.workOf a).isReserved then postorder t place order entered stack
+      else
+        let (i, j) := t.readRange a
+        let stack := pushReads t entered i j (stack.push (2 * a + 1))
+        postorder t place order entered stack
+  else order
 
 /-- Number the values behind the last answer so that each comes after its reads. -/
-def arrange (s : Machine) : Machine := s.tracked fun t => Id.run do
-  let n := t.work.size
-  let reads := t.reads
-  let mut order := Array.replicate n 0
-  let mut place := 0
-  -- An entered value waits below its reads. A negated stack entry closes it.
-  let mut entered := Array.replicate n false
-  let mut stack : Array Nat := t.myReads.reverse.map (2 * ·)
-  while h : stack.size > 0 do
-    let top := stack[stack.size - 1]
-    stack := stack.pop
-    let a := top / 2
-    if top % 2 == 1 then
-      place := place + 1
-      order := order.set! a place
-    else unless entered[a]! do
-      entered := entered.set! a true
-      unless t.work[a]!.isReserved do
-        stack := stack.push (2 * a + 1)
-        let mine := reads[a]!
-        let mut i := mine.size
-        while i > 0 do
-          i := i - 1
-          let r := mine[i]!
-          unless entered[r]! do stack := stack.push (2 * r)
-  return { t with order }
+def arrange (s : Machine) : Machine :=
+  let n := s.heap.size
+  s.tracked fun t =>
+    let t := { t with order := {} }
+    let entered := ByteArray.mk (Array.replicate n 0)
+    let order := postorder t 0 (Packed.zeros n) entered (t.readStack.reverse.map (2 * ·))
+    { t with order }
 
 structure Session where
   ops : Ops
@@ -343,10 +384,7 @@ structure Session where
   /-- Forget what a file cache of the host knows about files that can change. -/
   renew : IO Unit := pure ()
 
-/-- Owner of the observations made outside any value. -/
-private def outer : Addr := 1 <<< 60
-
-@[noinline] private def outerKids (s : @& Machine) : Array Addr := s.track.myKids
+@[noinline] private def outerKids (s : @& Machine) : Array Addr := s.track.kidStack
 @[noinline] private def stepLimit (s : @& Machine) : Nat := s.config.maxSteps
 @[noinline] private def exhausted (s : @& Machine) : Bool := s.stats.expressions ≥ s.config.maxSteps
 
@@ -354,7 +392,8 @@ private def outer : Addr := 1 <<< 60
     addresses like those of any other value. -/
 private def root (c : Session) (kids : Array Addr) : EvalM String := do
   modify fun s => { s with nextAttrs := identities 0 }
-  track fun t => { t with cur := outer, myReads := #[], myKids := #[], queue := kids, next := 0 }
+  track fun t => { t with
+    cur := outer, readStack := #[], readBase := 0, kidStack := #[], kidBase := 0, queue := kids, next := 0 }
   let value ← c.ops.eval { frames := .table (← get).globals .empty, dir := c.dir } c.term
   let text ← c.observe c.ops c.term.pos value
   drain
@@ -420,11 +459,8 @@ def start (c : Session) (reason : String := "first") : IO (Answer × Machine) :=
   c.log.set #[]
   let action : EvalM String := do
     discard installGlobals
-    let n := (← get).heap.size
-    let fresh : Track := { log := some c.log }
-    let filled := Nat.fold n (fun a _ t => t.grow a) fresh
     modify fun s => { s with
-      track := { filled with myKids := #[] }
+      track := { log := some c.log }
       config := { s.config with maxCells := 0, recordCells := c.config.maxCells } }
     root c #[]
   let (r, s) ← action.run.run { config := { c.config with files := recording c.log c.config.files } }
@@ -434,9 +470,9 @@ def start (c : Session) (reason : String := "first") : IO (Answer × Machine) :=
 private def _root_.NixLean.Runtime.Track.expire (t : Track) (a : Addr) : Track :=
   if a == outer then t else
   let t := { t with stale := t.stale.insert a }
-  let place := t.order[a]?.getD 0
-  if place == 0 || t.suspect[a]?.getD true then t.markReaders a
-  else { t with suspect := t.suspect.set! a true, todo := t.todo.insert place a }
+  let place := t.order.get a
+  if place == 0 || t.suspects.contains a then t.markReaders a
+  else { t with suspects := t.suspects.insert a, todo := t.todo.insert place a }
 
 /-- Apply changed files to the previous version. An error asks for a full
     evaluation: state outside the recorded reads may have changed. -/
@@ -470,9 +506,9 @@ private def apply (s : Machine) : IO (Except String Machine) := do
       -- Whoever still imports the file reports the error.
       | .error d => s := s.install addr (.evaluated (.error d))
       s := s.tracked fun t =>
-        let place := t.order[addr]?.getD 0
-        if place == 0 || t.work[addr]!.isReserved then t
-        else { t with suspect := t.suspect.set! addr true, todo := t.todo.insert place addr }
+        let place := t.order.get addr
+        if place == 0 || (t.workOf addr).isReserved then t
+        else { t with suspects := t.suspects.insert addr, todo := t.todo.insert place addr }
     | none => s := s.tracked (·.expire a)
   if sources then
     -- Any cached name may be out of date. All users ask for theirs again.

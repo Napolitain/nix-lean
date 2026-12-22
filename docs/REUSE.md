@@ -136,22 +136,23 @@ runs from the request to the answer.
 | Edit | Median | Slowest | Values run |
 |---|---:|---:|---:|
 | Change the host name | 5 ms | 5 ms | 189 |
-| Add a package | 11 ms | 12 ms | 811 |
-| Add a user to a group | 10 ms | 10 ms | 220 |
-| Open a firewall port, on a new line | 112 ms | 124 ms | 2,786 |
-| Add a comment line, moving every position | 28 ms | 28 ms | 81 |
-| Disable nginx | 348 ms | 365 ms | 49,109 |
+| Add a package | 10 ms | 11 ms | 811 |
+| Add a user to a group | 8 ms | 8 ms | 220 |
+| Open a firewall port, on a new line | 121 ms | 131 ms | 2,786 |
+| Add a comment line, moving every position | 25 ms | 26 ms | 81 |
+| Disable nginx | 439 ms | 539 ms | 49,109 |
 
 A new Nix process took 1.8 s (median of seven). This compares a warm session
 with a cold process, because Nix has no comparable mode for this expression.
 
 A session has costs:
 
-* The first answer took 11.0 s. `nixlean eval` took 7.7 to 8.1 s.
+* The first answer took 10.7 s. `nixlean eval` took 7.7 to 8.1 s.
 * After each answer it spends 0.4 s on an index for the next one. An edit that
   arrives during that time waits.
-* It peaked at 2.8 to 3.5 GB in runs of 14 to 16 edits. `nixlean eval` needs
-  1.5 GB and Nix 0.6 GB. Values that are no longer needed are not freed.
+* It needs 2.0 GB after the first answer and peaked at 2.2 GB in this run.
+  `nixlean eval` needs 1.5 GB and Nix 0.6 GB. Values that are no longer needed
+  are not freed, and the records of values that ran again only grow.
 
 ```sh
 python3 Benchmarks/reuse/session.py --nixpkgs "$NIXLEAN_NIXPKGS"
