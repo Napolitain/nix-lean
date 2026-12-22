@@ -284,6 +284,10 @@ the first iteration. The summary gives medians and inclusive 25th and 75th
 percentiles across processes. For a batch, CPU, RSS and wall time apply
 to the whole process. Only `evalUsPerRun` divides by the iteration count.
 
+A successful single run exits without freeing its evaluator state, so neither
+its diagnostic time nor its process time includes that work. Repeated runs
+free each state inside the timed loop.
+
 Interpreter statistics describe the last iteration. `cells` counts logical
 heap entries including initial globals. `forced` counts transitions out of
 suspension. `readyReads` also counts already evaluated constants.
