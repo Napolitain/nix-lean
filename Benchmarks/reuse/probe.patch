@@ -1,0 +1,361 @@
+diff --git a/NixLean/Eval/Files.lean b/NixLean/Eval/Files.lean
+index 93701cd..420021a 100644
+--- a/NixLean/Eval/Files.lean
++++ b/NixLean/Eval/Files.lean
+@@ -142,6 +142,8 @@ def fileOp (ops : Ops) (p : Pos) (name : String) (a : Addr) (scope : Option Addr
+     return ← ops.eval (env.extend frame) expr
+   ofExcept (validateScoped expr names)
+   let addr ← alloc (.suspended (.expr env expr)) p
++  Probe.sync (← get).heap.size
++  Probe.rename addr (mixHash 99 (hash cacheKey))
+   modify fun s => { s with imported := s.imported.insert cacheKey addr }
+   ops.force p addr
+ 
+diff --git a/NixLean/Eval/Force.lean b/NixLean/Eval/Force.lean
+index c612d24..8191616 100644
+--- a/NixLean/Eval/Force.lean
++++ b/NixLean/Eval/Force.lean
+@@ -1,4 +1,4 @@
+-import NixLean.Runtime.Types
++import NixLean.Runtime.Probe
+ 
+ namespace NixLean.Runtime
+ 
+@@ -59,6 +59,44 @@ def Machine.beginDemand (s : Machine) (a : Addr) : Machine :=
+ 
+ /-- Read the slot once and handle completed cells without rebuilding an
+     Except. Pending work starts after the slot and counter change together. -/
++def forceP (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
++  Probe.sync (← get).heap.size
++  Probe.read a
++  let some cell := (← get).heap[a]? | failAt p "internal" "bad"
++  match cell with
++  | .reserved => failAt p "internal" "uninitialized recursive binding"
++  | .evaluating => failAt p "recursion" "infinite recursion encountered"
++  | .succeeded v =>
++    unless (← Probe.pgets (·.known[a]!)) do Probe.emit a (← Probe.hCell cell) (← Probe.hValue v) 0 .empty
++    modify (·.hit); return v
++  | .failed err =>
++    unless (← Probe.pgets (·.known[a]!)) do Probe.emit a (← Probe.hCell cell) (← Probe.hCell cell) 0 .empty
++    modify (·.hit); throw err
++  | pending =>
++    let work ← Probe.hCell pending
++    modify (·.beginDemand a)
++    let old ← Probe.pgets fun s => (s.cur, s.ord, s.reads, s.kids)
++    Probe.pmod fun s => { s with cur := s.names[a]!, ord := 0, reads := .empty, kids := 0 }
++    let before := Probe.cost (← get).stats
++    let finish (value : UInt64) : EvalM Unit := do
++      let total := Probe.cost (← get).stats - before
++      let kids ← Probe.pgets (·.kids)
++      let reads ← Probe.pgets (·.reads)
++      Probe.emit a work value (total - kids) reads
++      Probe.pmod fun s => { s with cur := old.1, ord := old.2.1, reads := old.2.2.1, kids := old.2.2.2 + total }
++    try
++      let v ← runPacked ops p pending
++      modify fun t => { t with heap := Heap.write t.heap a (.succeeded v) }
++      Probe.sync (← get).heap.size
++      finish (← Probe.hValue v)
++      return v
++    catch err =>
++      let final := Cell.complete (·.category == "resource") pending (.error err)
++      modify fun t => { t with heap := Heap.write t.heap a final }
++      Probe.sync (← get).heap.size
++      finish (← Probe.hCell (.failed err))
++      throw err
++
+ def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
+   let s ← get
+   let some cell := s.heap[a]? | failAt p "internal" s!"invalid heap address {a}"
+diff --git a/NixLean/Eval/Interpreter.lean b/NixLean/Eval/Interpreter.lean
+index 63a7db7..d3555f2 100644
+--- a/NixLean/Eval/Interpreter.lean
++++ b/NixLean/Eval/Interpreter.lean
+@@ -133,7 +133,7 @@ def sharedOperations (prim : Primitives) : Nat → Ops
+   | n + 1 =>
+     let next := Thunk.mk fun _ => sharedOperations prim n
+     { eval := fun env e => eval next.get env e
+-      force := fun p a => force next.get p a
++      force := fun p a => forceP next.get p a
+       apply := fun p f a => apply prim next.get p f a
+       equal := fun p a b => equal next.get p a b
+       less := fun p a b => less next.get p a b
+@@ -141,14 +141,6 @@ def sharedOperations (prim : Primitives) : Nat → Ops
+       render := fun p f ps v => render next.get p f ps v
+       deep := fun p seen a => deep next.get p seen a }
+ 
+-theorem sharedOperations_eq (prim : Primitives) (depth : Nat) :
+-    sharedOperations prim depth = operations prim depth := by
+-  induction depth with
+-  | zero => rfl
+-  | succ n ih =>
+-    rw [sharedOperations, ih]
+-    rfl
+-
+ /-- The CLI observers share the exact same initial heap, lexical scope,
+     depth budget and forcing protocol. The observer determines demand. -/
+ def runWith (ops : Ops) (config : Config) (dir : String) (e : Expr)
+@@ -157,7 +149,13 @@ def runWith (ops : Ops) (config : Config) (dir : String) (e : Expr)
+   let action : EvalM String := do
+     let frame ← installGlobals
+     let value ← ops.eval { frames := .table frame .empty, dir } e
+-    observe ops e.pos value
++    let r ← observe ops e.pos value
++    Probe.sync (← get).heap.size
++    let t ← Probe.pgets id
++    Probe.pmod fun s => { s with names := s.names.push 7, known := s.known.push false }
++    Probe.emit t.names.size 0 (hash r) (Probe.cost (← get).stats - t.kids) t.reads
++    Probe.flush 0
++    return r
+   let (result, s) ← action.run.run { config }
+   return (result, s.stats, s.heap.size)
+ 
+@@ -169,12 +167,4 @@ def run (prim : Primitives) (config : Config) (dir : String) (e : Expr)
+     (fmt : Format := .json) (depth : Nat := 1024) : IO (Except Diagnostic String × Stats × Nat) :=
+   runWith (operations prim depth) config dir e (renderResult fmt)
+ 
+-/-- Dispatch sharing preserves the entire observable action, including
+-    resource failures, effects, counters and the returned heap size. -/
+-theorem runWith_sharedOperations (prim : Primitives) (depth : Nat) (cfg : Config)
+-    (dir : String) (e : Expr) (observe : Ops → Pos → Value → EvalM String) :
+-    runWith (sharedOperations prim depth) cfg dir e observe =
+-    runWith (operations prim depth) cfg dir e observe := by
+-  rw [sharedOperations_eq]
+-
+ end NixLean.Runtime
+diff --git a/NixLean/Runtime/Probe.lean b/NixLean/Runtime/Probe.lean
+new file mode 100644
+index 0000000..580490f
+--- /dev/null
++++ b/NixLean/Runtime/Probe.lean
+@@ -0,0 +1,194 @@
++import NixLean.Runtime.Types
++
++/-! Measurement only: stable names, fingerprints and reads of every cell. -/
++namespace NixLean.Runtime.Probe
++open NixLean
++
++initialize file : IO.Ref (Option IO.FS.Handle) ← IO.mkRef none
++
++@[inline] def pgets (f : St → α) : EvalM α := modifyGet fun m : Machine => (f m.probe, m)
++@[inline] def pmod (f : St → St) : EvalM Unit := modify fun m : Machine =>
++  let q := m.probe
++  let m := { m with probe := {} }
++  { m with probe := f q }
++instance : Nonempty (EvalM α) := ⟨fun _ w => .ioError (.userError "") w⟩
++
++def push64 (b : ByteArray) (x : UInt64) : ByteArray := Id.run do
++  let mut b := b
++  for i in [0:8] do b := b.push (x >>> (8 * i.toUInt64)).toUInt8
++  return b
++
++def flush (min : Nat) : EvalM Unit := do
++  if (← pgets (·.out.size)) > min then
++    let o ← pgets (·.out)
++    pmod fun s => { s with out := .empty }
++    if (← (file.get : IO _)).isNone then
++      if let some path ← (IO.getEnv "PROBE" : IO _) then
++        (file.set (some (← (IO.FS.Handle.mk path .write : IO _))) : IO _)
++    if let some h ← (file.get : IO _) then h.write o; h.flush
++
++infixl:65 " <#> " => mixHash
++
++def hPos (p : Pos) : UInt64 := hash p.source <#> hash p.line <#> hash p.column
++def hSites (m : Positions) : UInt64 := m.foldl (fun h k v => h <#> hash k <#> hPos v) 11
++
++mutual
++partial def hExpr (e : Expr) : EvalM UInt64 := do
++  let k := unsafe ptrAddrUnsafe e
++  if let some r := (← pgets (·.expr[k]?)) then return r.1
++  let h ← hNode e
++  pmod fun s => { s with expr := s.expr.insert k (h, .e e) }
++  return h
++partial def hKey : Key Expr → EvalM UInt64
++  | .named n => return 3 <#> hash n
++  | .dynamic e => return 4 <#> (← hExpr e)
++partial def hBind : Binding Expr → EvalM UInt64
++  | .assign k e => return 5 <#> (← hKey k) <#> (← hExpr e)
++  | .inheritName n => return 6 <#> hash n
++  | .inheritFrom e ns => return 8 <#> (← hExpr e) <#> hash ns
++partial def hOpt : Option Expr → EvalM UInt64
++  | none => return 9
++  | some e => return 10 <#> (← hExpr e)
++partial def hParam : Param Expr → EvalM UInt64
++  | .simple n => return 12 <#> hash n
++  | .pattern fs el al ps => do
++    let mut h := 13 <#> hash el <#> hash al <#> hSites ps
++    for (n, d) in fs do h := h <#> hash n <#> (← hOpt d)
++    return h
++partial def hNode (e : Expr) : EvalM UInt64 := do
++  let many (t : UInt64) (l : List Expr) : EvalM UInt64 := do
++    let mut h := t
++    for x in l do h := h <#> (← hExpr x)
++    return h
++  match e with
++  | .loc p t => return 20 <#> hPos p <#> (← hExpr t)
++  | .int n => return 21 <#> hash n
++  | .float n => return 22 <#> hash (toString n)
++  | .str s => return 23 <#> hash s
++  | .interpolate l => many 24 l
++  | .path l => many 25 l
++  | .homePath s => return 26 <#> hash s
++  | .var s => return 27 <#> hash s
++  | .list l => many 28 l
++  | .attrs r bs s => do
++    let mut h := 29 <#> hash r <#> hSites s.named
++    for b in bs do h := h <#> (← hBind b)
++    return h
++  | .letIn bs b => do
++    let mut h := 30 <#> (← hExpr b)
++    for b in bs do h := h <#> (← hBind b)
++    return h
++  | .lambda p b => return 31 <#> (← hParam p) <#> (← hExpr b)
++  | .app f a => return 32 <#> (← hExpr f) <#> (← hExpr a)
++  | .select b ks f => do
++    let mut h := 33 <#> (← hExpr b) <#> (← hOpt f)
++    for k in ks do h := h <#> (← hKey k)
++    return h
++  | .hasAttr b ks => do
++    let mut h := 34 <#> (← hExpr b)
++    for k in ks do h := h <#> (← hKey k)
++    return h
++  | .withIn a b => return 35 <#> (← hExpr a) <#> (← hExpr b)
++  | .assertIn a b => return 36 <#> (← hExpr a) <#> (← hExpr b)
++  | .ifThenElse a b c => return 37 <#> (← hExpr a) <#> (← hExpr b) <#> (← hExpr c)
++  | .binary o a b => return 38 <#> hash o.ctorIdx <#> (← hExpr a) <#> (← hExpr b)
++  | .unary o a => return 39 <#> hash o.ctorIdx <#> (← hExpr a)
++end
++
++def nm (a : Addr) : EvalM UInt64 := pgets (·.names.getD a 1)
++
++def hAttrs (m : Attrs) : EvalM UInt64 := do
++  let k := unsafe ptrAddrUnsafe m
++  if let some r := (← pgets (·.attr[k]?)) then return r.1
++  let ns := (← pgets (·.names))
++  let h := m.foldl (fun h k a => h <#> hash k <#> ns.getD a 1) 40
++  pmod fun s => { s with attr := s.attr.insert k (h, .a m) }
++  return h
++def hPoss (m : Positions) : EvalM UInt64 := do
++  if m.isEmpty then return 11
++  let k := unsafe ptrAddrUnsafe m
++  if let some r := (← pgets (·.attr[k]?)) then return r.1
++  let h := hSites m
++  pmod fun s => { s with attr := s.attr.insert k (h, .p m) }
++  return h
++partial def hFrames (f : Frames) : EvalM UInt64 := do
++  match f with
++  | .empty => return 41
++  | _ =>
++    let k := unsafe ptrAddrUnsafe f
++    if let some r := (← pgets (·.frame[k]?)) then return r.1
++    let h ← match f with
++      | .empty => pure 41
++      | .table m o => return 42 <#> (← hAttrs m) <#> (← hFrames o)
++      | .param n a o => return 43 <#> hash n <#> (← nm a) <#> (← hFrames o)
++    pmod fun s => { s with frame := s.frame.insert k (h, .f f) }
++    return h
++def hEnv (e : Env) : EvalM UInt64 := do
++  let mut h := 44 <#> (← hFrames e.frames) <#> hash e.dir
++  for a in e.scopes do h := h <#> (← nm a)
++  return h
++def hAddrs (t : UInt64) (l : List Addr) : EvalM UInt64 := do
++  let mut h := t
++  for a in l do h := h <#> (← nm a)
++  return h
++def hStr (s : NixString) : UInt64 := 50 <#> hash s.text <#> hash (toString (repr s.context))
++
++def hValue : Value → EvalM UInt64
++  | .int n => return 51 <#> hash n
++  | .float n => return 52 <#> hash (toString n)
++  | .bool b => return 53 <#> hash b
++  | .null => return 54
++  | .str s => return hStr s
++  | .path p => return 55 <#> hash p
++  | .corePath p => return 56 <#> hash p
++  | .list xs => do
++    let ns := (← pgets (·.names))
++    return xs.foldl (fun h a => h <#> ns.getD a 1) 57
++  | .attrs m ps _ => return 58 <#> (← hAttrs m) <#> (← hPoss ps)
++  | .closure p b e s l => return 59 <#> (← hParam p) <#> (← hExpr b) <#> (← hEnv e) <#> hPos s <#> hash l
++  | .prim n a l => hAddrs (60 <#> hash n <#> hash a) l
++
++def hCell : Cell → EvalM UInt64
++  | .expr e t => return 71 <#> (← hEnv e) <#> (← hExpr t)
++  | .namedLambda e t n => return 72 <#> (← hEnv e) <#> (← hExpr t) <#> hash n
++  | .call f l => hAddrs 73 (f :: l)
++  | .call1 f x => hAddrs 74 [f, x]
++  | .call2 f x y => hAddrs 75 [f, x, y]
++  | .field a k => return 76 <#> (← nm a) <#> hash k
++  | .lookupPath => return 77
++  | .unavailable n => return 78 <#> hash n
++  | .succeeded v => return 79 <#> (← hValue v)
++  | .failed e => return 80 <#> hash (toString e)
++  | .reserved => return 81
++  | .evaluating => return 82
++
++/-- Name all cells allocated since the last event after the running cell. -/
++def sync (size : Nat) : EvalM Unit := pmod fun s =>
++  let start := s.names.size
++  if start ≥ size then s else
++    let names := s.names
++    let known := s.known
++    let cur := s.cur
++    let ord := s.ord
++    let s := { s with names := #[], known := #[], ord := ord + (size - start).toUInt64 }
++    let rec go : Nat → UInt64 → Array UInt64 → Array Bool → Array UInt64 × Array Bool
++      | 0, _, ns, ks => (ns, ks)
++      | n + 1, o, ns, ks => go n (o + 1) (ns.push (cur <#> o)) (ks.push false)
++    let (names, known) := go (size - start) ord names known
++    { s with names, known }
++
++def rename (a : Addr) (n : UInt64) : EvalM Unit :=
++  pmod fun s => { s with names := s.names.set! a n }
++
++def emit (a : Addr) (work value : UInt64) (cost : Nat) (reads : ByteArray) : EvalM Unit := do
++  pmod fun s =>
++    let o := push64 (push64 (push64 (push64 (push64 s.out s.names[a]!) work) value) cost.toUInt64) (reads.size / 8).toUInt64
++    { s with out := o ++ reads, known := s.known.set! a true }
++  flush 4000000
++
++def read (a : Addr) : EvalM Unit :=
++  pmod fun s => { s with reads := push64 s.reads (s.names.getD a 1) }
++
++def cost (s : Stats) : Nat := s.expressions + s.applications
++
++end NixLean.Runtime.Probe
+diff --git a/NixLean/Runtime/Types.lean b/NixLean/Runtime/Types.lean
+index 8d900e7..372a1c4 100644
+--- a/NixLean/Runtime/Types.lean
++++ b/NixLean/Runtime/Types.lean
+@@ -216,6 +216,24 @@ structure Config where
+     authorizing an unbounded allocation for one list. -/
+ def Config.maxListLength (config : Config) := min config.maxCells 1000000
+ 
++namespace Probe
++inductive Kept where | e (x : Expr) | f (x : Frames) | a (x : Attrs) | p (x : Positions)
++
++structure St where
++  names : Array UInt64 := #[]
++  known : Array Bool := #[]
++  cur : UInt64 := 7
++  ord : UInt64 := 0
++  reads : ByteArray := .empty
++  kids : Nat := 0
++  expr : Std.HashMap USize (UInt64 × Kept) := {}
++  frame : Std.HashMap USize (UInt64 × Kept) := {}
++  attr : Std.HashMap USize (UInt64 × Kept) := {}
++  out : ByteArray := .empty
++  deriving Inhabited
++
++end Probe
++
+ structure Machine where
+   config : Config
+   symbols : Parser.Symbols := config.symbols
+@@ -236,6 +254,7 @@ structure Machine where
+   -- a Value. Reserve 0 for globals and 1 for the shared empty table.
+   nextAttrs : Nat := 2
+   stats : Stats := {}
++  probe : Probe.St := {}
+ 
+ abbrev EvalM := EvalState Diagnostic Machine
+ 

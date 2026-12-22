@@ -44,6 +44,19 @@ record of work, independent of the proposed calendar.
    source objects from the oracle. Next test independent materialization of
    sources and broaden the package corpus.
 
+## Reuse between evaluations
+
+This is the main performance goal. A trace of a small NixOS server shows that
+99.7 to 99.99% of the work is unchanged after five typical edits, and 95.6%
+after disabling a service. [The design](docs/REUSE.md) has the measurements,
+an algorithm and proofs of its correctness on a model. The remaining steps are:
+
+1. Keep one evaluator running, record reads and rerun only what an edit
+   affects. Compare every incremental result with a fresh evaluation.
+2. Measure edit latency, first-run overhead and memory against Nix.
+3. Prove that the implementation is an instance of the model.
+4. Consider saving results on disk, for reuse across processes.
+
 ## Performance candidates
 
 Unless an entry says otherwise, none of these has been implemented or

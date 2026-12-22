@@ -139,7 +139,7 @@ repeated evaluation, optimization switches and in-memory cache experiments.
 * [Architecture](ARCHITECTURE.md), [semantics](SEMANTICS.md), [parser](docs/PARSER.md)
   and [builtin inventory](docs/BUILTINS.md)
 * [Independent compiler review](docs/REVIEW.md), [VM safety](docs/BYTECODE-SAFETY.md),
-  [sharing probes](docs/SHARING.md), [function projections](docs/PROJECTION.md)
-  and [cache soundness](docs/CACHE.md)
+  [sharing probes](docs/SHARING.md), [function projections](docs/PROJECTION.md),
+  [cache soundness](docs/CACHE.md) and [reuse between evaluations](docs/REUSE.md)
 * [Early interpreter measurements](Benchmarks/Checkpoint.md) and
   [current results](Benchmarks/results/observations.md)
