@@ -114,7 +114,8 @@ private def queryModes (query : Metadata.Query) (paths : Array String) : IO (Exc
     lines.mapM decodeMode
 
 /-- Bound both the argument count and the total size sent to the OS.
-    Only paths already checked and read by sourceNode are requested. -/
+    The paths come from sourceNode, which checked and read them, or from
+    `neighbours`, which lists directories below the read root. -/
 private def ownerModes (query : Metadata.Query) (paths : Array String) : IO (Except String (Array Bool)) := do
   let mut result := #[]
   let mut batch := #[]
@@ -131,6 +132,51 @@ private def ownerModes (query : Metadata.Query) (paths : Array String) : IO (Exc
     bytes := bytes + n
   if batch.isEmpty then return .ok result
   return (← queryModes query batch).map (result ++ ·)
+
+/-- Modes already reported in this evaluation, by absolute path. -/
+abbrev ModeCache := IO.Ref (Std.HashMap String Bool)
+
+/-- Entries of the same directories as the given files, those files first.
+    Sources tend to share a few directories, so one process can answer for
+    all of them. Directory entries are names only, and stat never follows a
+    final link. Only directories strictly below the read root are listed: a
+    source may be the root itself, or an entry of a very large store. -/
+private def neighbours (root : String) (paths : Array String) : IO (Array String) := do
+  let mut seen := Std.HashSet.ofList paths.toList
+  let mut dirs : Std.HashSet String := {}
+  let mut result := paths
+  let mut bytes := paths.foldl (· + ·.utf8ByteSize + 1) 0
+  for path in paths do
+    let some dir := (System.FilePath.mk path).parent | continue
+    if dir.toString == root || !inside root dir.toString then continue
+    if dirs.contains dir.toString then continue
+    dirs := dirs.insert dir.toString
+    let entries ← try dir.readDir catch _ => pure #[]
+    for entry in entries do
+      let next := entry.path.toString
+      let n := next.utf8ByteSize + 1
+      if result.size ≥ 512 || bytes + n > 65536 then return result
+      unless seen.contains next do
+        seen := seen.insert next
+        result := result.push next
+        bytes := bytes + n
+  return result
+
+/-- Answer from the cache, or ask about the missing files and their
+    neighbours together. The wider query is an optimization only: if it
+    fails, the exact request decides the result. -/
+private def cachedModes (root : String) (query : Metadata.Query) (cache : ModeCache)
+    (paths : Array String) : IO (Except String (Array Bool)) := do
+  let before ← cache.get
+  let missing := paths.filter (!before.contains ·)
+  unless missing.isEmpty || missing.size > 256 do
+    let wider ← neighbours root missing
+    if let .ok bits ← ownerModes query wider then
+      cache.modify fun known => (wider.zip bits).foldl (fun m (path, bit) => m.insert path bit) known
+  let known ← cache.get
+  match paths.mapM (known[·]?) with
+  | some bits => return .ok bits
+  | none => ownerModes query paths
 
 private def sourceNode (query : Metadata.Query) (root : String) (batchStat : Bool) (path : String) (remaining : Nat) : IO (Except String Source.Node) := do
   let file : System.FilePath := path
@@ -154,13 +200,19 @@ private def sourceNode (query : Metadata.Query) (root : String) (batchStat : Boo
 /-- Both resolution and reading check the canonical root. The host tree must
     remain stable across checks and reads. This is not a process sandbox. -/
 def hostFiles (root : String) (home : Option String := none) (stagedSymbols : Bool := false)
-    (batchStat := true) (query : Metadata.Query := Metadata.direct) : Files where
+    (batchStat := true) (query : Metadata.Query := Metadata.direct)
+    (modes : Option ModeCache := none) : Files where
   parse := fun s src => (parseWithHome s src Parser.initialSymbols home).map Prod.fst
   parseWithSymbols := fun s src ids => parseWithHome s src ids home
   parseImport? := if stagedSymbols then some (fun s src ids => Parser.parseImport s src ids home) else none
   resolve := resolve root
   fileType := fileType root
-  sourceReader := { read := sourceNode query root batchStat, ownerModes := ownerModes query }
+  sourceReader := {
+    read := sourceNode query root batchStat
+    ownerModes := match modes with
+      | some cache => cachedModes root query cache
+      | none => ownerModes query
+  }
   readDir := readDir root
   readBytes := fun path => do
     match ← resolve root path false with

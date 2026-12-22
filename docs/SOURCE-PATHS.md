@@ -153,8 +153,7 @@ PATH search. A metadata failure stops the calculation. Darwin uses
 `/usr/bin` and `/bin` in order. The Linux flake package selects the
 pinned coreutils directory at build time. By default regular file modes
 are queried in traversal order, up to 512 files or 64 KiB of arguments
-at a time. Only included, already read files are sent to the tool.
-A failed command, invalid mode or wrong number of results fails the
+at a time. A failed command, invalid mode or wrong number of results fails the
 operation. `--no-batch-stat` restores one request per file. Link targets
 are always read individually.
 
@@ -169,6 +168,17 @@ its own small heap and returns their output over a pipe. It has no other
 operations. If it cannot start, exits early or sends an invalid reply, the
 evaluator drops it and runs the tools directly. A failure reported by a tool
 is still a failure. `--no-metadata-helper` always runs the tools directly.
+
+With batching and the helper enabled, the evaluator also remembers the modes
+it has seen. A query for missing files asks about the other entries of their
+directories in the same request, within the same 512 path and 64 KiB limits.
+Package sets hash many small sources from a few shared directories, so later
+sources often need no process. These extra paths can include files that a
+source filter excluded. Only their modes are requested, never their contents,
+and they do not enter an archive. Directories outside the read root, and the
+root itself, are not listed. If the wider request fails, the exact request is
+made alone and decides the result. Like the reader, this relies on a stable
+host tree. `--no-batch-stat` and `--no-metadata-helper` both disable it.
 
 | Limit | Behavior |
 |---|---|

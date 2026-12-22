@@ -82,9 +82,10 @@ private def execute (o : Options) (query : Metadata.Query) (retained : Retained)
         | return ← report ⟨"unsupported", "unknown platform for currentSystem", expr.pos⟩
       let seconds := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val
       host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)
+    let modes ← if o.batchStat && o.metadataHelper then do pure (some (← IO.mkRef {})) else pure none
     let config : Config := {
       host := host
-      files := hostFiles root.toString home o.stagedSymbols o.batchStat query
+      files := hostFiles root.toString home o.stagedSymbols o.batchStat query modes
       cwd := cwd
       lookupPath := o.entries.reverse
       maxSteps := o.fuel
