@@ -60,6 +60,94 @@ def literal (text : String) : String := Id.run do
     | _ => result := result.push c
   return result.push '"'
 
+/-- The escape sequence of a character that cannot stand for itself. -/
+@[inline] def escape? (c : Char) : Option String :=
+  match c with
+  | '"' => some "\\\""
+  | '\\' => some "\\\\"
+  | '\n' => some "\\n"
+  | '\r' => some "\\r"
+  | '\t' => some "\\t"
+  | _ => none
+
+/-- Copy the text from `start` in runs of ordinary characters. -/
+def literalFrom (text : String) (start p : text.Pos) (result : String) : String :=
+  if h : p = text.endPos then result ++ text.extract start p
+  else match escape? (p.get h) with
+    | none => literalFrom text start (p.next h) result
+    | some code => literalFrom text (p.next h) (p.next h) (result ++ text.extract start p ++ code)
+termination_by p
+
+def literalFast (text : String) : String :=
+  (literalFrom text text.startPos text.startPos "\"").push '"'
+
+private def add (result : String) (c : Char) : String :=
+  match escape? c with
+  | none => result.push c
+  | some code => result ++ code
+
+private theorem literal_fold (text : String) :
+    literal text = (text.toList.foldl add "\"").push '"' := by
+  have loop : literal text = Id.run (do
+      let result ← forIn text "\"" fun c r => pure (.yield (add r c))
+      return result.push '"') := by
+    unfold literal
+    refine congrArg (fun f => Id.run (forIn text "\"" f >>= fun r => pure (r.push '"'))) ?_
+    funext c r
+    unfold add escape?
+    split <;> first | rfl | simp_all
+  rw [loop, String.forIn_eq_forIn_toList, List.forIn_pure_yield_eq_foldl]
+  rfl
+
+private theorem prefix_extract {text : String} {start p : text.Pos} (le : start ≤ p) :
+    (text.sliceTo start).copy ++ text.extract start p = (text.sliceTo p).copy := by
+  rw [← String.toByteArray_inj, String.toByteArray_append, String.copy_toByteArray_sliceTo,
+    String.copy_toByteArray_sliceTo, String.extract_eq_copy_slice _ _ le, String.toByteArray_copy_slice,
+    ByteArray.extract_append_extract]
+  have : start.offset.byteIdx ≤ p.offset.byteIdx := le
+  simp [Nat.max_eq_right this]
+
+private theorem extract_next {text : String} {start p : text.Pos} (le : start ≤ p) (h : p ≠ text.endPos) :
+    text.extract start (p.next h) = (text.extract start p).push (p.get h) := by
+  have next : (text.sliceTo (p.next h)).copy = (text.sliceTo p).copy ++ String.singleton (p.get h) :=
+    (p.next h).splits.eq_left (p.splits_next h)
+  rw [← prefix_extract (String.Pos.le_trans le (String.Pos.le_of_lt String.Pos.lt_next)), ← prefix_extract le,
+    String.append_assoc, String.append_right_inj] at next
+  rw [next, String.append_singleton]
+
+private theorem extract_self {text : String} (p : text.Pos) : text.extract p p = "" := by
+  rw [String.extract_eq_copy_slice p p (String.Pos.le_refl _), String.copy_slice_self]
+
+private theorem literalFrom_eq (text : String) (start p : text.Pos) (result left right : String)
+    (le : start ≤ p) (at' : p.Splits left right) :
+    literalFrom text start p result = right.toList.foldl add (result ++ text.extract start p) := by
+  induction start, p, result using literalFrom.induct (text := text) generalizing left right with
+  | case1 start result =>
+    obtain ⟨rfl, rfl⟩ := String.splits_endPos_iff.mp at'
+    rw [literalFrom, dite_eq_left rfl]
+    rfl
+  | case2 start p result h plain ih =>
+    obtain ⟨rfl⟩ : right = String.singleton (p.get h) ++ (text.sliceFrom (p.next h)).copy :=
+      at'.eq_right (p.splits_next_right h)
+    rw [literalFrom, dite_eq_right h]
+    simp only [plain]
+    rw [ih _ _ (String.Pos.le_trans le (String.Pos.le_of_lt String.Pos.lt_next)) (p.splits_next h), extract_next le h]
+    simp [add, plain, ← String.append_singleton, String.append_assoc]
+  | case3 start p result h code special ih =>
+    obtain ⟨rfl⟩ : right = String.singleton (p.get h) ++ (text.sliceFrom (p.next h)).copy :=
+      at'.eq_right (p.splits_next_right h)
+    rw [literalFrom, dite_eq_right h]
+    simp only [special]
+    rw [ih _ _ (String.Pos.le_refl _) (p.splits_next h), extract_self]
+    simp [add, special]
+
+/-- Copying runs gives the same text as appending one character at a time. -/
+@[csimp] theorem literal_eq_fast : @literal = @literalFast := by
+  funext text
+  rw [literal_fold, literalFast,
+    literalFrom_eq _ _ _ _ _ _ (String.Pos.le_refl _) (String.splits_startPos text), extract_self,
+    String.append_empty]
+
 private def vector (xs : List String) : String :=
   "[" ++ String.intercalate "," xs ++ "]"
 

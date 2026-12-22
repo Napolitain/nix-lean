@@ -2,6 +2,7 @@ import NixLean.Proofs.Description
 import NixLean.Proofs.DescriptionPlan
 
 #print axioms NixLean.Store.maskEnv_lookup
+#print axioms NixLean.Store.literal_eq_fast
 #print axioms NixLean.Store.masked_environment_agreement
 #print axioms NixLean.Store.Inputs.references_exact
 #print axioms NixLean.Store.Inputs.record_none_iff
