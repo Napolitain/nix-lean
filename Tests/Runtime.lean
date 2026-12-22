@@ -227,6 +227,29 @@ private def checkString : EvalM Unit := do
   let json ← (ops.render {} .toJSON [] (.list #[s])).run' {}
   require (json.context == joined.context) "JSON rendering lost context"
 
+/-- Compare context sets with pairwise deduplication on both sides of the
+    size limits, including overlaps, containment and empty operands. -/
+private def checkContexts : IO Unit := do
+  let entries (start n : Nat) : Context := (List.range n).map fun i =>
+    let key := s!"/nix/store/{(start + i) / 3}"
+    match (start + i) % 3 with
+    | 0 => .path key
+    | 1 => .allOutputs key
+    | _ => .output key "out"
+  let same (label : String) (got : Context) (all : List Dependency) : IO Unit := do
+    let want := all.eraseDups
+    unless got.length == want.length && want.all got.contains do
+      throw <| IO.userError s!"context mismatch {label}"
+  let sizes := [0, 1, 2, 7, 8, 9, 40]
+  for n in sizes do
+    same s!"distinct {n}" (Context.distinct (entries 0 n ++ entries 0 n)) (entries 0 n)
+    for m in sizes do
+      for start in [0, 1, 5, 9, 60] do
+        let (a, b) := (entries 0 n, entries start m)
+        same s!"merge {n} {m} {start}" (a.merge b) (a ++ b)
+        same s!"gather {n} {m} {start}" (Context.gather [a, b, [], a]) (a ++ b)
+        same s!"flat {n} {m} {start}" (Context.gather [a, b, a, b, entries 3 4, a]) (a ++ b ++ entries 3 4)
+
 /-- Use only the pure parser callbacks from the host adapter. Each file
     body is synthetic and resolution stays inside this fixture. -/
 private def importFiles (staged : Bool) : Files :=
@@ -333,6 +356,7 @@ private def checkEffects : IO Unit := do
 
 def main : IO Unit := do
   checkDemand
+  checkContexts
   checkEffects
   testImportProviders
   let (result, _) ← checkStoredJobs.run.run {config := {files, lookupPath := [("test", "/fixture")]}}

@@ -73,6 +73,25 @@ Several details affect compatibility.
   binding can therefore change which error surfaces in `appendContext`.
   The `order.` probes avoid a shared prelude that would preallocate the keys.
 
+## Representation and cost
+
+A context is a [list without repeats](../NixLean/Runtime/StringContext.lean)
+that stands for a set. Combining two contexts adds the missing entries of
+the shorter one to the longer one, which stays shared. Up to eight new
+entries are compared directly. Larger operands use a hash table.
+
+Earlier versions concatenated both lists and compared all pairs of entries
+on every append. Building a string from `n` contextual pieces then took
+cubic time. On an M-series Mac, appending 2,000 strings that each carry one
+derivation fell from 13.2 to 0.13 seconds for the whole command, including
+the 2,000 derivations.
+
+[`mem_merge`, `mem_gather` and `mem_distinct`](../NixLean/Proofs/StringContext.lean)
+prove that each operation keeps exactly the dependencies of its operands.
+The `nodup` theorems prove that no operation introduces a repeat. The order
+of entries can differ from earlier versions. `getContext` sorts its keys and
+derivation inputs use ordered sets, so it is not observable.
+
 ## Three explicit boundaries
 
 These probes are reported separately and excluded from the match count.

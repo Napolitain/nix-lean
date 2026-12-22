@@ -1,4 +1,4 @@
-import NixLean.Runtime.StringContext
+import NixLean.Proofs.StringContext
 
 namespace NixLean.NixString
 
@@ -11,7 +11,7 @@ theorem discardOutputs_exact (s : NixString) (d : Dependency) :
       ∃ key, d = .path key ∧ Dependency.allOutputs key ∈ s.context) := by
   constructor
   · rfl
-  simp only [discardOutputs, List.mem_eraseDups, List.mem_map]
+  simp only [discardOutputs, Context.mem_distinct, List.mem_map]
   constructor
   · rintro ⟨dep, mem, rfl⟩
     cases dep with

@@ -47,7 +47,7 @@ def appendContext (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
         let name ← asName p (← ops.force p item)
         if name.contains '!' then failAt p "unsupported" "dynamic output contexts"
         context := .output key name :: context
-  return .str { s with context := context.eraseDups }
+  return .str { s with context := Context.distinct context }
 
 def contextOutputs (ops : Ops) (p : Pos) (add : Bool) (a : Addr) : EvalM Value := do
   let s ← ops.coerce p false true (← ops.force p a)

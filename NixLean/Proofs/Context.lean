@@ -1,21 +1,21 @@
 import NixLean.Proofs.FieldUpdates
+import NixLean.Proofs.StringContext
 import NixLean.Runtime.Types
 
 namespace NixLean
 
 theorem NixString.append_dependencies (a b : NixString) (d : Dependency) :
-    d ∈ (a ++ b).context ↔ d ∈ a.context ∨ d ∈ b.context := by
-  change d ∈ (NixString.append a b).context ↔ _
-  cases a; cases b
-  simp only [NixString.append]
-  split
-  · rename_i h
-    simp [List.isEmpty_iff.mp h]
-  · simp
+    d ∈ (a ++ b).context ↔ d ∈ a.context ∨ d ∈ b.context :=
+  Context.mem_merge a.context b.context d
 
 theorem NixString.join_dependencies (parts : Array NixString) (sep : String) (d : Dependency) :
     d ∈ (NixString.join sep parts).context ↔ ∃ part ∈ parts, d ∈ part.context := by
-  simp [NixString.join, List.mem_flatMap]
+  simp only [NixString.join, Context.mem_gather, List.mem_map, Array.mem_toList_iff]
+  constructor
+  · rintro ⟨_, ⟨part, mem, rfl⟩, hd⟩
+    exact ⟨part, mem, hd⟩
+  · rintro ⟨part, mem, hd⟩
+    exact ⟨_, ⟨part, mem, rfl⟩, hd⟩
 
 namespace Runtime
 

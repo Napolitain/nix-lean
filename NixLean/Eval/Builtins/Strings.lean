@@ -26,7 +26,7 @@ def concatStringsSep (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   for x in ← listArg ops p b do
     parts ← parts.push p (← ops.coerce p false true (← ops.force p x))
   let s := parts.finish
-  return .str { s with context := (s.context ++ sep.context).eraseDups }
+  return .str { s with context := s.context.merge sep.context }
 
 def replaceStrings (ops : Ops) (p : Pos) (a b c : Addr) : EvalM Value := do
   let froms ← listArg ops p a
@@ -47,7 +47,7 @@ def replaceStrings (ops : Ops) (p : Pos) (a b c : Addr) : EvalM Value := do
         if out.utf8ByteSize + v.text.utf8ByteSize > 16777216 then
           failAt p "resource" "replacement result exceeds 16 MiB"
         out := out ++ v.text
-        if !v.context.isEmpty then context := (context ++ v.context).eraseDups
+        if !v.context.isEmpty then context := context.merge v.context
         remainder := tail
         matched := !pat.isEmpty
         break
