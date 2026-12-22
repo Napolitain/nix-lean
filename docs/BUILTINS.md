@@ -60,6 +60,8 @@ generated rejection probes for both ways of naming the builtin.
 The separate [unsupported cases](../Tests/corpus.unsupported.jsonl)
 also exercise restrictions within available operations.
 
+[Entry selection in `listToAttrs`](NAME-WINNERS.md) covers duplicates, error
+order and source positions.
 [Read-only context cases](CONTEXTS.md) use the same explicit flag on Nix
 and NixLean. The matrix runner selects this mode for examples marked
 `"readOnly": true`. The two evaluators can attach named dependencies

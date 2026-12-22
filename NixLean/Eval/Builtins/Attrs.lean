@@ -1,5 +1,6 @@
 import NixLean.Eval.Builtins.Lists
 import NixLean.Runtime.MappedFields
+import NixLean.Runtime.NamedFields
 
 namespace NixLean.Runtime
 
@@ -7,14 +8,16 @@ def attrsArg (ops : Ops) (p : Pos) (a : Addr) : EvalM Attrs := do
   asAttrs p (← ops.force p a)
 
 def listToAttrs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
-  let mut result : Attrs := {}
+  let mut out : NamedFields := {}
   for item in ← listArg ops p a do
-    let entry ← attrsArg ops p item
-    let name ← asName p (← ops.force p (← requireField p entry "name"))
+    let (entry, positions) ← fieldsWithSites p (← ops.force p item)
+    let site := positions.getD "name" p
+    let name ← asName site (← ops.force site (← requireField p entry "name"))
     internName name
-    if !result.contains name then
-      result := result.insert name (← requireField p entry "value")
-  return ← newAttrs result
+    -- Continue forcing every name even after a missing winning value.
+    out := out.step name entry positions
+  if out.missing then failAt p "missing" "attribute 'value' missing"
+  return ← newAttrs out.fields out.positions
 
 def attrNames (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
   let names := (← attrsArg ops p a).keys.toArray
