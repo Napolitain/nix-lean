@@ -4,7 +4,7 @@ After a small edit, most of an evaluation repeats what the previous one did.
 `nixlean session` keeps the evaluator running and reruns only what an edit
 affects. This page shows how to use it, how it works and what is proved.
 **The implementation is tested against fresh evaluations, not proved.** The
-proofs cover the underlying algorithm on a model.
+proofs cover both phases of the algorithm on a model.
 
 ## Use a session
 
@@ -199,13 +199,33 @@ The [audit](../Tests/ReuseAudit.lean) lists the axioms and runs four versions of
 a small program in the kernel. They cover a change that stops spreading, a
 read that is no longer demanded and one that is demanded for the first time.
 
-The theorems are about this model. They do not say that the interpreter is such
-a program, and the model has no bottom-up phase. A connected proof must also
-establish that:
+The [bottom-up phase](../NixLean/Semantics/Sweep.lean) has its own model. It
+visits addresses in a given order and settles a value only from settled values
+that come earlier. If that fails or takes too many steps, the value and its
+readers stay in doubt. The [proofs](../NixLean/Proofs/Sweep.lean) cover a whole
+session:
+
+* `session_correct`: change any work, run any part of the bottom-up phase, then
+  demand the outer value. The answer is the only answer of a fresh evaluation,
+  and the store is ready for the next edit. The phase may stop anywhere, give
+  up on any address and run work that the new version does not need.
+* `session_complete`: if the fresh evaluation finishes, the session answers.
+* `order_exists`: every finished version has an order with reads before
+  readers, so the assumption about the order can always be met.
+
+The order is essential. In a cycle, all saved results can agree with their
+recorded reads although no value exists. The [audit](../Tests/SweepAudit.lean)
+contains such a cycle, and a list that gets shorter. Both were defects that
+testing found in the engine.
+
+The theorems are about these models. They do not say that the interpreter is
+such a program. A connected proof must also establish that:
 
 * every observation is a recorded read, including files and directories
 * addresses keep their names between versions, although running a value also
-  creates new ones
+  creates new ones and can give a former address new work halfway through
+* the index, the queue and the clock of the engine find every reader that the
+  model puts in doubt
 * traces, warnings and resource limits behave as in a fresh evaluation, or
   force one
 

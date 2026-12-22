@@ -55,8 +55,9 @@ take 5 to 350 ms, where a new Nix process takes 1.8 s. [The design](docs/REUSE.m
 has the measurements, the costs, an algorithm and proofs of its correctness on a
 model. The remaining steps are:
 
-1. Prove that the implementation is an instance of the model. Start with the
-   bottom-up phase and the reuse of addresses, where testing found defects.
+1. Prove that the implementation is an instance of the model. The model covers
+   both phases and whole sessions. Next it needs values that create others and
+   hand out former addresses again, where testing found another defect.
 2. Lower the memory use. Free the values that no version needs any more and
    store reads more compactly.
 3. Lower the cost of the first answer and of the index built after each one.
