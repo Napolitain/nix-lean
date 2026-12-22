@@ -161,6 +161,15 @@ def wait(proc, timeout):
         os.killpg(proc.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        # Darwin reports EPERM once every process in the group has exited,
+        # even before the child is reaped. A child that ended by itself while
+        # the sampler was failing keeps its own result. Never wait unbounded:
+        # EPERM could also mean that a live process refused the signal.
+        if sys.platform != "darwin":
+            raise
+        code = proc.wait(max(0, deadline - time.monotonic()) + 1)
+        return code, "" if failure == "memory-monitor" else failure
     return proc.wait(), failure
 
 

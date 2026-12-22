@@ -2,7 +2,7 @@
   "nix": "nix (Nix) 2.35.6",
   "sandbox": "darwin",
   "timeout_seconds": 15.0,
-  "nixlean_sha256": "f66c99a725783777622d2ed1644d09b7ba18cb0ba06634f48043520e47a79a25",
+  "nixlean_sha256": "2e103c8ab47b43bcfabc3130bf7df0f1c6369ccc1b8d44e8eb1161d12c87a99f",
   "suites": {
     "nix-lang": {
       "narHash": "sha256-zy3nFndFDX1VcE0kF2rsbRNxHgtIAfgFFhLP2+1NgE4=",
@@ -13,9 +13,9 @@
         "reference-unclassified": 30,
         "reference-output-limit": 3,
         "skip-postprocess": 1,
-        "candidate-unsupported": 28,
+        "candidate-unsupported": 27,
         "skip-non-utf8": 1,
-        "matched-value": 110,
+        "matched-value": 111,
         "skip-exp.xml": 3,
         "different": 1,
         "reference-non-json": 1,
@@ -2244,10 +2244,9 @@
         },
         {
           "file": "eval-okay-path-string-interpolation.nix",
-          "status": "candidate-unsupported",
+          "status": "matched-value",
           "nix": "value",
-          "interpreter": "unsupported",
-          "feature": "home-path"
+          "interpreter": "value"
         },
         {
           "file": "eval-okay-path.nix",
@@ -2910,7 +2909,6 @@
         "builtins.break": 1,
         "builtins.convertHash": 1,
         "builtins.parseFlakeRef": 1,
-        "home-path": 1,
         "builtins.path": 1
       }
     },

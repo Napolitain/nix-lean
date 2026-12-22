@@ -2,7 +2,7 @@
   "metadata": {
     "nix": "nix (Nix) 2.35.6",
     "sandbox": "darwin",
-    "nixlean_sha256": "f66c99a725783777622d2ed1644d09b7ba18cb0ba06634f48043520e47a79a25"
+    "nixlean_sha256": "2e103c8ab47b43bcfabc3130bf7df0f1c6369ccc1b8d44e8eb1161d12c87a99f"
   },
   "counts": {
     "primary": 182,
