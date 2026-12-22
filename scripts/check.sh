@@ -19,7 +19,7 @@ python3 Tests/Profiles.py --smoke
 python3 scripts/bench_test.py -v
 python3 scripts/feature_test.py Integrity -v
 python3 scripts/extra_cases_test.py Integrity -v
-for suite in Tests/Parser.lean Tests/Compiler.lean Tests/Cache.lean Tests/ReadCache.lean Tests/Runtime.lean Tests/Encoding.lean Tests/Digest.lean Tests/Description.lean Tests/Source.lean Tests/Metadata.lean Tests/Regex.lean Tests/Sort.lean; do
+for suite in Tests/Parser.lean Tests/Fragments.lean Tests/Compiler.lean Tests/Cache.lean Tests/ReadCache.lean Tests/Runtime.lean Tests/Encoding.lean Tests/Digest.lean Tests/Description.lean Tests/Source.lean Tests/Metadata.lean Tests/Regex.lean Tests/Sort.lean; do
   lake env lean -DwarningAsError=true --run "$suite"
 done
 .lake/build/bin/checkpoint 5

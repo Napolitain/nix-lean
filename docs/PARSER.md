@@ -262,6 +262,7 @@ lake env lean Tests/LexerAudit.lean
 .lake/build/bin/lexer-check "$NIXLEAN_NIXPKGS"
 lake env lean Tests/IntegerAudit.lean
 lake env lean --run Tests/Parser.lean
+lake env lean --run Tests/Fragments.lean
 .lake/build/bin/parse-corpus "$NIXLEAN_NIXPKGS"
 python3 Tests/SymbolOrder.py --all-pairs
 ```

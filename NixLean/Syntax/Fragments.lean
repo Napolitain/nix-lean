@@ -1,4 +1,5 @@
 import NixLean.Syntax.AST
+import NixLean.Syntax.Scan
 
 namespace NixLean.Parser
 
@@ -8,7 +9,7 @@ inductive Part where
 
 /-- Only a line containing content participates in the minimum indent.
     Interpolations and escape sequences also count as content. -/
-private def indentation (parts : Array Part) : Nat := Id.run do
+def indentation (parts : Array Part) : Nat := Id.run do
   let mut smallest := none
   let mut atStart := true
   let mut spaces := 0
@@ -29,8 +30,9 @@ private def indentation (parts : Array Part) : Nat := Id.run do
       atStart := false
   return smallest.getD spaces
 
-/-- Remove indentation without inspecting the runtime contents of a hole. -/
-private def stripIndent (parts : Array Part) : Array Part := Id.run do
+/-- Remove indentation without inspecting the runtime contents of a hole.
+    `Tests/Fragments.lean` has a version that handles one character at a time. -/
+def stripIndent (parts : Array Part) : Array Part := Id.run do
   let margin := indentation parts
   let mut result := #[]
   let mut dropping := true
@@ -44,19 +46,25 @@ private def stripIndent (parts : Array Part) : Array Part := Id.run do
     | .text s _ =>
       let mut out := ""
       let mut afterLF := false
-      for c in s do
-        if c == '\n' then
+      let mut j := 0
+      -- Each round copies one line without its margin.
+      for _ in [0:s.utf8ByteSize] do
+        if j ≥ s.utf8ByteSize then break
+        let content := if dropping then Lexer.Scan.skip s j (· == ' ') else j
+        let dropped := if dropping then min remaining (content - j) else 0
+        remaining := remaining - dropped
+        let lineEnd := Lexer.Scan.skip s content (· != '\n')
+        let stop := if lineEnd < s.utf8ByteSize then lineEnd + 1 else lineEnd
+        if lineEnd < s.utf8ByteSize then
           dropping := true
           afterLF := true
           remaining := margin
-        else if c == ' ' && dropping then
-          if remaining > 0 then
-            remaining := remaining - 1
-            continue
-        else
+        else if content < s.utf8ByteSize then
           dropping := false
           afterLF := false
-        out := out.push c
+        let line := String.Pos.Raw.extract s ⟨j + dropped⟩ ⟨stop⟩
+        out := if out.isEmpty then line else out ++ line
+        j := stop
       if i+1 == parts.size && afterLF then
         out := (out.dropEndWhile (· == ' ')).toString
       if !out.isEmpty then result := result.push (.text out false)

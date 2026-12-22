@@ -73,6 +73,9 @@ private def escaped : Char → Char
 
 private def openHole (i : Nat) := symbol (i+2) "${" (.push .normal)
 
+/-- Characters that stand for themselves in a quoted string, whatever follows. -/
+@[inline] private def ordinary (c : Char) := c != '"' && c != '\\' && c != '\r' && c != '$'
+
 /-- A pair of unescaped dollars consumes both, so a following brace
     belongs to the literal. -/
 @[specialize] private def quoted (s : String) (i : Nat) (p : Pos) : Except Diagnostic Step := do
@@ -96,6 +99,11 @@ private def openHole (i : Nat) := symbol (i+2) "${" (.push .normal)
     else if ch == '$' && atByte s after == '$' then
       text := text ++ "$$"
       j := after + 1
+    else if ordinary ch then
+      let stop := skipWhile s j ordinary
+      let run := slice s j stop
+      text := if text.isEmpty then run else text ++ run
+      j := stop
     else
       text := text.push ch
       j := after
@@ -221,7 +229,7 @@ variable (punctuation : String → Nat → Scan.Punctuation)
       ident := ends.2.2
     let step ← match mode with
       | .normal => normal atByte skipWhile punctuation input i slash colon ident p
-      | .quoted => quoted atByte input i p
+      | .quoted => quoted atByte skipWhile input i p
       | .indented => indented atByte input i p
       | .path => path atByte skipWhile input i p false
     if let some k := step.token then tokens := tokens.push ⟨k, p⟩
