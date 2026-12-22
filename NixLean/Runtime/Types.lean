@@ -1,4 +1,5 @@
 import NixLean.Runtime.EvalState
+import NixLean.Runtime.FieldUpdates
 import NixLean.Syntax.ImportSymbols
 import NixLean.Runtime.Heap
 import NixLean.Runtime.StringContext
@@ -200,6 +201,9 @@ structure Config where
   batchCalls : Bool := true
   directFrames : Bool := true
   linearFields : Bool := true
+  sparseSites : Bool := true
+  seedZip : Bool := true
+  alterZip : Bool := true
   symbols : Parser.Symbols := Parser.initialSymbols
   cwd : String := "/"
   lookupPath : List (String × String) := []
@@ -295,9 +299,8 @@ def fieldsWithSites (p : Pos) : Value → EvalM (Attrs × Positions)
   | .attrs m sites _ => pure (m, sites)
   | v => typeError p "set" v
 
-def updateSites (left : Positions) (right : Attrs) (sites : Positions) : Positions :=
-  if left.isEmpty then sites
-  else (left.filter fun name _ => !right.contains name) ∪ sites
+def updateSites (left : Positions) (right : Attrs) (sites : Positions) (sparse : Bool) : Positions :=
+  FieldUpdates.update sparse left right sites
 
 def asList (p : Pos) : Value → EvalM (Array Addr)
   | .list xs => pure xs

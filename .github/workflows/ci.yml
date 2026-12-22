@@ -85,6 +85,7 @@ jobs:
           nix develop --command bash -euc '
             python3 Tests/Warnings.py
             python3 Tests/ListToAttrs.py
+            python3 Tests/FieldUpdates.py --oracle
             python3 Tests/Profiles.py
             python3 Tests/Description.py
             python3 Tests/Source.py

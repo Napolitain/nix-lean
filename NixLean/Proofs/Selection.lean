@@ -1,3 +1,4 @@
+import NixLean.Proofs.FieldUpdates
 import NixLean.Proofs.Lexical
 
 /-! Named attribute paths in the executable evaluator. -/
@@ -206,7 +207,7 @@ theorem merge (ops : Ops) (p : Pos) (env : Env) (a b : Expr) {s t u : Machine}
       rfl
     · intro key
       rw [Std.TreeMap.getElem?_of_isEmpty hy, Option.none_or]
-  refine ⟨updateAttrs x y, updateSites sx y sy, u.nextAttrs, ?_, update_lookup x y⟩
+  refine ⟨updateAttrs x y, updateSites sx y sy u.config.sparseSites, u.nextAttrs, ?_, update_lookup x y⟩
   simp only [hx, hy, newAttrs, updateAttrs, Std.TreeMap.isEmpty_union,
     Bool.and_eq_true, Bool.or_eq_true, or_self, afterMerge]
   rfl
@@ -214,13 +215,10 @@ theorem merge (ops : Ops) (p : Pos) (env : Env) (a b : Expr) {s t u : Machine}
 /-- An overridden name cannot inherit the old file position, including
     when the new binding has no source position of its own. -/
 theorem site_override (x y : Positions) (fields : Attrs) (key : String) {a : Addr}
-    (found : fields[key]? = some a) :
-    (updateSites x fields y)[key]? = y[key]? := by
-  unfold updateSites
-  split
-  · rfl
-  · rw [Std.TreeMap.getElem?_union, Std.TreeMap.getElem?_filter']
-    simp [Std.TreeMap.contains_eq_isSome_getElem?, found]
+    (found : fields[key]? = some a) (sparse : Bool) :
+    (updateSites x fields y sparse)[key]? = y[key]? := by
+  have hk : key ∈ fields := Std.TreeMap.mem_iff_isSome_getElem?.mpr (by simp [found])
+  rw [updateSites, FieldUpdates.update_read, ite_eq_left hk, Option.or_none]
 
 /-- Selection on an actual update expression, including either empty map.
     The two operand actions run right to left. The chosen address is the

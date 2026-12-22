@@ -242,6 +242,9 @@ def check(result, phase, engine, case, runs):
         # Historical runs predate directFrames and have no CSV column for it.
         if stats.pop("directFrames", True) is not True:
             raise ValueError("unexpected interpreter frame optimization flag")
+        for field in ("sparseSites", "seedZip", "alterZip"):
+            if stats.pop(field, True) is not True:
+                raise ValueError("unexpected attribute update optimization flags")
         for field in ("cells", "applications", "forced", "expressions", "imports", "importHits",
                       "readyReads"):
             if type(stats[field]) is not int or stats[field] < 0:

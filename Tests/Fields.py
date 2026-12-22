@@ -33,7 +33,7 @@ CASES = (
 )
 
 
-def observe(binary, flags, expr, extra):
+def observe(binary, flags, expr, extra, switches=FLAGS):
     cmd = [binary, "eval", "--stats", "--json", *flags, *extra, "--expr", expr]
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15)
     if res.returncode:
@@ -42,7 +42,7 @@ def observe(binary, flags, expr, extra):
         return (res.returncode, res.stderr.split("error[")[-1].split("]")[0]), res.stderr, {}
     lines = res.stderr.splitlines()
     stats = json.loads(lines.pop())
-    for flag, name in FLAGS.items():
+    for flag, name in switches.items():
         if stats.pop(name) is not (flag not in flags):
             raise ValueError(f"wrong switch {name} in {flags}")
     for key in ("parseNs", "validateNs", "evalNs", "compileNs"):
@@ -50,15 +50,15 @@ def observe(binary, flags, expr, extra):
     return json.loads(res.stdout), lines, stats
 
 
-def verify(binary, expr, expected, *extra):
-    reference = observe(binary, list(FLAGS), expr, extra)
+def verify(binary, expr, expected, *extra, switches=FLAGS):
+    reference = observe(binary, list(switches), expr, extra, switches)
     if reference[0] != expected:
         raise ValueError(f"wrong reference observation for {expr}: {reference}")
-    for mask in itertools.product((False, True), repeat=len(FLAGS)):
+    for mask in itertools.product((False, True), repeat=len(switches)):
         if all(mask):
             continue
-        flags = [k for k, off in zip(FLAGS, mask) if off]
-        actual = observe(binary, flags, expr, extra)
+        flags = [k for k, off in zip(switches, mask) if off]
+        actual = observe(binary, flags, expr, extra, switches)
         if reference != actual:
             raise ValueError(f"{flags} {extra}: {expr} gave {actual}, expected {reference}")
     return reference[2]

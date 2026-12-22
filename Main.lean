@@ -97,6 +97,9 @@ private def execute (o : Options) : IO UInt32 := do
       batchCalls := o.batchCalls
       directFrames := o.directFrames
       linearFields := o.linearFields
+      sparseSites := o.sparseSites
+      seedZip := o.seedZip
+      alterZip := o.alterZip
       cacheGlobals := o.cacheGlobals }
     for _ in [:o.repeatCount] do
       let prim := builtinTable o.fastIntersect
@@ -117,6 +120,9 @@ private def execute (o : Options) : IO UInt32 := do
           ("stagedSymbols", toJson o.stagedSymbols),
           ("compactCalls", toJson o.compactCalls), ("batchCalls", toJson o.batchCalls),
           ("linearFields", toJson o.linearFields),
+          ("sparseSites", toJson o.sparseSites),
+          ("seedZip", toJson o.seedZip),
+          ("alterZip", toJson o.alterZip),
           ("fastIntersect", toJson o.fastIntersect), ("sharedOps", toJson o.sharedOps)]
   let done ← IO.monoNanosNow
   unless o.quiet do

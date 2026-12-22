@@ -148,6 +148,8 @@ questions.
 | Reuse recursive dispatch by depth | `--no-shared-ops` | Same operations at every depth |
 | Share field names and store binary calls directly | `--no-compact-fields` | Same field identities and jobs |
 | Build mapped attribute indexes in order | `--no-linear-fields` | Same fields, addresses, order and failures |
+| Erase only replaced positions on update | `--no-sparse-sites` | [Same position for every name](docs/FIELD-UPDATES.md) |
+| Reuse the first `zipAttrsWith` group and update later ones in place | `--no-seed-zip`, `--no-alter-zip` | Same addresses per name, in source order |
 | Fold successful constants | `--no-fold` | Same scalar outcome, including arithmetic errors |
 | Prune constant control flow | `--no-prune` | Same scalar outcome with no demand on the discarded arm |
 

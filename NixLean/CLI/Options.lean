@@ -17,6 +17,9 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --no-batch-calls          allocate map and genList cells one at a time\n" ++
   "  --no-direct-frames        bind simple parameters in singleton attribute tables\n" ++
   "  --no-compact-fields       disable key payload reuse and binary call cells\n" ++
+  "  --no-sparse-sites         scan the position map on attribute updates\n" ++
+  "  --no-seed-zip             insert the first zipAttrsWith group key by key\n" ++
+  "  --no-alter-zip            look up and insert zipAttrsWith groups separately\n" ++
   "  --no-linear-fields        insert mapped attributes one at a time\n" ++
   "  --staged-symbols          collect new import names before updating the table\n" ++
   "  --no-shared-ops          rebuild dispatch functions on each descent\n" ++
@@ -65,6 +68,9 @@ structure Options where
   batchCalls : Bool := true
   directFrames : Bool := true
   linearFields : Bool := true
+  sparseSites : Bool := true
+  seedZip : Bool := true
+  alterZip : Bool := true
   stagedSymbols : Bool := false
   sharedOps : Bool := true
   cacheGlobals : Bool := true
@@ -115,6 +121,12 @@ private def flags (o : Options) : List String → Except String Options
       throw "--no-direct-frames requires the interpreter"
     if !o.compactFields && (!executes || o.engine != "interpreter") then
       throw "--no-compact-fields requires the interpreter"
+    if !o.sparseSites && (!executes || o.engine != "interpreter") then
+      throw "--no-sparse-sites requires the interpreter"
+    if !o.seedZip && (!executes || o.engine != "interpreter") then
+      throw "--no-seed-zip requires the interpreter"
+    if !o.alterZip && (!executes || o.engine != "interpreter") then
+      throw "--no-alter-zip requires the interpreter"
     if !o.linearFields && (!executes || o.engine != "interpreter") then
       throw "--no-linear-fields requires the interpreter"
     if o.stagedSymbols && (!executes || o.engine != "interpreter") then
@@ -153,6 +165,9 @@ private def flags (o : Options) : List String → Except String Options
   | "--no-batch-calls" :: xs => flags { o with batchCalls := false } xs
   | "--no-direct-frames" :: xs => flags { o with directFrames := false } xs
   | "--no-compact-fields" :: xs => flags { o with compactFields := false } xs
+  | "--no-sparse-sites" :: xs => flags { o with sparseSites := false } xs
+  | "--no-seed-zip" :: xs => flags { o with seedZip := false } xs
+  | "--no-alter-zip" :: xs => flags { o with alterZip := false } xs
   | "--no-linear-fields" :: xs => flags { o with linearFields := false } xs
   | "--staged-symbols" :: xs => flags { o with stagedSymbols := true } xs
   | "--no-shared-ops" :: xs => flags { o with sharedOps := false } xs

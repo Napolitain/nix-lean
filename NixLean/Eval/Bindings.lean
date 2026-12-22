@@ -90,7 +90,7 @@ def bindings (ops : Ops) (p : Pos) (outer : Env) (recFlag : Bool)
       if let some slot := locals.get? name then
         modify fun s => { s with redirects := s.redirects.insert slot value }
     frame := updateAttrs frame replacements
-    positions := updateSites positions replacements locations
+    positions := updateSites positions replacements locations (← get).config.sparseSites
   for b in bs do
     if let .assign (.dynamic key) e := b then
       let site := dynamic.head?

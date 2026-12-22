@@ -138,7 +138,7 @@ def binary (ops : Ops) (p : Pos) (env : Env) (op : BinOp) (a b : Expr) : EvalM V
     let (x, sx) ← fieldsWithSites a.pos left
     if x.isEmpty then return right
     if y.isEmpty then return left
-    return ← newAttrs (updateAttrs x y) (updateSites sx y sy)
+    return ← newAttrs (updateAttrs x y) (updateSites sx y sy (← get).config.sparseSites)
   | .concat =>
     -- Nix evaluates both list spines before checking either operand's type.
     let lhs ← ops.eval env a

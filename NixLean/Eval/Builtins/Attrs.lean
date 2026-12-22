@@ -70,15 +70,16 @@ def functionArgs (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
 def zipAttrsWith (ops : Ops) (p : Pos) (a b : Addr) : EvalM Value := do
   let f ← ops.force p a
   unless f.callable do typeError p "function" f
-  let mut groups : Std.TreeMap String (List Addr) := {}
+  let mut groups : FieldUpdates.Groups := {}
+  let reuse := (← get).config.seedZip
+  let single := (← get).config.alterZip
   let mut fields := 0
   let limit := (← get).config.maxCells
   for x in ← listArg ops p b do
     let m ← attrsArg ops p x
     fields := fields + m.size
     if fields > limit then failAt p "resource" "too many fields in zipAttrsWith"
-    for (name, value) in m do
-      groups := groups.insert name (value :: groups.getD name [])
+    groups := FieldUpdates.collect reuse single groups m
   let mut out : Attrs := {}
   let compact := (← get).config.compactFields
   if let some index ← modifyGet (mappedBatch groups 3 (appendZipped compact a)) then
