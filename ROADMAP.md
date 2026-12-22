@@ -67,6 +67,16 @@ and a preservation proof.
   steps now have inlined versions, installed by `csimp` equations that prove
   them equal to the definitions. Forcing, lookup and application still
   allocate a result record for each step.
+* **Profile-guided builds.** The full Hello derivation spends about a third of
+  its issue slots waiting for instructions on an i3-9100T. A trial build that
+  used Clang profiles of the language and synthetic cases took 4.7% fewer
+  cycles there and 7.5% fewer on Hello metadata. Link-time optimization and
+  `-O2` gave little. Any such build must stay optional and keep training inputs
+  apart from the measured ones.
+* **Shared parse results.** Parsing is a pure function of the source, its
+  path and the home directory, apart from symbol order. A cache keyed by the
+  content hash could serve later processes, and files could be parsed ahead
+  on other cores. Both need the validity rules of the read-only cache model.
 
 ## Long-term acceptance gates
 
