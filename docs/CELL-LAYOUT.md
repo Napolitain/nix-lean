@@ -84,3 +84,56 @@ lake build NixLean.Proofs.Force nixlean retention
 lake env lean -DwarningAsError=true Tests/PackedCellAudit.lean
 lake env lean -DwarningAsError=true --run Tests/Runtime.lean
 ```
+
+## Demanding a stored cell
+
+[`Runtime.force`](../NixLean/Eval/Force.lean) reads the address directly
+from the machine and matches on the stored tag. Both cached values and
+diagnostics increment `hits` once. Errors retain the original diagnostic,
+including its position. Missing addresses, reservations and active
+reentry leave both counters alone.
+
+For a new demand, one state update writes the evaluating marker and
+increments `forced` before calling `runPacked`. Completion updates the
+machine returned by the job, so any heap growth survives. Resource errors
+restore the saved suspension. Other language errors are cached. Host
+failures follow the outer IO channel.
+
+The [reference action](../NixLean/Proofs/Force.lean) retains the separate
+lookup, inspection, counter and write operations from `daeea53`.
+`force_eq_reference` proves equality of the complete `EvalM` actions for
+arbitrary recursive operations, positions and addresses by considering
+every initial machine, IO token and slot case. No successful return,
+valid address or heap history is assumed. The proof compares two
+implementations of demand that share the same job dispatcher.
+
+[Induction over depth](../NixLean/Proofs/ForceExamples.lean) applies this
+equality at every recursive level. `runWith_forceReference` compares the
+shared production dispatcher with the reference dispatcher for any
+expression, primitive implementation, configuration and observer. A
+proof-local macro names the unchanged private application function.
+This establishes equivalence within Lean's IO model. The implementations
+share the rest of the interpreter and the proof leaves the behavior of
+host services and the compiler in the trusted base.
+
+In Lean 4.35.0's generated C, the previous cache-hit path went through
+three intermediate wrappers. The slot lookup and the counter update
+each returned an evaluator result, and inspection of a shared cell
+constructed an `Except`. The current path takes a borrowed array read
+and returns one evaluator result directly. Updating a shared machine or
+statistics record can still allocate. These are observations of emitted
+code. Runtime allocation counts and performance require measurement.
+
+To inspect the generated `Runtime_force` and `Runtime_Machine_hit` functions
+and check the [audit](../Tests/RuntimeAudit.lean) and
+[regressions](../Tests/Runtime.lean), run the following in the pinned shell.
+
+```sh
+lake build NixLean.Eval.Force:c.o nixlean \
+  NixLean.Proofs.ForceExamples NixLean.Proofs.CallHistory NixLean.Proofs.Dependencies \
+  NixLean.Proofs.Intersection NixLean.Proofs.Context NixLean.Proofs.LazyExamples
+grep -nE 'Runtime_force\(|Runtime_Machine_hit\(|lean_array_fget_borrowed' .lake/build/ir/NixLean/Eval/Force.c
+lake env lean -DwarningAsError=true Tests/RuntimeAudit.lean
+lake env lean -DwarningAsError=true Tests/CallHistoryAudit.lean
+lake env lean -DwarningAsError=true --run Tests/Runtime.lean
+```

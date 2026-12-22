@@ -37,6 +37,9 @@ open NixLean
 #print axioms Lazy.failed_thunk_shared
 #print axioms Lazy.successful_thunk_shared
 #print axioms Lazy.recursive_call_diverges
+#print axioms Runtime.force_eq_reference
+#print axioms Runtime.operations_forceReference
+#print axioms Runtime.runWith_forceReference
 #print axioms Runtime.force_cached
 #print axioms Runtime.force_reentry
 #print axioms Runtime.force_suspended

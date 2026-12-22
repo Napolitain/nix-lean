@@ -24,7 +24,8 @@ theorem force_io_error (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Wor
     cases h : runWork ops p job (s.beginDemand a) w <;> rw [h] at work <;> cases work
     rfl
   unfold Machine.beginDemand at raw
-  simp only [EvalState.run_world, force, getCell, putCell, bump, EvalState.bind_world,
+  rw [force_eq_reference]
+  simp only [EvalState.run_world, forceReference, getCell, putCell, bump, EvalState.bind_world,
     EvalState.catch_world, get_step, modify_step, pure_step, found, Cell.inspect_suspended,
     runPacked_suspended, raw]
 

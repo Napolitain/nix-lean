@@ -50,23 +50,34 @@ def runPacked (ops : Ops) (p : Pos) : Cell → EvalM Value
   | .reserved | .evaluating | .succeeded _ | .failed _ =>
     failAt p "internal" "expected suspended work"
 
+def Machine.hit (s : Machine) : Machine :=
+  { s with stats := { s.stats with hits := s.stats.hits + 1 } }
+
+def Machine.beginDemand (s : Machine) (a : Addr) : Machine :=
+  { s with heap := Heap.write s.heap a .evaluating
+           stats := { s.stats with forced := s.stats.forced + 1 } }
+
+/-- Read the slot once and handle completed cells without rebuilding an
+    Except. Pending work starts after the slot and counter change together. -/
 def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
-  match Cell.inspect (← getCell p a) with
-  | .invalid => failAt p "internal" "uninitialized recursive binding"
-  | .reentry => failAt p "recursion" "infinite recursion encountered"
-  | .cached result =>
-    bump fun s => { s with hits := s.hits + 1 }
-    ofExcept result
-  | .run pending =>
-    putCell a .evaluating
-    bump fun s => { s with forced := s.forced + 1 }
+  let s ← get
+  let some cell := s.heap[a]? | failAt p "internal" s!"invalid heap address {a}"
+  match cell with
+  | .reserved => failAt p "internal" "uninitialized recursive binding"
+  | .evaluating => failAt p "recursion" "infinite recursion encountered"
+  | .succeeded v => set s.hit; return v
+  | .failed err => set s.hit; throw err
+  | pending =>
+    set (s.beginDemand a)
     try
       let v ← runPacked ops p pending
-      putCell a (Cell.complete (·.category == "resource") pending (.ok v))
+      modify fun t => { t with heap := Heap.write t.heap a (.succeeded v) }
       return v
     catch err =>
-      -- A fuel limit is a property of the run. Never memoize it as a Nix exception.
-      putCell a (Cell.complete (·.category == "resource") pending (.error err))
+      -- Restore the suspension on resource exhaustion. Preserve any
+      -- intervening allocations in the machine produced by the job.
+      let final := Cell.complete (·.category == "resource") pending (.error err)
+      modify fun t => { t with heap := Heap.write t.heap a final }
       throw err
 
 def deep (ops : Ops) (p : Pos) (seen : Std.HashSet Addr) (a : Addr) :

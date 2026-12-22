@@ -28,29 +28,62 @@ private theorem io_step {α β} (x : IO α) (f : α → IO β) (w : Void IO.Real
   unfold EST.bind
   cases x w <;> rfl
 
-def Machine.hit (s : Machine) : Machine :=
-  { s with stats := { s.stats with hits := s.stats.hits + 1 } }
+/-- The pre-fusion action, kept in the proof library as an independent
+    sequence of slot lookup, inspection, counter updates and completion. -/
+def forceReference (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
+  match Cell.inspect (← getCell p a) with
+  | .invalid => failAt p "internal" "uninitialized recursive binding"
+  | .reentry => failAt p "recursion" "infinite recursion encountered"
+  | .cached result =>
+    bump fun s => { s with hits := s.hits + 1 }
+    ofExcept result
+  | .run pending =>
+    putCell a .evaluating
+    bump fun s => { s with forced := s.forced + 1 }
+    try
+      let v ← runPacked ops p pending
+      putCell a (Cell.complete (·.category == "resource") pending (.ok v))
+      return v
+    catch err =>
+      -- A fuel limit is a property of the run. Never memoize it as a Nix exception.
+      putCell a (Cell.complete (·.category == "resource") pending (.error err))
+      throw err
 
-def Machine.beginDemand (s : Machine) (a : Addr) : Machine :=
-  { s with heap := Heap.write s.heap a .evaluating
-           stats := { s.stats with forced := s.stats.forced + 1 } }
+private theorem get_world (s : Machine) (w : Void IO.RealWorld) :
+    (get : EvalM Machine) s w = .ok s s w := rfl
+private theorem pure_world {α : Type} (x : α) (s : Machine) (w : Void IO.RealWorld) :
+    (pure x : EvalM α) s w = .ok x s w := rfl
+
+/-- Equality of EvalM actions quantifies over every initial machine and
+    IO token. It covers invalid addresses, cached values and diagnostics,
+    reentry and every pending job, including jobs that fail in host IO. -/
+theorem force_eq_reference (ops : Ops) (p : Pos) (a : Addr) :
+    force ops p a = forceReference ops p a := by
+  funext s w
+  simp only [force, forceReference, getCell, EvalState.bind_world, get_world, pure_world]
+  cases s.heap[a]? with
+  | none => rfl
+  | some cell => cases cell <;> rfl
 
 /-- A cache hit returns precisely the original value or diagnostic, with
     no change to the heap and no opportunity for IO from the suspended work. -/
 theorem force_cached (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (r : Except Diagnostic Value)
     (found : s.heap[a]? = some (.evaluated r)) :
     (force ops p a).run.run s = pure (r, s.hit) := by
+  rw [force_eq_reference]
   cases r <;>
-    simp only [force, getCell, bump, found, Cell.inspect_evaluated, EvalState.run_bind, StateT.run_bind,
-      get_run, modify_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
-      EvalState.run_throw, Machine.hit]
+    simp only [forceReference, getCell, bump, found, Cell.inspect_evaluated,
+      EvalState.run_bind, StateT.run_bind, get_run, modify_run, EvalState.run_pure,
+      StateT.run_pure, io_pure, st_pure, ofExcept, EvalState.run_throw, Machine.hit]
 
 theorem force_reentry (ops : Ops) (p : Pos) (a : Addr) (s : Machine)
     (found : s.heap[a]? = some .evaluating) :
     (force ops p a).run.run s =
       pure (.error ⟨"recursion", "infinite recursion encountered", p⟩, s) := by
-  simp only [force, getCell, failAt, found, Cell.inspect, EvalState.run_bind, StateT.run_bind,
-    get_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, EvalState.run_throw]
+  rw [force_eq_reference]
+  simp only [forceReference, getCell, failAt, found, Cell.inspect, EvalState.run_bind,
+    StateT.run_bind, get_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure,
+    EvalState.run_throw]
 
 theorem runPacked_suspended (ops : Ops) (p : Pos) (w : Work) :
     runPacked ops p (.suspended w) = runWork ops p w := by
@@ -77,10 +110,11 @@ theorem force_suspended (ops : Ops) (p : Pos) (a : Addr) (s : Machine) (job : Wo
     (force ops p a).run.run s w =
       .ok (r, { after with
         heap := Heap.write after.heap a (Cell.complete (·.category == "resource") (.suspended job) r) }) w' := by
+  rw [force_eq_reference]
   unfold Machine.beginDemand at work
   cases r <;>
-    simp only [force, getCell, putCell, bump, found, Cell.inspect_suspended, runPacked_suspended,
-      EvalState.run_bind, StateT.run_bind,
+    simp only [forceReference, getCell, putCell, bump, found, Cell.inspect_suspended,
+      runPacked_suspended, EvalState.run_bind, StateT.run_bind,
       get_run, modify_run, EvalState.run_pure, StateT.run_pure, io_pure, st_pure, ofExcept,
       EvalState.run_throw, EvalState.run_tryCatch, io_start, io_step, work]
   rfl

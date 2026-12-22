@@ -29,6 +29,60 @@ private def expectError (a : Addr) (kind : String) (run : Ops := ops) : EvalM Un
   catch e =>
     require (e.category == kind) s!"expected {kind}, got {e}"
 
+private def expectDiagnostic (action : EvalM Value) (d : Diagnostic) : EvalM Unit := do
+  try
+    discard action
+  catch err =>
+    require (err.category == d.category && err.message == d.message && err.pos == d.pos)
+      s!"expected {d}, got {err}"
+    return
+  failAt {} "internal" s!"expected {d}"
+
+/-- Exercise the force boundary with nonzero counters. Both attempts
+    append a cell, and the second error must be replayed at its own site. -/
+private def checkDemand : IO Unit := do
+  let p : Pos := ⟨"job.nix", 2, 5⟩
+  let q : Pos := ⟨"caller.nix", 4, 8⟩
+  let failed : Diagnostic := ⟨"throw", "stop", p⟩
+  let s : Machine := {
+    config := {files}
+    heap := #[.expr {} (.int 9), .succeeded (.int 42), .reserved, .evaluating]
+    stats := {forced := 7, hits := 10, expressions := 11}}
+  let calls ← IO.mkRef (0 : Nat)
+  let job : EvalM Value := do
+    let n ← calls.get
+    calls.set (n+1)
+    let .evaluating ← getCell p 0 | failAt p "internal" "expected an active slot"
+    require ((← get).stats.forced == n+8) "counter not visible to job"
+    discard <| ready (.int n)
+    if n == 0 then failAt p "resource" "retry"
+    throw failed
+  let demand := force {ops with eval := fun _ _ => job}
+  let test : EvalM Unit := do
+    expectDiagnostic (demand q 4) ⟨"internal", "invalid heap address 4", q⟩
+    expectDiagnostic (demand q 2) ⟨"internal", "uninitialized recursive binding", q⟩
+    expectDiagnostic (demand q 3) ⟨"recursion", "infinite recursion encountered", q⟩
+    expectDiagnostic (demand p 0) ⟨"resource", "retry", p⟩
+    let .expr _ (.int 9) ← getCell q 0 | failAt q "internal" "lost pending job"
+    expectDiagnostic (demand p 0) failed
+    expectDiagnostic (demand q 0) failed
+    let .int 42 ← demand q 1 | failAt q "internal" "wrong cached value"
+    let final ← get
+    let #[.failed _, .succeeded _, .reserved, .evaluating,
+        .succeeded (.int 0), .succeeded (.int 1)] := final.heap
+      | failAt q "internal" "force changed another slot or dropped an allocation"
+    require (final.stats.forced == 9 && final.stats.hits == 12 && final.stats.expressions == 11)
+      "incorrect demand counters"
+  let (result, _) ← test.run.run s
+  IO.ofExcept result
+  unless (← calls.get) == 2 do throw <| IO.userError "unexpected number of demand attempts"
+  let hostFail : IO Value := throw <| IO.userError "nested host failure"
+  let escaped ← try
+    discard <| (force {ops with eval := fun _ _ => liftM hostFail} q 0).run.run s
+    pure false
+  catch err => pure (err.toString == "nested host failure")
+  unless escaped do throw <| IO.userError "force swallowed a host IO error"
+
 private def checkRetry : EvalM Unit := do
   let a ← alloc (.suspended (.expr {} (.int 42)))
   expectError a "resource" (operations builtins 1)
@@ -278,6 +332,7 @@ private def checkEffects : IO Unit := do
     throw <| IO.userError "host failure crossed a language handler incorrectly"
 
 def main : IO Unit := do
+  checkDemand
   checkEffects
   testImportProviders
   let (result, _) ← checkStoredJobs.run.run {config := {files, lookupPath := [("test", "/fixture")]}}

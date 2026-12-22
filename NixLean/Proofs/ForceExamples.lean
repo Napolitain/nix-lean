@@ -1,7 +1,45 @@
 import NixLean.Eval.Interpreter
 import NixLean.Proofs.Force
+import Lean.PrivateName
 
 namespace NixLean.Runtime
+
+-- Name the private application function in the production dispatcher.
+-- This expands to an identifier and leaves the function untouched.
+local macro "actualApply!" : term =>
+  pure (Lean.mkIdent (Lean.mkPrivateNameCore `NixLean.Eval.Interpreter `NixLean.Runtime.apply))
+
+/-- At every successor depth all dispatch functions receive the reference
+    operations for the remaining depth. Only force itself differs. -/
+def forceReferenceOps (prim : Primitives) : Nat → Ops
+  | 0 => operations prim 0
+  | n+1 =>
+    let next := forceReferenceOps prim n
+    { eval := eval next
+      force := forceReference next
+      apply := actualApply! prim next
+      equal := equal next
+      less := less next
+      coerce := coerce next
+      render := render next
+      deep := deep next }
+
+theorem operations_forceReference (prim : Primitives) (depth : Nat) :
+    operations prim depth = forceReferenceOps prim depth := by
+  induction depth with
+  | zero => rfl
+  | succ n ih =>
+    have step : force (forceReferenceOps prim n) = forceReference (forceReferenceOps prim n) :=
+      funext fun p => funext (force_eq_reference _ p)
+    rw [operations, forceReferenceOps, ih, step]
+
+/-- Every observer sees exactly the same IO action under the shared
+    production dispatcher and the recursive pre-fusion dispatcher. -/
+theorem runWith_forceReference (prim : Primitives) (depth : Nat) (cfg : Config)
+    (dir : String) (e : Expr) (observe : Ops → Pos → Value → EvalM String) :
+    runWith (sharedOperations prim depth) cfg dir e observe =
+    runWith (forceReferenceOps prim depth) cfg dir e observe := by
+  rw [sharedOperations_eq, operations_forceReference]
 
 -- These witnesses reduce the concrete evaluator and its initial symbol table.
 set_option maxRecDepth 8192
