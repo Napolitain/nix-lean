@@ -296,6 +296,27 @@ def compile (pattern : String) : Except Error Program := do
   let (entry, builder) ← (lower (4*maxGroups + 8) tree 0).run {}
   return ⟨builder.code, entry, parser.groups⟩
 
+/-- Compiled patterns. Every entry carries the proof that it is the result of
+    compiling its key, so no invariant about the cache is needed. -/
+abbrev Cache := Std.DHashMap String fun pattern => { p : Program // compile pattern = .ok p }
+
+private def maxCached := 256
+
+/-- Compile a pattern once. A full cache starts again from nothing. -/
+def compileCached (cache : Cache) (pattern : String) : Except Error Program × Option Cache :=
+  match cache.get? pattern with
+  | some known => (.ok known.1, none)
+  | none => match h : compile pattern with
+    | .ok p => (.ok p, some ((if cache.size < maxCached then cache else {}).insert pattern ⟨p, h⟩))
+    | .error e => (.error e, none)
+
+theorem compileCached_eq (cache : Cache) (pattern : String) :
+    (compileCached cache pattern).1 = compile pattern := by
+  unfold compileCached
+  split
+  · next known _ => exact known.2.symm
+  · split <;> simp_all
+
 /-! ## Ordered simulation -/
 
 private abbrev Tags := Array (Option (Nat × Nat))

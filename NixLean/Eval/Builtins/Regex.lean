@@ -14,7 +14,9 @@ private def regexResult (p : Pos) : Except Regex.Error α → EvalM α
 private def regexArgs (ops : Ops) (p : Pos) (a b : Addr) : EvalM (Regex.Program × String) := do
   let pattern ← asStr p (← ops.force p a)
   unless pattern.context.isEmpty do failAt p "type" "a regex pattern cannot refer to store paths"
-  let program ← regexResult p (Regex.compile pattern.text)
+  let (compiled, cache) := Regex.compileCached (← get).regexes pattern.text
+  if let some regexes := cache then modify fun s => { s with regexes }
+  let program ← regexResult p compiled
   let subject ← asStr p (← ops.force p b)
   return (program, subject.text)
 

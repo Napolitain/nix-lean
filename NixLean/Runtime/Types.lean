@@ -4,6 +4,7 @@ import NixLean.Runtime.NameMask
 import NixLean.Syntax.ImportSymbols
 import NixLean.Runtime.Heap
 import NixLean.Runtime.StringContext
+import NixLean.Runtime.Regex
 import NixLean.Source.Archive
 import NixLean.Store.Graph
 import NixLean.Runtime.Numbers
@@ -583,6 +584,7 @@ structure Machine where
   sourceNames : Std.HashMap String String := {}
   sourceRoots : Std.HashMap String String := {}
   imported : Std.HashMap String Addr := {}
+  regexes : Regex.Cache := {}
   -- Only derivations computed in this evaluation can supply producer digests.
   derivationHashes : Std.TreeMap String (String × Bool) := {}
   plans : Store.Graph := {}

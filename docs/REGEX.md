@@ -8,9 +8,12 @@ The compatibility target is the
 Nix uses the host C++ library's extended regular expressions. The
 observations below were checked on arm64 Darwin. Other C++ libraries can
 differ on malformed input and ambiguous captures. This implementation
-compiles each pattern in Lean without invoking external tools, caching
-patterns or depending on host locale. Both builtins are outside the
-verified scalar VM.
+compiles patterns in Lean without invoking external tools or depending on
+host locale. Both builtins are outside the verified scalar VM.
+
+An evaluation keeps up to 256 compiled patterns and then starts again. Each
+stored program carries a proof that it is the result of compiling its pattern,
+and `compileCached_eq` states that a cached compilation has the same result.
 
 | Expression | Result as JSON |
 |---|---|
