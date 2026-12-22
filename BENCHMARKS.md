@@ -22,6 +22,8 @@ changes for time, memory, instructions and cache events.
 
 ### Call stacks for the read-only planner
 
+The [release-by-release study](docs/PIPELINE.md) attributes instruction
+savings to six consecutive source states.
 The [cycle profiles](docs/HOTSPOTS.md) trace interpreter costs to the
 nearest recognizable project frame. Of 10,755 samples on the complete
 Hello path, 28.96% led to the SHA-256 provider and 22.48% to scanning

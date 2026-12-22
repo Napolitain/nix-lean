@@ -19,6 +19,9 @@ Hello derivation and registration evidence for all three targets.
 | Hello, nine fields | 33.83% | Lexer and parser 34.90%, bindings 8.87% | Reduce scanning and symbol-table copying on import |
 | Hello, complete derivation path | 31.72% | SHA-256 28.96%, lexer and parser 22.48% | Compare a verified change in state layout with the pinned provider |
 
+The [release-by-release study](PIPELINE.md) measures what the
+resulting changes saved.
+
 The full path measurement evaluates
 `(import ./. { system = "x86_64-linux"; config = {}; overlays = []; }).hello.drvPath`
 against the locked package tree in read-only mode. Every execution checks

@@ -51,6 +51,10 @@ jobs:
           nix develop --command python3 scripts/field_test.py -v
           nix develop --command python3 scripts/linux_report.py --check --check-revisions
           nix develop --command python3 scripts/linux_test.py -v
+          nix develop --command python3 scripts/stage_test.py -v
+          nix develop --command python3 scripts/stage_report.py --prefix Benchmarks/results/linux-pipeline --check \
+            --revision corrected 9eb02c6 --revision front 11a6031 --revision calls 69f523f \
+            --revision state 8efe051 --revision packed 599e7db --revision digest 3d6b802
           nix develop --command bash -euc '
             for name in micro-json micro-double micro-switches metadata-json; do
               python3 scripts/feature_report.py --prefix "Benchmarks/results/$name" --check --check-revisions
