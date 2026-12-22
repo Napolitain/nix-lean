@@ -44,6 +44,32 @@ record of work, independent of the proposed calendar.
    source objects from the oracle. Next test independent materialization of
    sources and broaden the package corpus.
 
+## Performance candidates
+
+None of these has been implemented or measured. Each needs a benchmark that
+shows the cost first, a comparison mode and a preservation proof.
+
+* **Integer names.** Attribute sets, frames and positions are balanced trees
+  keyed by strings, so each lookup compares bytes at every level. The parser
+  already numbers its names. Carrying those numbers into the runtime would
+  replace string comparisons with integer ones. The sorted order seen by
+  `attrNames` must still come from the spelling.
+* **Compact attribute sets.** Small sets could be sorted arrays, which keep
+  neighbouring fields on the same cache lines. Large sets with small updates
+  need layers or a tree to avoid copying.
+* **Resolved variables.** `Env.lookup` searches frame by frame for a name. A
+  resolution pass can compute the frame depth and slot in advance, except for
+  names supplied by `with`.
+* **Fewer reference count writes.** Borrowed parameters and reuse of unique
+  cells can remove updates on hot evaluator paths. Inspect the generated C
+  and count retired instructions before and after.
+* **Digest storage.** The SHA-256 schedule still boxes its 64 words. A
+  16-word rolling window in scalar arguments would remove that array.
+* **Shared parse results.** Parsing is a pure function of the source, its
+  path and the home directory, apart from symbol order. A cache keyed by the
+  content hash could serve later processes, and files could be parsed ahead
+  on other cores. Both need the validity rules of the read-only cache model.
+
 ## Long-term acceptance gates
 
 * Extend the pinned GNU Hello derivation checks to real module
