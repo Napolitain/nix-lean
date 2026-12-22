@@ -63,8 +63,6 @@ shows the cost first, a comparison mode and a preservation proof.
 * **Fewer reference count writes.** Borrowed parameters and reuse of unique
   cells can remove updates on hot evaluator paths. Inspect the generated C
   and count retired instructions before and after.
-* **Digest storage.** The SHA-256 schedule still boxes its 64 words. A
-  16-word rolling window in scalar arguments would remove that array.
 * **Shared parse results.** Parsing is a pure function of the source, its
   path and the home directory, apart from symbol order. A cache keyed by the
   content hash could serve later processes, and files could be parsed ahead

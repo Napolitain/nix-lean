@@ -49,7 +49,7 @@ private def readback (r : Registers) : Fast.St :=
 
 /-! The library defines each word operation as an ordinary function. These
 local copies unfold to the same terms, with the rotation distances reduced
-to literals, and are always inlined into the loops below. -/
+to literals, and are always inlined into the block below. -/
 
 @[always_inline, inline] private def bigSigma0 (x : UInt32) : UInt32 :=
   ((x >>> 2) ||| (x <<< 30)) ^^^ ((x >>> 13) ||| (x <<< 19)) ^^^ ((x >>> 22) ||| (x <<< 10))
@@ -81,44 +81,95 @@ private theorem bigSigma0_eq (x : UInt32) : bigSigma0 x = Fast.«Σ0» x := rfl
 private theorem bigSigma1_eq (x : UInt32) : bigSigma1 x = Fast.«Σ1» x := rfl
 private theorem word_eq (p : ByteArray) (off i : Nat) : word p off i = Fast.wordAt p off i := rfl
 
-/-- Seed the schedule directly from the padded input. -/
-private def seed (p : ByteArray) (off n : Nat) (bound : n ≤ 16) : Vector UInt32 64 :=
-  Nat.fold n (fun i _ acc => acc.set i (word p off i) (by omega))
-    (Vector.replicate 64 0)
+/-- Sixteen consecutive schedule words. Inlining turns the fields into
+    local scalars, so no window is allocated. -/
+private structure Window where
+  w0 : UInt32
+  w1 : UInt32
+  w2 : UInt32
+  w3 : UInt32
+  w4 : UInt32
+  w5 : UInt32
+  w6 : UInt32
+  w7 : UInt32
+  w8 : UInt32
+  w9 : UInt32
+  w10 : UInt32
+  w11 : UInt32
+  w12 : UInt32
+  w13 : UInt32
+  w14 : UInt32
+  w15 : UInt32
 
-@[inline] private def extend (i : Nat) (hi : i < 48) (acc : Vector UInt32 64) : Vector UInt32 64 :=
-  have h2 : i + 14 < 64 := by omega
-  have h7 : i + 9 < 64 := by omega
-  have h15 : i + 1 < 64 := by omega
-  have h16 : i < 64 := by omega
-  acc.set (i + 16) (sigma1 acc[i + 14] + acc[i + 9] + sigma0 acc[i + 1] + acc[i]) (by omega)
+@[always_inline, inline] private def grow (w14 w9 w1 w0 : UInt32) : UInt32 :=
+  sigma1 w14 + w9 + sigma0 w1 + w0
 
-private def table (p : ByteArray) (off : Nat) : Vector UInt32 64 :=
-  Nat.fold 48 extend (seed p off 16 (by decide))
+/-- The next sixteen words of the schedule. -/
+@[always_inline, inline] private def Window.next (w : Window) : Window :=
+  let v0 := grow w.w14 w.w9 w.w1 w.w0
+  let v1 := grow w.w15 w.w10 w.w2 w.w1
+  let v2 := grow v0 w.w11 w.w3 w.w2
+  let v3 := grow v1 w.w12 w.w4 w.w3
+  let v4 := grow v2 w.w13 w.w5 w.w4
+  let v5 := grow v3 w.w14 w.w6 w.w5
+  let v6 := grow v4 w.w15 w.w7 w.w6
+  let v7 := grow v5 v0 w.w8 w.w7
+  let v8 := grow v6 v1 w.w9 w.w8
+  let v9 := grow v7 v2 w.w10 w.w9
+  let v10 := grow v8 v3 w.w11 w.w10
+  let v11 := grow v9 v4 w.w12 w.w11
+  let v12 := grow v10 v5 w.w13 w.w12
+  let v13 := grow v11 v6 w.w14 w.w13
+  let v14 := grow v12 v7 w.w15 w.w14
+  let v15 := grow v13 v8 v0 w.w15
+  ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15⟩
 
-@[inline] private def step (words : Vector UInt32 64) (i : Nat) (hi : i < 64)
-    (r : Registers) : Registers :=
-  let t1 := r.h + bigSigma1 r.e + choose r.e r.f r.g + Fast.K[i] + words[i]
+@[always_inline, inline] private def one (k w : UInt32) (r : Registers) : Registers :=
+  let t1 := r.h + bigSigma1 r.e + choose r.e r.f r.g + k + w
   let t2 := bigSigma0 r.a + majority r.a r.b r.c
   ⟨t1 + t2, r.a, r.b, r.c, r.d + t1, r.e, r.f, r.g⟩
 
-/-- All eight registers are loop arguments. No record exists until the last
-    round. The remaining count supplies the termination argument. -/
-private def rounds (words : Vector UInt32 64) : (n i : Nat) → i + n = 64 →
-    (a b c d e f g h : UInt32) → Registers
-  | 0, _, _, a, b, c, d, e, f, g, h => ⟨a, b, c, d, e, f, g, h⟩
-  | n + 1, i, bound, a, b, c, d, e, f, g, h =>
-    have hi : i < 64 := by omega
-    let t1 := h + bigSigma1 e + choose e f g + Fast.K[i] + words[i]
-    let t2 := bigSigma0 a + majority a b c
-    rounds words n (i + 1) (by omega) (t1 + t2) a b c (d + t1) e f g
+/-- Sixteen rounds starting at round i. -/
+@[always_inline, inline] private def sixteen (i : Nat) (h : i + 16 ≤ 64) (w : Window)
+    (r : Registers) : Registers :=
+  let r := one Fast.K[i + 0] w.w0 r
+  let r := one Fast.K[i + 1] w.w1 r
+  let r := one Fast.K[i + 2] w.w2 r
+  let r := one Fast.K[i + 3] w.w3 r
+  let r := one Fast.K[i + 4] w.w4 r
+  let r := one Fast.K[i + 5] w.w5 r
+  let r := one Fast.K[i + 6] w.w6 r
+  let r := one Fast.K[i + 7] w.w7 r
+  let r := one Fast.K[i + 8] w.w8 r
+  let r := one Fast.K[i + 9] w.w9 r
+  let r := one Fast.K[i + 10] w.w10 r
+  let r := one Fast.K[i + 11] w.w11 r
+  let r := one Fast.K[i + 12] w.w12 r
+  let r := one Fast.K[i + 13] w.w13 r
+  let r := one Fast.K[i + 14] w.w14 r
+  let r := one Fast.K[i + 15] w.w15 r
+  r
+
+@[always_inline, inline] private def first (p : ByteArray) (off : Nat) : Window :=
+  ⟨word p off 0, word p off 1, word p off 2, word p off 3,
+   word p off 4, word p off 5, word p off 6, word p off 7,
+   word p off 8, word p off 9, word p off 10, word p off 11,
+   word p off 12, word p off 13, word p off 14, word p off 15⟩
 
 @[inline] private def combine (x y : Registers) : Registers :=
   ⟨x.a + y.a, x.b + y.b, x.c + y.c, x.d + y.d,
    x.e + y.e, x.f + y.f, x.g + y.g, x.h + y.h⟩
 
+/-- One block without arrays or loop counters. -/
 private def block (p : ByteArray) (off : Nat) (s : Registers) : Registers :=
-  combine s (rounds (table p off) 64 0 rfl s.a s.b s.c s.d s.e s.f s.g s.h)
+  let w := first p off
+  let r := sixteen 0 (by decide) w s
+  let w := w.next
+  let r := sixteen 16 (by decide) w r
+  let w := w.next
+  let r := sixteen 32 (by decide) w r
+  let w := w.next
+  combine s (sixteen 48 (by decide) w r)
 
 private def blocks (p : ByteArray) : Registers → Nat → Nat → Registers
   | s, 0, _ => s
@@ -138,57 +189,117 @@ private theorem readback_load (v : Fast.St) : readback (load v) = v := by
   match i, hi with
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => rfl
 
-private theorem seed_get (p : ByteArray) (off n : Nat) (bound : n ≤ 16)
-    (i : Nat) (hi : i < 64) :
-    (seed p off n bound)[i] = if i < n then Fast.wordAt p off i else 0 := by
-  induction n with
-  | zero => rw [seed, Nat.fold_zero, Vector.getElem_replicate, ite_eq_right (Nat.not_lt_zero _)]
-  | succ n ih =>
-    have prev : n ≤ 16 := by omega
-    have lt : n < 64 := by omega
-    rw [seed, Nat.fold_succ]
-    change ((seed p off n prev).set n (Fast.wordAt p off n) lt)[i] = _
-    by_cases h : n = i
-    · subst i
-      rw [Vector.getElem_set_self, ite_eq_left (Nat.lt_succ_self _)]
-    · rw [Vector.getElem_set_ne lt hi h, ih prev]
-      by_cases smaller : i < n
-      · rw [ite_eq_left smaller, ite_eq_left (Nat.lt_succ_of_lt smaller)]
-      · rw [ite_eq_right smaller, ite_eq_right (show ¬ i < n + 1 by omega)]
+private def step (words : Vector UInt32 64) (i : Nat) (hi : i < 64) (r : Registers) : Registers :=
+  one Fast.K[i] words[i] r
 
-private theorem table_eq (p : ByteArray) (off : Nat) :
-    table p off = Fast.schedule (Fast.wordsAt p off) := by
-  have same : @extend = @Fast.scheduleStep := rfl
-  unfold table Fast.schedule
-  rw [same]
-  apply congrArg (Nat.fold 48 Fast.scheduleStep)
-  apply Vector.ext
-  intro i hi
-  rw [seed_get, Fast.scheduleInit, Vec.getElem_ofFn]
-  by_cases h : i < 16
-  · rw [ite_eq_left h, dite_eq_left h, Fast.wordsAt, Vec.getElem_ofFn]
-  · rw [ite_eq_right h, dite_eq_right h]
+/-- The window of a complete schedule starting at word i. -/
+private def window (t : Vector UInt32 64) (i : Nat) (h : i + 16 ≤ 64) : Window :=
+  ⟨t[i + 0], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5],
+   t[i + 6], t[i + 7], t[i + 8], t[i + 9], t[i + 10], t[i + 11],
+   t[i + 12], t[i + 13], t[i + 14], t[i + 15]⟩
+
+private theorem scheduleStep_get (i : Nat) (hi : i < 48) (t : Vector UInt32 64)
+    (j : Nat) (hj : j < 64) : (Fast.scheduleStep i hi t)[j] =
+      if i + 16 = j then grow t[i + 14] t[i + 9] t[i + 1] t[i] else t[j] := by
+  rw [Fast.scheduleStep, Vector.getElem_set]
+  rfl
+
+/-- Words below the current position are final. -/
+private theorem fold_stable (t : Vector UInt32 64) (n total : Nat) (bound : total ≤ 48)
+    (hn : n ≤ total) (j : Nat) (hj : j < n + 16) :
+    (Nat.fold total (fun i hi => Fast.scheduleStep i (by omega)) t)[j]'(by omega) =
+      (Nat.fold n (fun i hi => Fast.scheduleStep i (by omega)) t)[j]'(by omega) := by
+  induction total with
+  | zero =>
+    obtain rfl : n = 0 := by omega
+    rfl
+  | succ total ih =>
+    by_cases same : n = total + 1
+    · subst n
+      rfl
+    · rw [Nat.fold_succ, scheduleStep_get, ite_eq_right (by omega)]
+      exact ih (by omega) (by omega)
+
+private theorem schedule_first (w : Vector UInt32 16) (i : Nat) (hi : i < 16) :
+    (Fast.schedule w)[i]'(by omega) = w[i] := by
+  rw [Fast.schedule]
+  refine (fold_stable (Fast.scheduleInit w) 0 48 (by decide) (by decide) i (by omega)).trans ?_
+  rw [Nat.fold_zero, Fast.scheduleInit, Vec.getElem_ofFn, dite_eq_left hi]
+
+/-- Every later word satisfies the recurrence in the finished table. -/
+private theorem schedule_next (w : Vector UInt32 16) (i : Nat) (hi : i < 48) :
+    (Fast.schedule w)[i + 16]'(by omega) =
+      grow (Fast.schedule w)[i + 14] (Fast.schedule w)[i + 9]
+        (Fast.schedule w)[i + 1] (Fast.schedule w)[i] := by
+  have stop := fold_stable (Fast.scheduleInit w) (i + 1) 48 (by decide) (by omega) (i + 16) (by omega)
+  have past (j : Nat) (hj : j < i + 16) :=
+    fold_stable (Fast.scheduleInit w) i 48 (by decide) (by omega) j hj
+  unfold Fast.schedule
+  refine stop.trans ?_
+  rw [Nat.fold_succ, scheduleStep_get, ite_eq_left rfl]
+  rw [← past (i + 14) (by omega), ← past (i + 9) (by omega), ← past (i + 1) (by omega),
+    ← past i (by omega)]
+
+private theorem window_first (p : ByteArray) (off : Nat) :
+    first p off = window (Fast.schedule (Fast.wordsAt p off)) 0 (by decide) := by
+  have e (j : Nat) (hj : j < 16) :
+      word p off j = (Fast.schedule (Fast.wordsAt p off))[0 + j] := by
+    simp only [Nat.zero_add]
+    rw [schedule_first _ _ hj, Fast.wordsAt, Vec.getElem_ofFn, word_eq]
+  unfold first window
+  rw [e 0 (by decide), e 1 (by decide), e 2 (by decide), e 3 (by decide), e 4 (by decide), e 5 (by decide), e 6 (by decide), e 7 (by decide), e 8 (by decide), e 9 (by decide), e 10 (by decide), e 11 (by decide), e 12 (by decide), e 13 (by decide), e 14 (by decide), e 15 (by decide)]
+
+private theorem window_next (w : Vector UInt32 16) (i : Nat) (h : i + 32 ≤ 64) :
+    (window (Fast.schedule w) i (by omega)).next = window (Fast.schedule w) (i + 16) (by omega) := by
+  have recur (j : Nat) (hj : j < 16) := schedule_next w (i + j) (by omega)
+  have shift (a b : Nat) (ha : a < 64) (e : a = b) :
+      (Fast.schedule w)[a] = (Fast.schedule w)[b]'(e ▸ ha) := by subst e; rfl
+  have e0 : (Fast.schedule w)[i + 16 + 0] = grow (Fast.schedule w)[i + 14] (Fast.schedule w)[i + 9] (Fast.schedule w)[i + 1] (Fast.schedule w)[i + 0] := by
+    rw [shift (i + 16 + 0) (i + 0 + 16) (by omega) (by omega), recur 0 (by decide)]
+  have e1 : (Fast.schedule w)[i + 16 + 1] = grow (Fast.schedule w)[i + 15] (Fast.schedule w)[i + 10] (Fast.schedule w)[i + 2] (Fast.schedule w)[i + 1] := by
+    rw [shift (i + 16 + 1) (i + 1 + 16) (by omega) (by omega), recur 1 (by decide)]
+  have e2 : (Fast.schedule w)[i + 16 + 2] = grow (Fast.schedule w)[i + 16 + 0] (Fast.schedule w)[i + 11] (Fast.schedule w)[i + 3] (Fast.schedule w)[i + 2] := by
+    rw [shift (i + 16 + 2) (i + 2 + 16) (by omega) (by omega), recur 2 (by decide)]
+  have e3 : (Fast.schedule w)[i + 16 + 3] = grow (Fast.schedule w)[i + 16 + 1] (Fast.schedule w)[i + 12] (Fast.schedule w)[i + 4] (Fast.schedule w)[i + 3] := by
+    rw [shift (i + 16 + 3) (i + 3 + 16) (by omega) (by omega), recur 3 (by decide)]
+  have e4 : (Fast.schedule w)[i + 16 + 4] = grow (Fast.schedule w)[i + 16 + 2] (Fast.schedule w)[i + 13] (Fast.schedule w)[i + 5] (Fast.schedule w)[i + 4] := by
+    rw [shift (i + 16 + 4) (i + 4 + 16) (by omega) (by omega), recur 4 (by decide)]
+  have e5 : (Fast.schedule w)[i + 16 + 5] = grow (Fast.schedule w)[i + 16 + 3] (Fast.schedule w)[i + 14] (Fast.schedule w)[i + 6] (Fast.schedule w)[i + 5] := by
+    rw [shift (i + 16 + 5) (i + 5 + 16) (by omega) (by omega), recur 5 (by decide)]
+  have e6 : (Fast.schedule w)[i + 16 + 6] = grow (Fast.schedule w)[i + 16 + 4] (Fast.schedule w)[i + 15] (Fast.schedule w)[i + 7] (Fast.schedule w)[i + 6] := by
+    rw [shift (i + 16 + 6) (i + 6 + 16) (by omega) (by omega), recur 6 (by decide)]
+  have e7 : (Fast.schedule w)[i + 16 + 7] = grow (Fast.schedule w)[i + 16 + 5] (Fast.schedule w)[i + 16 + 0] (Fast.schedule w)[i + 8] (Fast.schedule w)[i + 7] := by
+    rw [shift (i + 16 + 7) (i + 7 + 16) (by omega) (by omega), recur 7 (by decide)]
+  have e8 : (Fast.schedule w)[i + 16 + 8] = grow (Fast.schedule w)[i + 16 + 6] (Fast.schedule w)[i + 16 + 1] (Fast.schedule w)[i + 9] (Fast.schedule w)[i + 8] := by
+    rw [shift (i + 16 + 8) (i + 8 + 16) (by omega) (by omega), recur 8 (by decide)]
+  have e9 : (Fast.schedule w)[i + 16 + 9] = grow (Fast.schedule w)[i + 16 + 7] (Fast.schedule w)[i + 16 + 2] (Fast.schedule w)[i + 10] (Fast.schedule w)[i + 9] := by
+    rw [shift (i + 16 + 9) (i + 9 + 16) (by omega) (by omega), recur 9 (by decide)]
+  have e10 : (Fast.schedule w)[i + 16 + 10] = grow (Fast.schedule w)[i + 16 + 8] (Fast.schedule w)[i + 16 + 3] (Fast.schedule w)[i + 11] (Fast.schedule w)[i + 10] := by
+    rw [shift (i + 16 + 10) (i + 10 + 16) (by omega) (by omega), recur 10 (by decide)]
+  have e11 : (Fast.schedule w)[i + 16 + 11] = grow (Fast.schedule w)[i + 16 + 9] (Fast.schedule w)[i + 16 + 4] (Fast.schedule w)[i + 12] (Fast.schedule w)[i + 11] := by
+    rw [shift (i + 16 + 11) (i + 11 + 16) (by omega) (by omega), recur 11 (by decide)]
+  have e12 : (Fast.schedule w)[i + 16 + 12] = grow (Fast.schedule w)[i + 16 + 10] (Fast.schedule w)[i + 16 + 5] (Fast.schedule w)[i + 13] (Fast.schedule w)[i + 12] := by
+    rw [shift (i + 16 + 12) (i + 12 + 16) (by omega) (by omega), recur 12 (by decide)]
+  have e13 : (Fast.schedule w)[i + 16 + 13] = grow (Fast.schedule w)[i + 16 + 11] (Fast.schedule w)[i + 16 + 6] (Fast.schedule w)[i + 14] (Fast.schedule w)[i + 13] := by
+    rw [shift (i + 16 + 13) (i + 13 + 16) (by omega) (by omega), recur 13 (by decide)]
+  have e14 : (Fast.schedule w)[i + 16 + 14] = grow (Fast.schedule w)[i + 16 + 12] (Fast.schedule w)[i + 16 + 7] (Fast.schedule w)[i + 15] (Fast.schedule w)[i + 14] := by
+    rw [shift (i + 16 + 14) (i + 14 + 16) (by omega) (by omega), recur 14 (by decide)]
+  have e15 : (Fast.schedule w)[i + 16 + 15] = grow (Fast.schedule w)[i + 16 + 13] (Fast.schedule w)[i + 16 + 8] (Fast.schedule w)[i + 16 + 0] (Fast.schedule w)[i + 15] := by
+    rw [shift (i + 16 + 15) (i + 15 + 16) (by omega) (by omega), recur 15 (by decide)]
+  unfold Window.next window
+  simp only [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15]
+
+/-- A group of rounds extends a fold over the first i steps. -/
+private theorem sixteen_eq (t : Vector UInt32 64) (s : Registers) (i : Nat) (h : i + 16 ≤ 64) :
+    sixteen i h (window t i h)
+        (Nat.fold i (fun j hj => step t j (by omega)) s) =
+      Nat.fold (i + 16) (fun j hj => step t j (by omega)) s := by
+  simp only [Nat.fold_succ]
+  rfl
 
 private theorem step_eq (words : Vector UInt32 64) (i : Nat) (hi : i < 64)
     (r : Registers) :
     readback (step words i hi r) = Fast.round words i hi (readback r) := rfl
-
-/-- Starting the argument loop at round i after folding the first i rounds
-    gives the complete fold. -/
-private theorem rounds_eq (words : Vector UInt32 64) (s : Registers) (n i : Nat)
-    (bound : i + n = 64) :
-    let r := Nat.fold i (fun j hj => step words j (by omega)) s
-    rounds words n i bound r.a r.b r.c r.d r.e r.f r.g r.h =
-      Nat.fold 64 (step words) s := by
-  induction n generalizing i with
-  | zero =>
-    have : i = 64 := by omega
-    subst i
-    rfl
-  | succ n ih =>
-    have next := ih (i + 1) (by omega)
-    rw [Nat.fold_succ] at next
-    exact next
 
 private theorem combine_eq (x y : Registers) :
     readback (combine x y) = Vec.ofFn (fun i : Fin 8 =>
@@ -201,9 +312,22 @@ private theorem combine_eq (x y : Registers) :
 
 private theorem block_eq (p : ByteArray) (off : Nat) (s : Registers) :
     readback (block p off s) = Fast.compress (readback s) (Fast.wordsAt p off) := by
-  have run : rounds (table p off) 64 0 rfl s.a s.b s.c s.d s.e s.f s.g s.h =
-      Nat.fold 64 (step (table p off)) s := rounds_eq (table p off) s 64 0 rfl
-  rw [block, run, combine_eq, Fast.fold_abs readback 64 _ _ (step_eq (table p off)), table_eq]
+  let t := Fast.schedule (Fast.wordsAt p off)
+  have run : block p off s = combine s (Nat.fold 64 (step t) s) := by
+    unfold block
+    simp only [window_first]
+    rw [window_next _ 0 (by decide), window_next _ 16 (by decide), window_next _ 32 (by decide)]
+    apply congrArg (combine s)
+    have a := sixteen_eq t s 0 (by decide)
+    have b := sixteen_eq t s 16 (by decide)
+    have c := sixteen_eq t s 32 (by decide)
+    have d := sixteen_eq t s 48 (by decide)
+    rw [Nat.fold_zero] at a
+    rw [← a] at b
+    rw [← b] at c
+    rw [← c] at d
+    exact d
+  rw [run, combine_eq, Fast.fold_abs readback 64 _ _ (step_eq t)]
   rfl
 
 private theorem blocks_eq (p : ByteArray) (s : Registers) (n off : Nat) :
