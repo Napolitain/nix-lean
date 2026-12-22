@@ -144,7 +144,7 @@ questions.
 | Represent a unary call as two addresses | `--no-compact-calls` | Same force and apply operations |
 | Batch unary map and list jobs | `--no-batch-calls` | Same allocation order, diagnostics and heap prefix on failure |
 | Direct simple lambda frames | `--no-direct-frames` | Same nearest lexical slot and captured argument |
-| Intern import symbols in a separate table | `--staged-symbols` to enable | Same order for all names in the stream and no updates on parse failure |
+| Intern import symbols in a separate table | `--no-staged-symbols` | Same order for all names in the stream and no updates on parse failure |
 | Reuse recursive dispatch by depth | `--no-shared-ops` | Same operations at every depth |
 | Share field names and store binary calls directly | `--no-compact-fields` | Same field identities and jobs |
 | Build mapped attribute indexes in order | `--no-linear-fields` | Same fields, addresses, order and failures |

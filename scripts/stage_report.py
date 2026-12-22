@@ -13,11 +13,18 @@ from linux_report import csv_text, environment, require, sha, verify_sample
 import stage_bench as runner
 import stage_cases as s
 
+STUDY = "820ee96"
+
 
 def sources(meta, versions):
     r.check_revisions(meta, versions)
     for f in set(runner.COLLECTOR) - set(r.HARNESSES):
-        require(meta["harness"][f] == b.digest((b.ROOT / "scripts" / f).read_bytes()), f"changed script {f}")
+        accepted = {b.digest((b.ROOT / "scripts" / f).read_bytes())}
+        if f == "stage_cases.py":
+            # The published study predates staged imports as the default.
+            accepted.add(b.digest(subprocess.check_output(
+                ["git", "show", f"{STUDY}:scripts/{f}"], cwd=b.ROOT)))
+        require(meta["harness"][f] in accepted, f"changed script {f}")
     for label, digest in meta["driverSources"].items():
         name, program = label.split("/")
         blob = versions[name] + ":" + s.PARSER[program]

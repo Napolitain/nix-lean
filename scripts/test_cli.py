@@ -410,13 +410,13 @@ in [ (pos "zeta") (pos "apple") (pos "args") ]
         (self.root / "order.nix").write_text(
             'let z = alias; alias = x: x; in [ [z] [alias] ([z] == [alias]) ]')
         src = 'let xs = import ./order.nix; in [ (builtins.elemAt xs 2) (builtins.length (import ./order.nix)) ]'
-        for flags in ([], ["--staged-symbols"]):
+        for flags in ([], ["--no-staged-symbols"]):
             result = self.expr(src, "--stats", "--json", *flags)
             self.assertEqual(result.stdout, "[false,3]\n")
             counts = json.loads(result.stderr)
-            self.assertEqual(counts["stagedSymbols"], bool(flags))
+            self.assertEqual(counts["stagedSymbols"], not flags)
             self.assertEqual((counts["imports"], counts["importHits"]), (1, 1))
-        self.expr("42", "--engine", "vm", "--staged-symbols", status=2)
+        self.expr("42", "--engine", "vm", "--no-staged-symbols", status=2)
 
     def test_scoped_imports(self):
         (self.root / "inc.nix").write_text("x + 1")

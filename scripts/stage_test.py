@@ -76,6 +76,20 @@ class Plans(unittest.TestCase):
                 self.assertEqual(engine == "vm", mode.startswith("vm-"))
                 self.assertEqual(cmd[-2:], ["--expr", cases[key].expr])
 
+    def test_import_default(self):
+        _, manifest = s.plan("pair", 1)
+        for name, entry in manifest.items():
+            for mode, spec in entry["modes"].items():
+                self.assertNotIn("--staged-symbols", spec["flags"])
+                report = dict.fromkeys(s.FLAGS, True) | dict.fromkeys(s.DEMAND, 1)
+                report |= dict.fromkeys(("parseNs", "validateNs", "evalNs", "compileNs"), 1)
+                report |= {"engine": "interpreter", "runs": 1}
+                for value in (True, False):
+                    s.check_stats(name, mode, entry, report | {"stagedSymbols": value})
+                for bad in ({"stagedSymbols": 1}, {"directFrames": False}):
+                    with self.assertRaises(ValueError):
+                        s.check_stats(name, mode, entry, report | bad)
+
     def test_corpus(self):
         cases, manifest = s.plan("corpus", 1)
         paths = {k: "/test/" + k for k in runner.corpus_tools(manifest)}

@@ -145,6 +145,10 @@ def check_stats(name, mode, entry, report):
         for key in ("stagedSymbols", "compactCalls", "batchCalls", "directFrames"):
             if key not in report:
                 del expected[key]
+        # Staged imports became the default after the fixed study builds.
+        # These commands pass no flag, so either Boolean can be the default.
+        if "stagedSymbols" in expected and type(report["stagedSymbols"]) is bool:
+            del expected["stagedSymbols"]
     if any(report.get(k) is not v for k, v in expected.items()):
         raise ValueError(f"{name} {mode} pass selection mismatch")
     counts = tuple(report[k] for k in DEMAND)

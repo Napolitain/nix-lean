@@ -21,7 +21,7 @@ def help := "NixLean 0.1.0\n\n" ++
   "  --no-seed-zip             insert the first zipAttrsWith group key by key\n" ++
   "  --no-alter-zip            look up and insert zipAttrsWith groups separately\n" ++
   "  --no-linear-fields        insert mapped attributes one at a time\n" ++
-  "  --staged-symbols          collect new import names before updating the table\n" ++
+  "  --no-staged-symbols       copy the symbol table for each import with new names\n" ++
   "  --no-shared-ops          rebuild dispatch functions on each descent\n" ++
   "  --no-globals-cache        rebuild the interpreter globals for each run\n" ++
   "  -I [NAME=]PATH            local search entry within the read root (repeatable)\n" ++
@@ -71,7 +71,7 @@ structure Options where
   sparseSites : Bool := true
   seedZip : Bool := true
   alterZip : Bool := true
-  stagedSymbols : Bool := false
+  stagedSymbols : Bool := true
   sharedOps : Bool := true
   cacheGlobals : Bool := true
   fastIntersect : Bool := true
@@ -129,8 +129,8 @@ private def flags (o : Options) : List String → Except String Options
       throw "--no-alter-zip requires the interpreter"
     if !o.linearFields && (!executes || o.engine != "interpreter") then
       throw "--no-linear-fields requires the interpreter"
-    if o.stagedSymbols && (!executes || o.engine != "interpreter") then
-      throw "--staged-symbols requires the interpreter"
+    if !o.stagedSymbols && (!executes || o.engine != "interpreter") then
+      throw "--no-staged-symbols requires the interpreter"
     if !o.sharedOps && (!executes || o.engine != "interpreter") then
       throw "--no-shared-ops requires the interpreter"
     if (!o.fastIntersect || !o.cacheGlobals) && (o.engine != "interpreter" || o.command != "eval") then
@@ -169,7 +169,7 @@ private def flags (o : Options) : List String → Except String Options
   | "--no-seed-zip" :: xs => flags { o with seedZip := false } xs
   | "--no-alter-zip" :: xs => flags { o with alterZip := false } xs
   | "--no-linear-fields" :: xs => flags { o with linearFields := false } xs
-  | "--staged-symbols" :: xs => flags { o with stagedSymbols := true } xs
+  | "--no-staged-symbols" :: xs => flags { o with stagedSymbols := false } xs
   | "--no-shared-ops" :: xs => flags { o with sharedOps := false } xs
   | "--no-globals-cache" :: xs => flags { o with cacheGlobals := false } xs
   | "--no-opt" :: xs => flags { o with fold := false, prune := false } xs
