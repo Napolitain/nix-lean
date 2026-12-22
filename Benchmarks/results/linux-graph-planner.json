@@ -1,0 +1,154 @@
+{
+  "nix": "nix (Nix) 2.35.6",
+  "sandbox": "linux",
+  "cases": {
+    "single": {
+      "root": "/nix/store/1i6vh137sv55cmf1klgzf5nyw5c63sna-single.drv",
+      "derivations": 1,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 247,
+      "outputs": 1,
+      "directReferences": 0,
+      "derivationEdges": 0,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "150861cd1ed273a84c698f77026883ebe11fb064f7c30d7fc846434dfec788d6"
+    },
+    "escaped": {
+      "root": "/nix/store/n7bkgjdqww02i29yymcmkm3lk7lpjkc1-escaped.drv",
+      "derivations": 1,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 280,
+      "outputs": 1,
+      "directReferences": 0,
+      "derivationEdges": 0,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "5b0a6526d78d78f083e1fd76cea3ff6eff411ffb4079a1d31582f026f103669c"
+    },
+    "structured": {
+      "root": "/nix/store/dzhq2dii7y87snqkpqck3f1as57k555y-structured.drv",
+      "derivations": 1,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 313,
+      "outputs": 1,
+      "directReferences": 0,
+      "derivationEdges": 0,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "f108fb032e72e289c43eed8a6d7b24f5c424888ce4c8a370f2642c8601f8d401"
+    },
+    "sources": {
+      "root": "/nix/store/rycglv6ad5jlm2cfwq6n0d8n15r3rppd-sources.drv",
+      "derivations": 1,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 521,
+      "outputs": 1,
+      "directReferences": 2,
+      "derivationEdges": 0,
+      "uniqueSources": 2,
+      "canonicalGraphSHA256": "9d4ed64b04d676c30f52a83bcdd1ef55b8228b48b10dd43a64af622f711dbbbd"
+    },
+    "text": {
+      "root": "/nix/store/8qgpildh56c1is0qkmb235cmrjfvvlb9-text.drv",
+      "derivations": 1,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 479,
+      "outputs": 1,
+      "directReferences": 2,
+      "derivationEdges": 0,
+      "uniqueSources": 2,
+      "canonicalGraphSHA256": "0238437c1c40beb2bb8840baacccef83eab9106fbfc1534eb77de6d6a0ee843f"
+    },
+    "diamond": {
+      "root": "/nix/store/qb0prncq322337qqngabjlc6y16r94nv-diamond.drv",
+      "derivations": 3,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 1853,
+      "outputs": 6,
+      "directReferences": 3,
+      "derivationEdges": 3,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "737ec8379b87c15686eba688a42b1d048752f1f0a559c78d17441905ff7cf551"
+    },
+    "opaque": {
+      "root": "/nix/store/d9aj53rbsqdr3vqrvnfz8cvb8039nwp3-opaque.drv",
+      "derivations": 3,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 1580,
+      "outputs": 6,
+      "directReferences": 2,
+      "derivationEdges": 2,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "cd0c4dad8f0284787e67f9c336f829135a2f1b58aaa192152a2cdddbe056800d"
+    },
+    "both": {
+      "root": "/nix/store/qwaq3wjxbp1ad8ljlxzc16fxmvgb4mns-both.drv",
+      "derivations": 2,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 1058,
+      "outputs": 4,
+      "directReferences": 1,
+      "derivationEdges": 1,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "c85b3f287860de3a42651c3cd744b3878e091dd36f5bc1c770c85c373abc68a8"
+    },
+    "orphan": {
+      "root": "/nix/store/l732yxmgvxa4jnfic2n7xdgrk3q9xlkf-root.drv",
+      "derivations": 2,
+      "otherRegisteredDerivations": 1,
+      "atermBytes": 931,
+      "outputs": 4,
+      "directReferences": 1,
+      "derivationEdges": 1,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "2a14e7ca8368baec6954daa782d0519731c164964978a8d3baf212722e1384a2"
+    },
+    "fixed": {
+      "root": "/nix/store/jq0xlh2p9lymil1hps3kpxc8f8xf50j9-fixed-consumer.drv",
+      "derivations": 4,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 1822,
+      "outputs": 4,
+      "directReferences": 3,
+      "derivationEdges": 3,
+      "uniqueSources": 0,
+      "canonicalGraphSHA256": "7eb81fe39c361e3944e5431edae0bc7b377b72db7886cc412cd8e6030aa9c474"
+    },
+    "hello.aarch64-linux": {
+      "root": "/nix/store/ag2db9fk12s5920v791m5dk8bkh2f4p8-hello-2.12.3.drv",
+      "derivations": 229,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 654248,
+      "outputs": 406,
+      "directReferences": 1568,
+      "derivationEdges": 850,
+      "uniqueSources": 116,
+      "canonicalGraphSHA256": "f24e5312ebda5d5a2a27b701bfba15bd97e62ca9e180af846a117f2648dbe843"
+    },
+    "hello.x86_64-linux": {
+      "root": "/nix/store/224sbami7hh556i3wf4rli2y8jk7ws29-hello-2.12.3.drv",
+      "derivations": 621,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 1366712,
+      "outputs": 800,
+      "directReferences": 4033,
+      "derivationEdges": 3073,
+      "uniqueSources": 157,
+      "canonicalGraphSHA256": "123fa30f7ff93faf77cd56093053128aa77be4d9df7a2eae7e4defb1882ef93d"
+    },
+    "hello.aarch64-darwin": {
+      "root": "/nix/store/y6g87dbx0w3k1jjkljfrvj63vmlvh73z-hello-2.12.3.drv",
+      "derivations": 548,
+      "otherRegisteredDerivations": 0,
+      "atermBytes": 2244350,
+      "outputs": 796,
+      "directReferences": 4725,
+      "derivationEdges": 2590,
+      "uniqueSources": 259,
+      "canonicalGraphSHA256": "dffa79df94c7238dbf9bc20ae1b53439fddd5e114810c9deafbf1b2ca0d48022"
+    }
+  },
+  "nixleanSHA256": "4795a1ac6bcb26a5a3b8f27961b816d4bad4c6e8529f5f886c944cf617c271a9",
+  "nixpkgs": {
+    "rev": "1e69be93f90631933f1b6cb823bc985c152d2575",
+    "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A="
+  }
+}

@@ -5,6 +5,8 @@ launch from the work that grows with a program. Each has a predicted effect,
 an event to examine, explicit units and an independently calculated answer.
 Some predictions concern changes still to be tested. The suite samples core
 features. It is neither exhaustive nor weighted like a production evaluation.
+The [36 additional workloads](EXTRA-CASES.md) extend coverage for the next
+study and leave the original measurements unchanged.
 
 **Startup changed substantially.** The standalone JSON implementation in
 `a52bf2f` removed the Lean compiler dependency from the executable. The

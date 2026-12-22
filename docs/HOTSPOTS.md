@@ -5,7 +5,9 @@ The [aggregate tables](../Benchmarks/results/planner-profile.md) cover
 `31593db`. Each column has a different workload. Each workload used three
 separate captures on logical CPU 2 of a four-core Intel Core i3-9100T.
 [Counts and provenance](../Benchmarks/results/planner-profile.json) include
-the toolchain, hardware, sampling periods and binary hashes.
+the toolchain, hardware, sampling periods and binary hashes. The
+[graph checks](GRAPH-PROVENANCE.md) bind that same binary to independent
+Hello derivation and registration evidence for all three targets.
 
 ## What to try next
 

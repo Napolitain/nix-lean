@@ -59,7 +59,12 @@ jobs:
             python3 scripts/feature_report_test.py -v
             python3 scripts/profile_test.py -v
             python3 scripts/profile_report.py --prefix Benchmarks/results/planner-profile --revision 31593db --check
+            d=Benchmarks/results
+            python3 scripts/graph_provenance.py --report "$d/planner-profile.json" \
+              --bind current 31593db "$d/linux-graph-planner.json" "$d/linux-graph-planner-register.json"
+            python3 scripts/graph_provenance_test.py -v
             FEATURE_BINARY="$PWD/.lake/build/bin/nixlean" python3 scripts/feature_test.py -v
+            FEATURE_BINARY="$PWD/.lake/build/bin/nixlean" python3 scripts/extra_cases_test.py -v
           '
       - name: Reproduce both measured Apple silicon binaries from their original commit
         run: bash scripts/reproduce-native.sh
