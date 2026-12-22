@@ -21,20 +21,23 @@ def foldUnary (p : Pos) (op : Unary) (a : Term) : Term :=
   | .literal v => foldResult (.unary p op a) (unary p op v)
   | _ => .unary p op a
 
-/-- Restrict folding of binary operators to integer literals. In particular
-    this never materializes a large concatenated string during compilation. -/
-def foldBinary (p : Pos) (op : Binary) (a b : Term) : Term :=
-  match a, b with
-  | .literal (.int x), .literal (.int y) =>
-    foldResult (.binary p op a b) (binary p op (.int x) (.int y))
-  | _, _ => .binary p op a b
+/-- Bound both scanning and allocation per fold using the combined size
+    of the inputs. Larger literals retain the runtime operation. -/
+def maxFoldStringBytes : Nat := 256
 
-def choice (opts : Optimizations) (cond : Term) : Option Bool :=
-  if opts.pruneBranches then
-    match cond with
-    | .literal (.bool b) => some b
-    | _ => none
-  else none
+def foldBinary (p : Pos) (op : Binary) (a b : Term) : Term :=
+  match a, b, op with
+  | .literal (.int x), .literal (.int y), _ =>
+    foldResult (.binary p op a b) (binary p op (.int x) (.int y))
+  | .literal (.bool x), .literal (.bool y), .eq =>
+    foldResult (.binary p op a b) (binary p .eq (.bool x) (.bool y))
+  | .literal (.str x), .literal (.str y), .add
+  | .literal (.str x), .literal (.str y), .eq
+  | .literal (.str x), .literal (.str y), .lt =>
+    if x.utf8ByteSize + y.utf8ByteSize ≤ maxFoldStringBytes then
+      foldResult (.binary p op a b) (binary p op (.str x) (.str y))
+    else .binary p op a b
+  | _, _, _ => .binary p op a b
 
 /-- One bottom-up pass. A statically unchosen branch is never visited by the
     optimizer. Name validation and lowering have already checked both arms. -/
@@ -51,10 +54,15 @@ def optimize (opts : Optimizations) : Term → Term
     if opts.foldConstants then foldBinary p op a b else .binary p op a b
   | .branch p cond yes no =>
     let c := optimize opts cond
-    match choice opts c with
-    | some true => optimize opts yes
-    | some false => optimize opts no
-    | none => .branch p c (optimize opts yes) (optimize opts no)
+    match c with
+    | .literal (.bool true) =>
+      let y := optimize opts yes
+      if opts.pruneBranches then y else .branch p c y no
+    | .literal (.bool false) =>
+      let n := optimize opts no
+      if opts.pruneBranches then n else .branch p c yes n
+    | .literal _ | .fail _ => .branch p c yes no
+    | _ => .branch p c (optimize opts yes) (optimize opts no)
   | .let1 x rhs body => .let1 x (optimize opts rhs) (optimize opts body)
 
 end NixLean.Core

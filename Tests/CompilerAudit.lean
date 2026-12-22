@@ -13,6 +13,9 @@ open NixLean.Core NixLean.Compiler
 #print axioms schedule_correct
 #print axioms foldUnary_correct
 #print axioms foldBinary_correct
+#print axioms defer_large_string
+#print axioms fold_small_append
+#print axioms optimize_literalBytes
 #print axioms optimize_correct
 #print axioms optimize_disabled
 #print axioms encode_size
@@ -79,6 +82,33 @@ theorem lexical_application :
       ∀ opts, VM.execute (Pipeline.compileWith t opts) = .ok (.int 42) :=
   returnsInt_sound (by decide +kernel)
 
+private def compileText (text : String) : Except Diagnostic VM.Code := do
+  let t ← Pipeline.lower (← parse text)
+  return Pipeline.compileWith t {}
+
+set_option maxRecDepth 8192 in
+/-- The actual parser, lowering and compiler reduce this closed guard to
+    a single result. Its alternative would fail if evaluated. -/
+theorem literal_text :
+    compileText "if (\"k\" + \"42\" == \"k42\") == true then 42 else throw \"bad\"" =
+      .ok (.push (.int 42) .halt) := by
+  rfl'
+
+/-- The runtime byte limit remains observable exactly on demand, even for
+    inputs much larger than the compiler's folding cap. -/
+theorem append_demand (p : Pos) (x y : String) (opts : Optimizations) :
+    let t := Term.binary p .add (.literal (.str x)) (.literal (.str y))
+    VM.execute (compile t opts) =
+      (if x.utf8ByteSize + y.utf8ByteSize ≤ 16 * 1024 * 1024 then .ok (.str (x ++ y))
+       else .error ⟨"resource", "scalar string exceeds 16 MiB", p⟩) ∧
+    VM.execute (compile (.branch p (.literal (.bool false)) t (.literal (.int 42))) opts) =
+      .ok (.int 42) := by
+  intro t
+  rw [compile_correct, compile_correct]
+  exact ⟨rfl, rfl⟩
+
+#print axioms literal_text
+#print axioms append_demand
 #print axioms conditional_text
 #print axioms lexical_application
 

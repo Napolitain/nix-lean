@@ -45,6 +45,16 @@ private def cases : List (String × Expected) := [
   ("2 >= 3", .value (.bool false)),
   ("false < true", .fault "type"),
   ("\"abc\" < \"abd\"", .value (.bool true)),
+  ("if (\"k\" + \"42\" == \"k42\") == true then 42 else throw \"bad\"", .value (.int 42)),
+  ("if \"a\" >= \"b\" then abort \"bad\" else \"雪\" + \"λ\"", .value (.str "雪λ")),
+  ("true != false && (\"a\" + \"b\" != \"ac\")", .value (.bool true)),
+  ("(\"a\" + \"b\" == \"ab\") || (throw \"dormant\")", .value (.bool true)),
+  ("(\"a\" + \"b\" == \"ac\") && (abort \"dormant\")", .value (.bool false)),
+  ("if true == false then 0 else (throw (\"x\" + \"y\"))", .fault "throw"),
+  ("if \"x\" + \"y\" then true else false", .fault "type"),
+  ("false + (throw (\"x\" + \"y\"))", .fault "type"),
+  ("\"a\" + (throw (\"x\" + \"y\"))", .fault "throw"),
+  ("let true = false; in true == false", .value (.bool true)),
   ("\"hello\" + \" 你好!\n\"", .value (.str "hello 你好!\n")),
   ("builtins.throw \"bad\"", .fault "throw"),
   ("builtins.abort \"bad\"", .fault "abort"),
@@ -108,7 +118,43 @@ private def checkSharing : IO Unit := do
   let code := Pipeline.compile (.let1 "x" (.literal (.int 1)) term) true
   checkOutcome "shared doubling" (VM.execute code) (.value (.int 1099511627776))
 
+private def checkFolding : IO Unit := do
+  let x := String.ofList (List.replicate 127 'λ')
+  for (y, small) in [("λ", true), ("雪", false)] do
+    -- Combined input sizes 256 and 257 UTF-8 bytes despite equal character counts.
+    for (op, expected) in [(Binary.add, Scalar.str (x ++ y)),
+        (.eq, .bool false), (.lt, .bool (!small))] do
+      let t := Term.binary {} op (.literal (.str x)) (.literal (.str y))
+      for opts in [({} : Optimizations), .disabled, ⟨true, false⟩, ⟨false, true⟩] do
+        let code := Pipeline.compileWith t opts
+        let folded := match code with
+          | .push _ .halt => true
+          | _ => false
+        unless folded == (small && opts.foldConstants) do
+          throw <| IO.userError s!"unexpected folding at {x.utf8ByteSize + y.utf8ByteSize} bytes"
+        checkOutcome "fold boundary" (VM.execute code) (.value expected)
+  let add := Term.binary {} .add (.literal (.str "a")) (.literal (.str "b"))
+  let site : Pos := ⟨"diagnostic.nix", 7, 9⟩
+  let message := Term.unary site .throwMsg add
+  let .error d := VM.execute (Pipeline.compile message true)
+    | throw <| IO.userError "lost throw at folded message"
+  unless d.category == "throw" && d.message == "ab" && d.pos == site do
+    throw <| IO.userError s!"unexpected diagnostic {d}"
+  for b in [true, false] do
+    let guard := Term.binary {} .eq (.literal (.bool b)) (.literal (.bool true))
+    let t := Term.branch {} guard add add
+    let code := Pipeline.compileWith t {pruneBranches := false}
+    let .push (.bool c) (.branch _ yes no .halt) := code
+      | throw <| IO.userError "expected constant guard and retained branch"
+    let (selected, skipped) := if b then (yes, no) else (no, yes)
+    let .push (.str "ab") .halt := selected
+      | throw <| IO.userError "selected branch was not folded"
+    let .push _ (.push _ (.binary _ .add .halt)) := skipped
+      | throw <| IO.userError "unselected branch was folded"
+    unless b == c do throw <| IO.userError "wrong Boolean equality"
+
 def main : IO Unit := do
+  checkFolding
   checkLimits
   checkSharing
   for (source, expected) in cases do

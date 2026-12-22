@@ -15,10 +15,32 @@ lake env lean --run Tests/Compiler.lean
 ```
 
 Both expressions evaluate to 42. The second command prints instructions
-without running them. The default compiler folds successful literal operations
-and removes branches whose conditions have become Boolean literals. Use
-`--no-fold` and `--no-prune` independently or `--no-opt` for both. The
-tests run every accepted example under all four settings.
+without running them. Use `--no-fold` and `--no-prune` independently or
+`--no-opt` for both. The tests run every accepted example under all four
+settings.
+
+## Literal folding
+
+The [optimizer](../NixLean/Compiler/Optimizer.lean) folds successful unary
+operations, integer operations, Boolean equality, and string addition,
+equality and ordering. The two strings must total at most **256 UTF-8 bytes**.
+This conservative compiler limit bounds each comparison and concatenation
+before it runs. It is independent of the runtime limit. Larger operations
+stay in the program, as do failures with their original source positions.
+The folder does not substitute variable definitions. Context-bearing
+strings are outside the scalar language.
+
+```sh
+.lake/build/bin/nixlean compile --dump-bytecode \
+  --expr 'if ("k" + "42" == "k42") == true then 42 else throw "bad"'
+```
+
+With both passes enabled this emits `PUSH 42` and `HALT`. Once the guard
+is a Boolean literal, the folder visits only the selected branch. With
+`--no-prune` the compiler retains the other arm verbatim and counts it
+against the instruction budget. Both arms still undergo validation and
+lowering. An unknown guard can require optimizing both arms, and a lazy
+binding's producer may be optimized even when it will never be forced.
 
 ## Accepted source
 
@@ -127,6 +149,7 @@ top of that stack to the continuation.
 | The hash-set dependency test agrees with the free-variable definition | [`independent_iff`](../NixLean/Proofs/Bindings.lean) |
 | Every successful schedule constructs a solution to the simultaneous equations, and its body agrees with every solution | [`schedule_correct`](../NixLean/Proofs/Bindings.lean), [`compile_group_correct`](../NixLean/Proofs/Compiler.lean) |
 | Both optimization passes preserve observations for every combination of switches | [`optimize_correct`](../NixLean/Proofs/Optimization.lean) |
+| The optimizer preserves large string operations, folds small appends and never increases the sum of literal string bytes | [`defer_large_string`, `fold_small_append`, `optimize_literalBytes`](../NixLean/Proofs/Optimization.lean) |
 | Lexical slots, stack execution and compiled results agree with the scalar specification | [`resolve_correct`, `emit_correct`, `compile_correct`](../NixLean/Proofs/Compiler.lean) |
 | Static resource checks accept exactly the programs within the declared limits | [`check_exact`](../NixLean/Proofs/Limits.lean) |
 | The guarded API returns the serialized semantic outcome for code within its default limits | [`checked_compile_correct`](../NixLean/Proofs/Compiler.lean) |
@@ -142,13 +165,17 @@ with upstream Nix need separate tests. The wider interpreter, recursive heap,
 closures, string contexts, filesystem and store operations are outside
 these theorems.
 
-Two [non-vacuity witnesses](../Tests/CompilerAudit.lean) exercise the
+The [non-vacuity witnesses](../Tests/CompilerAudit.lean) exercise the
 preconditions. `conditional_text` reduces the actual parse and lowering of
 `if true then 42 else throw "bad"`. `lexical_application` starts with the
 tree of `let x = 20; in (y: x + y) 22`. Each proves that the input lowers,
 that its observation is 42, and that every optimizer configuration returns
 42. These finite checks use Lean’s `decide +kernel` reduction inside a proof.
 They rely on the kernel and do not invoke native evaluation as a proof rule.
+The `literal_text` witness checks the exact two instructions for the string
+guard above. For arbitrary strings and optimization settings, `append_demand`
+checks the result or size error when demanded and the successful alternative
+when the same operation occurs in an unselected arm.
 
 ## Resource behavior
 
@@ -166,6 +193,12 @@ of UTF-8 bytes. The arithmetic on byte lengths precedes allocation.
 [`append_exact`](../NixLean/Proofs/Scalar.lean) states exactly when the
 operation succeeds. This explicit host limit is part of the executable
 scalar specification. It is separate from Nix language errors.
+
+The optimizer's literal byte bound counts all string literal occurrences
+in the resulting tree, including retained dead arms and lazy producers.
+It excludes diagnostic text, names and source labels. The bound concerns
+retained literal data. Total temporary allocations, compile time and peak
+memory need independent measurements.
 
 [Tests](../Tests/Compiler.lean) include operand failure order, shadowing,
 unsupported forms, integer boundaries, all optimization settings, malformed
