@@ -125,8 +125,11 @@ lake env lean -DwarningAsError=true Tests/FieldIndexAudit.lean
 ## Runtime controls and observations
 
 The default interpreter shares an immutable record of operations per
-reached recursion depth. Each record closes over its primitive table and
-a delayed reference to the next depth. No environment, heap, expression
+recursion depth. Each record closes over its primitive table and the
+record of the next depth. All of them are built before evaluation. A
+delayed reference made every step slower: the runtime marks the value of a
+thunk as shared between threads and then counts references to it with atomic
+instructions. No environment, heap, expression
 or evaluation result is cached here. In [Interpreter.lean](../NixLean/Eval/Interpreter.lean),
 `sharedOperations_eq` proves equality of the records at every depth.
 `runWith_sharedOperations` lifts this to the complete IO action for any

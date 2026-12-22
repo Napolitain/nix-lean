@@ -104,8 +104,8 @@ def eval (ops : Ops) (env : Env) (expr : Expr) : EvalM Value := do
 
 private def exhausted (p : Pos) : EvalM α := failAt p "resource" "evaluation depth exceeded"
 
-/-- A depth budget is separate from step and allocation limits. Returning a
-    record of functions prevents building a tower of interpreters eagerly. -/
+/-- A depth budget is separate from step and allocation limits. This reference
+    version rebuilds a record on each descent. -/
 def operations (prim : Primitives) : Nat → Ops
   | 0 => {
       eval := fun _ e => exhausted e.pos
@@ -126,20 +126,22 @@ def operations (prim : Primitives) : Nat → Ops
       render := fun p f ps v => render (operations prim n) p f ps v
       deep := fun p seen a => deep (operations prim n) p seen a }
 
-/- A single immutable dispatch record per reached depth. The thunk contains
-   no machine or expression and never caches an evaluation result. -/
+/- A single immutable dispatch record per depth, built before evaluation. It
+   contains no machine or expression. A lazy tail would be costly: the runtime
+   marks the value of a thunk as shared between threads, and every step of the
+   evaluator would then update reference counts atomically. -/
 def sharedOperations (prim : Primitives) : Nat → Ops
   | 0 => operations prim 0
   | n + 1 =>
-    let next := Thunk.mk fun _ => sharedOperations prim n
-    { eval := fun env e => eval next.get env e
-      force := fun p a => force next.get p a
-      apply := fun p f a => applyValue prim next.get p f a
-      equal := fun p a b => equal next.get p a b
-      less := fun p a b => less next.get p a b
-      coerce := fun p m c v => coerce next.get p m c v
-      render := fun p f ps v => render next.get p f ps v
-      deep := fun p seen a => deep next.get p seen a }
+    let next := sharedOperations prim n
+    { eval := fun env e => eval next env e
+      force := fun p a => force next p a
+      apply := fun p f a => applyValue prim next p f a
+      equal := fun p a b => equal next p a b
+      less := fun p a b => less next p a b
+      coerce := fun p m c v => coerce next p m c v
+      render := fun p f ps v => render next p f ps v
+      deep := fun p seen a => deep next p seen a }
 
 theorem sharedOperations_eq (prim : Primitives) (depth : Nat) :
     sharedOperations prim depth = operations prim depth := by

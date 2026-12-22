@@ -300,15 +300,15 @@ def force (ops : Ops) (p : Pos) (a : Addr) : EvalM Value := do
 def operations (prim : Primitives) : Nat → Ops
   | 0 => Runtime.operations prim 0
   | n + 1 =>
-    let next := Thunk.mk fun _ => operations prim n
-    { eval := fun env e => eval next.get env e
-      force := fun p a => force next.get p a
-      apply := fun p f a => applyValue prim next.get p f a
-      equal := fun p a b => equal next.get p a b
-      less := fun p a b => less next.get p a b
-      coerce := fun p m c v => coerce next.get p m c v
-      render := fun p f ps v => render next.get p f ps v
-      deep := fun p seen a => deep next.get p seen a }
+    let next := operations prim n
+    { eval := fun env e => eval next env e
+      force := fun p a => force next p a
+      apply := fun p f a => applyValue prim next p f a
+      equal := fun p a b => equal next p a b
+      less := fun p a b => less next p a b
+      coerce := fun p m c v => coerce next p m c v
+      render := fun p f ps v => render next p f ps v
+      deep := fun p seen a => deep next p seen a }
 
 /-- Record every observation of a file that can change. It is repeated before
     the next version and compared exactly. -/
