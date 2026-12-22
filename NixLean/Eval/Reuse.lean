@@ -328,7 +328,7 @@ def recording (log : IO.Ref (Array Observed)) (files : Files) : Files :=
     resolve := fun path i => watch (· == ·) false path (files.resolve path i)
     read := fun path => watch (· == ·) false path (files.read path)
     readImport? := some fun path => do
-      let result ← files.read path
+      let result ← (files.readImport?.getD files.read) path
       unless immutablePath path do
         if let .ok text := result then
           log.modify (·.push { imported := some (path, text), same := return (← files.read path).toOption == some text })

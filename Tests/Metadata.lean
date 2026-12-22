@@ -67,6 +67,32 @@ private def checkModes (dir : System.FilePath) : IO Unit := do
   ask "root is a file" single #[top] #[true]
   unless (← asked.get) == #[#[top]] do throw (IO.userError "listed the parent of the read root")
 
+/-- Requests that nobody waits for yet are answered in order, also when there
+    are more of them than may stay unanswered. A failing helper answers none
+    of them wrongly, and later queries still succeed. -/
+private def checkPosts (label : String) (exe : System.FilePath) (link : String)
+    (complete := false) : IO Unit := do
+  let client ← Metadata.Client.new exe 0
+  let seen ← IO.mkRef (#[] : Array (Nat × Bool))
+  for i in [:6] do
+    let path := if i == 4 then link ++ "-absent" else link
+    client.post "readlink" #["-n", path] fun reply => do
+      let correct := match reply with
+        | .ok target => i != 4 && target == "some target".toUTF8
+        | .error _ => i == 4
+      seen.modify (·.push (i, correct))
+  -- At most three replies may be outstanding.
+  if complete && (← seen.get).size != 3 then throw (IO.userError s!"{label}: unexpected number of early replies")
+  let .ok target ← client.query "readlink" #["-n", link] | throw (IO.userError s!"{label}: query after posts failed")
+  unless target == "some target".toUTF8 do throw (IO.userError s!"{label}: wrong reply after posts")
+  let replies ← seen.get
+  unless replies == (Array.range replies.size).map (·, true) do
+    throw (IO.userError s!"{label}: wrong or reordered replies {replies}")
+  if complete && replies.size != 6 then throw (IO.userError s!"{label}: missing replies")
+  -- Closing with unanswered requests must not wait for them forever.
+  for _ in [:3] do client.post "readlink" #["-n", link] fun _ => pure ()
+  client.close
+
 def main : IO Unit := IO.FS.withTempDir fun dir => do
   let link := dir / "link"
   let made ← IO.Process.output { cmd := "/bin/sh", args := #["-c", "ln -s 'some target' \"$1\"", "sh", link.toString] }
@@ -90,6 +116,14 @@ def main : IO Unit := IO.FS.withTempDir fun dir => do
       let client ← Metadata.Client.new exe waiting
       for _ in [:2] do check label client.query
       client.close
+    checkPosts label exe link.toString
+  -- A real helper, running the same code as the evaluator's.
+  let helper := dir / "helper"
+  IO.FS.writeFile helper s!"#!/bin/sh\nexec '{← IO.currentDir}/.lake/build/bin/nixlean' {Metadata.helperFlag}\n"
+  IO.setAccessRights helper { user := { read := true, write := true, execution := true } }
+  checkPosts "working helper" helper link.toString (complete := true)
+  checkPosts "absent helper" (dir / "absent") link.toString
   checkModes dir
   IO.println "Direct metadata and seven helper failures return the same observations"
+  IO.println "Requests without a waiting reader are answered in order or not at all"
   IO.println "Remembered modes match direct ones and stay below the read root"

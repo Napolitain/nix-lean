@@ -100,18 +100,20 @@ private def decodeMode (mode : String) : Except String Bool := do
   let some digits := mode.toNat? | throw "invalid permissions"
   return digits / 100 % 2 == 1
 
+private def modeFormat : Array String :=
+  if System.Platform.isOSX then #["-f", "%p"] else #["-c", "%a"]
+
+private def decodeModes (count : Nat) (bytes : ByteArray) : Except String (Array Bool) := do
+  let some text := String.fromUTF8? bytes | throw "non-text permissions"
+  let lines := (text.trimAscii.toString.splitOn "\n").toArray
+  if lines.size != count then throw "invalid source metadata count"
+  lines.mapM decodeMode
+
 /-- Each command prints only the mode, one line per positional argument.
     Paths are absolute, so names containing whitespace, newlines and dashes
     neither become options nor affect decoding. Reject incomplete batches. -/
 private def queryModes (query : Metadata.Query) (paths : Array String) : IO (Except String (Array Bool)) := do
-  let args := if System.Platform.isOSX then #["-f", "%p"] else #["-c", "%a"]
-  let result ← query "stat" (args ++ paths)
-  return do
-    let bytes ← result
-    let some text := String.fromUTF8? bytes | throw "non-text permissions"
-    let lines := (text.trimAscii.toString.splitOn "\n").toArray
-    if lines.size != paths.size then throw "invalid source metadata count"
-    lines.mapM decodeMode
+  return (← query "stat" (modeFormat ++ paths)).bind (decodeModes paths.size)
 
 /-- Bound both the argument count and the total size sent to the OS.
     The paths come from sourceNode, which checked and read them, or from
@@ -178,6 +180,39 @@ private def cachedModes (root : String) (query : Metadata.Query) (cache : ModeCa
   | some bits => return .ok bits
   | none => ownerModes query paths
 
+/-- Files whose permissions will probably be needed soon. -/
+structure Ahead where
+  post : String → Array String → (Except String ByteArray → IO Unit) → IO Unit
+  cache : ModeCache
+  seen : IO.Ref (Std.HashSet String)
+  batch : IO.Ref (Array String)
+
+def Ahead.new (client : Metadata.Client) (cache : ModeCache) : IO Ahead :=
+  return ⟨client.post, cache, ← IO.mkRef {}, ← IO.mkRef #[]⟩
+
+/-- An expression tends to use the other files next to it, such as patches and
+    scripts. Ask for their permissions while evaluation goes on. Store objects
+    never change, so it does not matter when the reply arrives. -/
+private def Ahead.note (ahead : Ahead) (root path : String) : IO Unit := do
+  unless immutablePath path do return
+  let some dir := (System.FilePath.mk path).parent | return
+  if dir.toString == root || !inside root dir.toString || (← ahead.seen.get).contains dir.toString then return
+  ahead.seen.modify (·.insert dir.toString)
+  let entries ← try dir.readDir catch _ => return
+  let known ← ahead.cache.get
+  let files := entries.filterMap fun entry =>
+    let file := entry.path.toString
+    if entry.fileName.endsWith ".nix" || known.contains file then none else some file
+  -- A directory with many files is more likely to be a collection.
+  if files.isEmpty || files.size > 64 then return
+  let batch := (← ahead.batch.get) ++ files
+  if batch.size < 32 then ahead.batch.set batch else
+    ahead.batch.set #[]
+    if batch.foldl (· + ·.utf8ByteSize + 1) 0 > 65536 then return
+    ahead.post "stat" (modeFormat ++ batch) fun reply => do
+      if let .ok bits := reply.bind (decodeModes batch.size) then
+        ahead.cache.modify fun known => (batch.zip bits).foldl (fun m (file, bit) => m.insert file bit) known
+
 private def sourceNode (query : Metadata.Query) (root : String) (batchStat : Bool) (path : String) (remaining : Nat) : IO (Except String Source.Node) := do
   let file : System.FilePath := path
   -- Follow and authorize the parent, but never dereference a final symlink.
@@ -201,7 +236,7 @@ private def sourceNode (query : Metadata.Query) (root : String) (batchStat : Boo
     remain stable across checks and reads. This is not a process sandbox. -/
 def hostFiles (root : String) (home : Option String := none) (stagedSymbols : Bool := false)
     (batchStat := true) (query : Metadata.Query := Metadata.direct)
-    (modes : Option ModeCache := none) : Files where
+    (modes : Option ModeCache := none) (ahead : Option Ahead := none) : Files where
   parse := fun s src => (parseWithHome s src Parser.initialSymbols home).map Prod.fst
   parseWithSymbols := fun s src ids => parseWithHome s src ids home
   parseImport? := if stagedSymbols then some (fun s src ids => Parser.parseImport s src ids home) else none
@@ -219,7 +254,12 @@ def hostFiles (root : String) (home : Option String := none) (stagedSymbols : Bo
     | .ok (some file) => readBytes file
     | .ok none => return .error s!"file not found: {path}"
     | .error msg => return .error msg
-  read := fun path => do
+  read := read
+  readImport? := ahead.map fun ahead path => do
+    ahead.note root path
+    read path
+where
+  read (path : String) : IO (Except String String) := do
     match ← resolve root path false with
     | .ok (some file) => readSource file
     | .ok none => return .error s!"file not found: {path}"

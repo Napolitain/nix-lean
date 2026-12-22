@@ -176,7 +176,22 @@ Package sets hash many small sources from a few shared directories, so later
 sources often need no process. These extra paths can include files that a
 source filter excluded. Only their modes are requested, never their contents,
 and they do not enter an archive. Directories outside the read root, and the
-root itself, are not listed. If the wider request fails, the exact request is
+root itself, are not listed.
+
+An expression usually sits next to the patches and scripts that it uses. After
+importing a file from the Nix store, the evaluator therefore asks for the modes
+of the other files in that directory, except `.nix` files, and continues
+without waiting. The helper works on another core meanwhile. Requests are
+collected until they name 32 files, and directories with more than 64 such
+files are skipped. At most three requests stay unanswered, so their replies
+always fit into the pipe and neither process can block the other. A failed
+request is ignored, because the source asks again when it needs the mode. Only
+store paths take part, since their contents never change. On an M-series Mac
+this reduced the time spent waiting for modes from 1.9 to 0.6 seconds on a small
+NixOS configuration. On Linux, where creating a process is cheaper, the
+difference was within the noise.
+
+If the wider request fails, the exact request is
 made alone and decides the result. Like the reader, this relies on a stable
 host tree. `--no-batch-stat` and `--no-metadata-helper` both disable it.
 

@@ -47,7 +47,8 @@ private partial def session (c : Reuse.Session) (stats : Bool) (retained : Retai
     let (c, state) ← Reuse.next c machine
     session c stats retained began state
 
-private def execute (o : Options) (query : Metadata.Query) (retained : Retained) : IO UInt32 := do
+private def execute (o : Options) (client : Option Metadata.Client) (retained : Retained) : IO UInt32 := do
+  let query := (client.map (·.query)).getD Metadata.direct
   let cwd := (← IO.currentDir).toString
   let mut source := "<expr>"
   let mut dir := cwd
@@ -111,9 +112,12 @@ private def execute (o : Options) (query : Metadata.Query) (retained : Retained)
       let seconds := (← Std.Time.Timestamp.now).toSecondsSinceUnixEpoch.val
       host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)
     let modes ← if o.batchStat && o.metadataHelper then do pure (some (← IO.mkRef {})) else pure none
+    let ahead ← match client, modes with
+      | some client, some modes => some <$> Ahead.new client modes
+      | _, _ => pure none
     let config : Config := {
       host := host
-      files := hostFiles root.toString home o.stagedSymbols o.batchStat query modes
+      files := hostFiles root.toString home o.stagedSymbols o.batchStat query modes ahead
       cwd := cwd
       lookupPath := o.entries.reverse
       maxSteps := o.fuel
@@ -197,8 +201,8 @@ def main (args : List String) : IO UInt32 := do
     let code ← try
         if o.metadataHelper then
           let client ← Metadata.Client.new (← IO.appPath)
-          try execute o client.query retained finally client.close
-        else execute o Metadata.direct retained
+          try execute o (some client) retained finally client.close
+        else execute o none retained
       catch err => report ⟨"io", toString err, { source := o.file.getD "<expr>" }⟩
     (← IO.getStdout).flush
     if (← retained.get).isSome then

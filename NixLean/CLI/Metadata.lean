@@ -78,9 +78,14 @@ def serve : IO UInt32 := do
 
 private def config : IO.Process.StdioConfig := { stdin := .piped, stdout := .piped, stderr := .null }
 
+/-- What to do with a reply. -/
+private abbrev Receiver := Except String ByteArray → IO Unit
+
+/-- A running helper answers in order. `owed` receives the replies to requests
+    that nobody waits for yet, oldest first. -/
 private inductive State where
   | waiting (queries : Nat)
-  | running (child : IO.Process.Child config)
+  | running (child : IO.Process.Child config) (owed : List Receiver)
   | failed
 
 /-- A process created from the evaluator copies its page tables, which takes
@@ -100,10 +105,11 @@ private def start (exe : System.FilePath) : IO (IO.Process.Child config) := do
   if (← readFrame child.stdout.read) != banner then throw (IO.userError "unexpected metadata helper")
   return child
 
-private def ask (child : IO.Process.Child config) (tool : String) (args : Array String) :
-    IO (Except String ByteArray) := do
+private def send (child : IO.Process.Child config) (tool : String) (args : Array String) : IO Unit := do
   child.stdin.write (frame ("\x00".intercalate (tool :: args.toList)).toUTF8)
   child.stdin.flush
+
+private def receive (child : IO.Process.Child config) : IO (Except String ByteArray) := do
   let reply ← readFrame child.stdout.read
   let some status := reply[0]? | throw (IO.userError "empty metadata reply")
   let body := reply.extract 1 reply.size
@@ -115,23 +121,48 @@ private def ask (child : IO.Process.Child config) (tool : String) (args : Array 
     of the evaluation. Failures reported by a tool are results. -/
 def Client.query (client : Client) : Query := fun tool args => do
   try
-    let child ← match ← client.state.get with
-      | .running child => pure child
+    let (child, owed) ← match ← client.state.get with
+      | .running child owed => pure (child, owed)
       | .waiting (n + 1) =>
         client.state.set (.waiting n)
         return ← direct tool args
-      | .waiting 0 => start client.exe
+      | .waiting 0 => pure (← start client.exe, [])
       | .failed => return ← direct tool args
-    client.state.set (.running child)
-    ask child tool args
+    send child tool args
+    for receiver in owed do receiver (← receive child)
+    client.state.set (.running child [])
+    receive child
   catch _ =>
     client.state.set .failed
     direct tool args
 
+/-- Replies to this many requests always fit into a pipe. The helper therefore
+    never blocks on its output and always returns to reading its input. -/
+private def maxOwed := 3
+
+/-- Ask while the evaluator goes on. The reply is received before that of a
+    later query. A reply has at most eight bytes for each of 512 arguments. -/
+def Client.post (client : Client) (tool : String) (args : Array String) (receiver : Receiver) : IO Unit := do
+  if args.size > 512 then return
+  try
+    let (child, owed) ← match ← client.state.get with
+      | .running child owed => pure (child, owed)
+      | .waiting _ => pure (← start client.exe, [])
+      | .failed => return
+    let owed ← match owed with
+      | oldest :: rest =>
+        if owed.length < maxOwed then pure owed else
+          oldest (← receive child)
+          pure rest
+      | [] => pure []
+    send child tool args
+    client.state.set (.running child (owed ++ [receiver]))
+  catch _ => client.state.set .failed
+
 /-- End the helper and collect its exit status, so that its CPU time is
     attributed to this process. -/
 def Client.close (client : Client) : IO Unit := do
-  if let .running child ← client.state.get then
+  if let .running child _ ← client.state.get then
     client.state.set .failed
     try
       child.stdin.write (frame ByteArray.empty)
