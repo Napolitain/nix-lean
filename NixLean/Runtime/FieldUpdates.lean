@@ -1,3 +1,4 @@
+import NixLean.Runtime.Trees
 import NixLean.Syntax.AST
 
 namespace NixLean.Runtime.FieldUpdates
@@ -14,6 +15,11 @@ def retain (sparse : Bool) (left : Positions) (right : Fields) : Positions :=
 
 def update (sparse : Bool) (left : Positions) (right : Fields) (sites : Positions) : Positions :=
   if left.isEmpty then sites else retain sparse left right ∪ sites
+
+def updateFast (sparse : Bool) (left : Positions) (right : Fields) (sites : Positions) : Positions :=
+  if left.isEmpty then sites else Trees.union (retain sparse left right) sites
+
+@[csimp] theorem update_eq_fast : @update = @updateFast := rfl
 
 @[inline] def add (single : Bool) (groups : Groups) (k : String) (addr : Nat) : Groups :=
   if single then groups.alter k fun old => some (addr :: old.getD [])

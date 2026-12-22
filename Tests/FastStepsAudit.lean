@@ -1,3 +1,4 @@
+import NixLean.Eval.Intersection
 import NixLean.Eval.Operators
 
 open NixLean NixLean.Runtime
@@ -10,3 +11,6 @@ open NixLean NixLean.Runtime
 #print axioms bump_eq_fast
 #print axioms appMany_eq_fast
 #print axioms arithmetic_eq_fast
+#print axioms updateAttrs_eq_fast
+#print axioms FieldUpdates.update_eq_fast
+#print axioms intersectFields_eq_fast

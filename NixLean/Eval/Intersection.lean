@@ -7,6 +7,11 @@ namespace NixLean.Runtime
 def intersectFields (fast : Bool) (left right : Attrs) : Attrs :=
   if fast then right ∩ left else right.filter fun k _ => left.contains k
 
+def intersectFieldsFast (fast : Bool) (left right : Attrs) : Attrs :=
+  if fast then Trees.inter right left else right.filter fun k _ => left.contains k
+
+@[csimp] theorem intersectFields_eq_fast : @intersectFields = @intersectFieldsFast := rfl
+
 /-- Positions use a different value type. For a small set of selected names,
     probe just these names in the potentially much larger source map. -/
 def intersectSites (fast : Bool) (left : Attrs) (right : Positions) : Positions :=

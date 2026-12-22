@@ -14,6 +14,10 @@ abbrev Attrs := Std.TreeMap String Addr
 
 def updateAttrs (left right : Attrs) : Attrs := left ∪ right
 
+def updateAttrsFast (left right : Attrs) : Attrs := Trees.union left right
+
+@[csimp] theorem updateAttrs_eq_fast : @updateAttrs = @updateAttrsFast := rfl
+
 /-- A simple formal stores its slot directly in the lexical chain.
     Multi-name binders and globals retain their ordered tables. -/
 inductive Frames where
