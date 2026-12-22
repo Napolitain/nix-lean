@@ -15,7 +15,7 @@ private def report (d : Diagnostic) : IO UInt32 := do
     | "internal" => 4
     | _ => 1
 
-private def execute (o : Options) : IO UInt32 := do
+private def execute (o : Options) (query : Metadata.Query) : IO UInt32 := do
   let cwd := (← IO.currentDir).toString
   let mut source := "<expr>"
   let mut dir := cwd
@@ -80,7 +80,7 @@ private def execute (o : Options) : IO UInt32 := do
       host := some ({ system, time := seconds.toInt64, getEnv := fun k => do return ← IO.getEnv k } : HostInputs)
     let config : Config := {
       host := host
-      files := hostFiles root.toString home o.stagedSymbols o.batchStat
+      files := hostFiles root.toString home o.stagedSymbols o.batchStat query
       cwd := cwd
       lookupPath := o.entries.reverse
       maxSteps := o.fuel
@@ -136,8 +136,14 @@ private def execute (o : Options) : IO UInt32 := do
 
 def main (args : List String) : IO UInt32 := do
   if args == ["--version"] then IO.println "nixlean 0.1.0"; return 0
+  if args == [Metadata.helperFlag] then return ← Metadata.serve
   if args == ["--help"] || args == ["-h"] then IO.println help; return 0
   match options args with
   | .error msg => IO.eprintln s!"{msg}\n{help}"; return 2
   | .ok o =>
-    try execute o catch err => report ⟨"io", toString err, { source := o.file.getD "<expr>" }⟩
+    let recover (run : IO UInt32) : IO UInt32 := try run catch err =>
+      report ⟨"io", toString err, { source := o.file.getD "<expr>" }⟩
+    unless o.metadataHelper do return ← recover (execute o Metadata.direct)
+    recover do
+      let client ← Metadata.Client.new (← IO.appPath)
+      try execute o client.query finally client.close

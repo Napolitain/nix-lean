@@ -52,7 +52,7 @@
               pkgs.python3
             ];
             postPatch = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-              substituteInPlace NixLean/CLI/Files.lean \
+              substituteInPlace NixLean/CLI/Metadata.lean \
                 --replace-fail '["/run/current-system/sw/bin", "/usr/bin", "/bin"]' '["${pkgs.coreutils}/bin"]'
             '';
             buildPhase = ''

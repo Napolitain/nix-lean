@@ -71,7 +71,9 @@ files of at most 16 MiB. A metadata query may examine a final link itself,
 including a dangling link. Directory reads expose entry names and file
 types. Search paths are explicit. A change to a symlink, directory or
 file between checks and reads can invalidate this contract, as can an
-inconsistent provider. The import cache assumes unchanged files and a
+inconsistent provider. Permission bits and link targets come from host
+tools, usually through a [helper process](docs/SOURCE-PATHS.md#read-capability-and-host-assumptions)
+running the same executable. The import cache assumes unchanged files and a
 fixed evaluation profile for one run.
 
 **The read root is not an OS sandbox.** It does not impose a complete

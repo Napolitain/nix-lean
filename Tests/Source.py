@@ -139,9 +139,24 @@ def batch_checks(nix, binary, root):
     for expression in (expr("batch"), 'builtins.path { path = ./batch; filter = n: _: true; }'):
         want, oracle = nix.eval(expression, root, impure=True, read_only=True)
         require(not oracle.failure and want["exit"] == 0, "batched source oracle failed")
-        for flags in [(), ("--no-batch-stat",)]:
+        for flags in [(), ("--no-batch-stat",), ("--no-metadata-helper",), ("--no-batch-stat", "--no-metadata-helper")]:
             obs, proc = cli(binary, root, expression, flags=flags, timeout=30)
             require(not proc.failure and obs == want, f"source modes mismatch with {flags}")
+    # One query per link and per batch, on both sides of the helper's start.
+    links = root / "links"
+    links.mkdir()
+    for i in range(24):
+        (links / f"link {i}").symlink_to(f"target λ {i}" if i % 2 else "../outside")
+        (links / f"run {i}").write_bytes(bytes([i]))
+        (links / f"run {i}").chmod(0o755 if i % 3 else 0o644)
+    each = "map (n: let p = builtins.path { path = ./links + \"/${n}\"; name = \"n\"; }; in \"${p}\") "
+    each += "(builtins.genList (i: \"run ${toString i}\") 24)"
+    for expression in (expr("links"), each):
+        want, oracle = nix.eval(expression, root, impure=True, read_only=True)
+        require(not oracle.failure and want["exit"] == 0, "link source oracle failed")
+        for flags in [(), ("--no-metadata-helper",)]:
+            obs, proc = cli(binary, root, expression, flags=flags, timeout=30)
+            require(not proc.failure and obs == want, f"link sources mismatch with {flags}")
     for name in ("payload", "link", "tree"):
         expected = len(pack(nix, root, name))
         want, _ = nix.eval(expr(name), root, impure=True, read_only=True)

@@ -158,6 +158,18 @@ A failed command, invalid mode or wrong number of results fails the
 operation. `--no-batch-stat` restores one request per file. Link targets
 are always read individually.
 
+Creating a process copies the page tables of its parent. With several
+gigabytes of evaluated values, that took tens of milliseconds for every
+`stat` or `readlink` on a Linux machine. The evaluator therefore starts
+[one helper](../NixLean/CLI/Metadata.lean) at its ninth metadata query. The
+first eight run directly, because starting the helper takes about 6 ms. The
+helper is the same executable with the internal argument
+`--metadata-helper`. It runs the same two tools with the same arguments from
+its own small heap and returns their output over a pipe. It has no other
+operations. If it cannot start, exits early or sends an invalid reply, the
+evaluator drops it and runs the tools directly. A failure reported by a tool
+is still a failure. `--no-metadata-helper` always runs the tools directly.
+
 | Limit | Behavior |
 |---|---|
 | Encoded NAR or flat data | 16 MiB by default. `--max-nar-bytes N` permits an explicit limit up to 256 MiB. Individual ordinary reads remain capped at 16 MiB. |
