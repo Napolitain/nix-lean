@@ -100,6 +100,16 @@ and a preservation proof.
   apart from the measured ones. On Apple silicon, profiles from Hello and small
   module sets together with link-time optimization saved 6.9% of the
   instructions, 5.5% of the cycles and 4% of the time of a NixOS system.
+* **Memory from the kernel.** A demo NixOS system touches 1.5 GB, and the kernel
+  spends about 2.7 of 19 seconds on an i3-9100T providing it. Reserving room for
+  the whole heap array did not reduce this. The settings of mimalloc for huge
+  pages had no effect where Linux gives them only on request (`madvise`).
+  What remains is smaller cells and environments, or a request from native code.
+* **Numbers instead of names.** Attribute sets are trees that compare strings.
+  Comparing names and walking these trees takes about 15% of the cycles of the
+  demo system. Interned names with an integer order would shorten this, but
+  the public order of names must stay lexicographic, and the proofs about
+  fields and frames use string keys.
 * **Shared parse results.** Parsing is a pure function of the source, its
   path and the home directory, apart from symbol order. Files are now
   [parsed ahead](docs/PARSE-AHEAD.md) on other cores. Next, prove that settling a
