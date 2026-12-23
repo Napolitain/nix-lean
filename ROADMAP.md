@@ -106,10 +106,14 @@ and a preservation proof.
   pages had no effect where Linux gives them only on request (`madvise`).
   What remains is smaller cells and environments, or a request from native code.
 * **Numbers instead of names.** Attribute sets are trees that compare strings.
-  Comparing names and walking these trees takes about 15% of the cycles of the
-  demo system. Interned names with an integer order would shorten this, but
-  the public order of names must stay lexicographic, and the proofs about
-  fields and frames use string keys.
+  On the demo system, 110 million comparisons take 5.3% of the instructions and
+  about 7% of the cycles. That is the most that interned names with an integer
+  order could save, before the cost of interning and of sorting names for
+  output. A trial comparison of eight bytes at a time was no faster. This does
+  not justify new proofs about fields and frames, which use string keys.
+  Walking and rebuilding the trees takes another 9% of the instructions.
+  Building the set of a literal from a layout known to the parser would avoid
+  part of both.
 * **Shared parse results.** Parsing is a pure function of the source, its
   path and the home directory, apart from symbol order. Files are now
   [parsed ahead](docs/PARSE-AHEAD.md) on other cores. Next, prove that settling a
