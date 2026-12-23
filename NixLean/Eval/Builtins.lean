@@ -29,8 +29,37 @@ private def traceValue (ops : Ops) (p : Pos) (root : Addr) (v : Value) : EvalM U
     | _ => (ops.render p .trace [root] v).run' {}
   IO.eprintln ("trace: " ++ msg.text)
 
+private def hasKind (ops : Ops) (p : Pos) (kind : String) (a : Addr) : EvalM Value :=
+  return .bool ((← ops.force p a).kind == kind)
+
+/-- The name is compared with the alternatives in this order. The builtins that
+    nixpkgs calls most often come first. -/
 def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => do
   match name, args with
+  | "elemAt", [a, b] => elemAt ops p (← listArg ops p a) (← asInt p (← ops.force p b))
+  | "head", [a] => elemAt ops p (← listArg ops p a) 0
+  | "isAttrs", [a] => hasKind ops p "set" a
+  | "isList", [a] => hasKind ops p "list" a
+  | "isFunction", [a] => hasKind ops p "lambda" a
+  | "mapAttrs", [a,b] => mapAttrs ops p a b
+  | "map", [a,b] | "filter", [a,b] => mapOrFilter ops p (name == "filter") a b
+  | "getAttr", [a,b] | "hasAttr", [a,b] =>
+    let key ← asName p (← ops.force p a)
+    let m ← attrsArg ops p b
+    internName key
+    if name == "hasAttr" then return .bool (m.contains key)
+    ops.force p (← requireField p m key)
+  | "all", [a,b] | "any", [a,b] => anyAll ops p (name == "any") a b
+  | "length", [a] => return .int (← asList p (← ops.force p a)).size
+  | "concatLists", [a] => concatLists ops p none a
+  | "concatMap", [a,b] => concatLists ops p (some a) b
+  | "removeAttrs", [a,b] => removeAttrs ops p a b
+  | "isString", [a] => hasKind ops p "string" a
+  | "isBool", [a] => hasKind ops p "bool" a
+  | "isInt", [a] => hasKind ops p "int" a
+  | "isNull", [a] => hasKind ops p "null" a
+  | "isPath", [a] => hasKind ops p "path" a
+  | "isFloat", [a] => hasKind ops p "float" a
   | "import", [a] | "readFile", [a] | "pathExists", [a] | "readDir", [a] | "readFileType", [a] =>
     fileOp ops p name a
   | "scopedImport", [scope, path] => fileOp ops p "import" path (some scope)
@@ -77,54 +106,31 @@ def builtinTable (fastIntersect : Bool) : Primitives := fun ops p name args => d
   | "typeOf", [a] => return .string (← ops.force p a).kind
   | "toString", [a] => return .str (← ops.coerce p true false (← ops.force p a))
   | "toJSON", [a] => return .str (← (ops.render p .toJSON [] (← ops.force p a)).run' {})
-  | "length", [a] => return .int (← asList p (← ops.force p a)).size
-  | "head", [a] => elemAt ops p (← listArg ops p a) 0
   | "tail", [a] =>
     let xs ← listArg ops p a
     if xs.isEmpty then failAt p "index" "tail of an empty list"
     return .list (xs.extract 1)
-  | "elemAt", [a, b] => elemAt ops p (← listArg ops p a) (← asInt p (← ops.force p b))
   | "elem", [a,b] => elem ops p a b
-  | "map", [a,b] | "filter", [a,b] => mapOrFilter ops p (name == "filter") a b
   | "foldl'", [a,b,c] => foldStrict ops p a b c
   | "genList", [a,b] => genList ops p a b
-  | "concatLists", [a] => concatLists ops p none a
-  | "concatMap", [a,b] => concatLists ops p (some a) b
-  | "all", [a,b] | "any", [a,b] => anyAll ops p (name == "any") a b
   | "sort", [a,b] => sortList ops p a b
   | "partition", [a,b] => partition ops p a b
   | "groupBy", [a,b] => groupBy ops p a b
   | "listToAttrs", [a] => listToAttrs ops p a
   | "attrNames", [a] => attrNames ops p a
   | "attrValues", [a] => return .list (← attrsArg ops p a).values.toArray
-  | "getAttr", [a,b] | "hasAttr", [a,b] =>
-    let key ← asName p (← ops.force p a)
-    let m ← attrsArg ops p b
-    internName key
-    if name == "hasAttr" then return .bool (m.contains key)
-    ops.force p (← requireField p m key)
   | "unsafeGetAttrPos", [a,b] =>
     let key ← asName p (← ops.force p a)
     let (_, sites) ← fieldsWithSites p (← ops.force p b)
     internName key
     if let some origin := sites.get? key then return ← positionValue origin
     return .null
-  | "removeAttrs", [a,b] => removeAttrs ops p a b
-  | "mapAttrs", [a,b] => mapAttrs ops p a b
   | "catAttrs", [a,b] => catAttrs ops p a b
   | "intersectAttrs", [a,b] =>
     let left ← attrsArg ops p a
     let (right, sites) ← fieldsWithSites p (← ops.force p b)
     return ← newAttrs (intersectFields fastIntersect left right) (intersectSites fastIntersect left sites)
   | "functionArgs", [a] => functionArgs ops p a
-  | "isAttrs", [a] | "isList", [a] | "isString", [a] | "isFunction", [a] | "isInt", [a]
-  | "isBool", [a] | "isNull", [a] | "isFloat", [a] | "isPath", [a] =>
-    let v ← ops.force p a
-    let target := match name with
-      | "isAttrs" => "set"
-      | "isFunction" => "lambda"
-      | _ => (name.drop 2).toString.toLower
-    return .bool (v.kind == target)
   | "add", [a,b] | "sub", [a,b] | "mul", [a,b] | "div", [a,b] =>
     let op := match name with
       | "add" => BinOp.add
